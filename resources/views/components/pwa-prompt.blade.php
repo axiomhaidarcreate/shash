@@ -66,11 +66,21 @@
                          window.navigator.standalone === true || 
                          document.referrer.includes('android-app://');
 
-    if (isStandalone) {
-        return; // Already running as installed app!
+    const MAX_SHOW_COUNT = 2;
+    const STORAGE_KEY = 'pwa_prompt_show_count';
+    const INSTALLED_KEY = 'pwa_installed';
+
+    if (isStandalone || localStorage.getItem(INSTALLED_KEY) === 'true') {
+        return; // Already running as installed app or already installed!
+    }
+
+    let showCount = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+    if (showCount >= MAX_SHOW_COUNT) {
+        return; // Already shown 2 times! Do not show again.
     }
 
     let deferredPrompt = null;
+    let bannerShown = false;
     const banner = document.getElementById('pwa-install-banner');
     const installBtn = document.getElementById('pwa-install-btn');
     const closeBtn = document.getElementById('pwa-close-btn');
@@ -85,6 +95,17 @@
         });
     }
 
+    // Function to display banner and track show count (max 2 times)
+    function displayBanner() {
+        if (!banner || bannerShown) return;
+        if (showCount >= MAX_SHOW_COUNT) return;
+
+        bannerShown = true;
+        showCount++;
+        localStorage.setItem(STORAGE_KEY, showCount.toString());
+        banner.style.display = 'block';
+    }
+
     // Detect iOS
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 
@@ -93,19 +114,15 @@
         e.preventDefault();
         deferredPrompt = e;
         
-        // Show banner immediately on load
-        if (banner) {
-            banner.style.display = 'block';
-        }
+        displayBanner();
     });
 
     // If iOS Safari, show the iOS banner with instructions
     if (isIos && banner && iosInstructions && installAction) {
-        // Show after a brief delay so page loads smoothly
         setTimeout(function() {
             iosInstructions.style.display = 'block';
             installAction.style.display = 'none';
-            banner.style.display = 'block';
+            displayBanner();
         }, 1200);
     }
 
@@ -116,12 +133,12 @@
                 deferredPrompt.prompt();
                 const choiceResult = await deferredPrompt.userChoice;
                 if (choiceResult.outcome === 'accepted') {
-                    console.log('User accepted the PWA install prompt');
+                    localStorage.setItem(INSTALLED_KEY, 'true');
+                    localStorage.setItem(STORAGE_KEY, MAX_SHOW_COUNT.toString());
                     if (banner) banner.style.display = 'none';
                 }
                 deferredPrompt = null;
             } else {
-                // If beforeinstallprompt hasn't fired yet or not supported
                 alert('لتثبيت التطبيق: افتح قائمة خيارات المتصفح (⋮) ثم اضغط على "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"');
             }
         });
@@ -137,7 +154,8 @@
 
     // Track successful install
     window.addEventListener('appinstalled', function() {
-        console.log('PWA installed successfully');
+        localStorage.setItem(INSTALLED_KEY, 'true');
+        localStorage.setItem(STORAGE_KEY, MAX_SHOW_COUNT.toString());
         if (banner) banner.style.display = 'none';
         deferredPrompt = null;
     });
