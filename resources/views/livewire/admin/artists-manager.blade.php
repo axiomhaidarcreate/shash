@@ -1073,12 +1073,12 @@
                     </div>
 
                     <div style="padding: 8px 7px; flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 0.84rem;">
-                            <span style="color: #ff9800; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
-                                <span style="width: 6px; height: 6px; border-radius: 50%; background: #ff9800; display: inline-block;"></span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px;">
+                            <span style="color: #ff9800; font-weight: 800; font-size: 0.95rem; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+                                <span style="width: 7px; height: 7px; border-radius: 50%; background: #ff9800; display: inline-block;"></span>
                                 {{ $carbonDate ? $carbonDate->locale('ar')->translatedFormat('l') : '---' }}
                             </span>
-                            <span style="color: #4CAF50; font-weight: 800; direction: ltr;">
+                            <span style="color: #4CAF50; font-weight: 900; font-size: 1.05rem; direction: ltr; white-space: nowrap; letter-spacing: 0.5px;">
                                 {{ $carbonDate ? $carbonDate->format('Y-m-d') : 'غير محدد' }}
                             </span>
                         </div>
