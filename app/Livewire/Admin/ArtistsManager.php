@@ -463,6 +463,7 @@ class ArtistsManager extends Component
             // Sync bookings for this event
             ArtistBooking::where('event_id', $event->id)->delete();
 
+            $bookingPrice = (isset($this->booking_price) && is_numeric($this->booking_price)) ? (float)$this->booking_price : 0;
             $artists = array_values(array_filter(array_unique([$this->booking_artist_id_1, $this->booking_artist_id_2])));
             $musicians = array_values(array_filter(array_unique([$this->booking_musician_id_1, $this->booking_musician_id_2])));
             $count = max(count($artists), count($musicians));
@@ -473,8 +474,8 @@ class ArtistsManager extends Component
                     'musician_id' => $musicians[$i] ?? null,
                     'event_id' => $event->id,
                     'booking_date' => $this->booking_event_date,
-                    'price' => $i == 0 ? ($this->booking_price ?? 0) : 0,
-                    'notes' => $this->booking_notes,
+                    'price' => $i == 0 ? $bookingPrice : 0,
+                    'notes' => $this->booking_notes ?: null,
                     'status' => $this->booking_status ?: 'approved',
                 ]);
             }
@@ -489,6 +490,7 @@ class ArtistsManager extends Component
         $event = Event::create($eventData);
 
         // 2. Create Booking(s)
+        $bookingPrice = (isset($this->booking_price) && is_numeric($this->booking_price)) ? (float)$this->booking_price : 0;
         $artists = array_values(array_filter(array_unique([$this->booking_artist_id_1, $this->booking_artist_id_2])));
         $musicians = array_values(array_filter(array_unique([$this->booking_musician_id_1, $this->booking_musician_id_2])));
         
@@ -500,9 +502,9 @@ class ArtistsManager extends Component
                 'musician_id' => null,
                 'event_id' => $event->id,
                 'booking_date' => $this->booking_event_date,
-                'price' => $this->booking_price ?? 0,
-                'notes' => $this->booking_notes,
-                'status' => $this->booking_status,
+                'price' => $bookingPrice,
+                'notes' => $this->booking_notes ?: null,
+                'status' => $this->booking_status ?: 'approved',
             ]);
         } else {
             for ($i = 0; $i < $count; $i++) {
@@ -511,9 +513,9 @@ class ArtistsManager extends Component
                     'musician_id' => $musicians[$i] ?? null,
                     'event_id' => $event->id,
                     'booking_date' => $this->booking_event_date,
-                    'price' => $i == 0 ? ($this->booking_price ?? 0) : 0,
-                    'notes' => $this->booking_notes,
-                    'status' => $this->booking_status,
+                    'price' => $i == 0 ? $bookingPrice : 0,
+                    'notes' => $this->booking_notes ?: null,
+                    'status' => $this->booking_status ?: 'approved',
                 ]);
             }
         }
@@ -610,8 +612,8 @@ class ArtistsManager extends Component
             'musician_id' => $this->addToEvent_musician_id ?: null,
             'event_id' => $event->id,
             'booking_date' => $event->event_date ?? now()->toDateString(),
-            'price' => $this->addToEvent_price ?? 0,
-            'notes' => $this->addToEvent_notes,
+            'price' => (isset($this->addToEvent_price) && is_numeric($this->addToEvent_price)) ? (float)$this->addToEvent_price : 0,
+            'notes' => $this->addToEvent_notes ?: null,
         ]);
 
         $this->isAddToEventModalOpen = false;
