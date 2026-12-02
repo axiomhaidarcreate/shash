@@ -30,6 +30,7 @@ class Login extends Component
             if ($user->hasRole('reception_staff')) return redirect()->route('reception');
             if ($user->hasRole('greeting_staff')) return redirect()->route('greetings');
             if ($user->hasRole('daily_purchases_staff')) return redirect()->route('admin.daily_purchases_requests');
+            if ($user->hasRole('tables_customers_staff')) return redirect()->route('tables_customers.board');
             if ($user->hasRole('dynamic_kitchen_staff') && $user->kitchen_slug) {
                 return redirect()->route('dynamic.kitchen', ['slug' => $user->kitchen_slug]);
             }

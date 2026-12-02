@@ -24,6 +24,7 @@ Route::get('/', function () {
         if ($user->hasRole('reception_staff')) return redirect()->route('reception');
         if ($user->hasRole('greeting_staff')) return redirect()->route('greetings');
         if ($user->hasRole('daily_purchases_staff')) return redirect()->route('admin.daily_purchases_requests');
+        if ($user->hasRole('tables_customers_staff')) return redirect()->route('tables_customers.board');
         if ($user->hasRole('dynamic_kitchen_staff') && $user->kitchen_slug) {
             return redirect()->route('dynamic.kitchen', ['slug' => $user->kitchen_slug]);
         }
@@ -216,6 +217,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/customers', \App\Livewire\Admin\CustomersManager::class)->name('admin.customers')->middleware('role:admin|reception_staff');
     Route::get('/admin/artists', \App\Livewire\Admin\ArtistsManager::class)->name('admin.artists')->middleware('role:admin');
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
+    Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
+    Route::get('/tables-customers', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('tables_customers.board')->middleware('role:tables_customers_staff|admin');
     Route::get('/admin/loyalty/offers', \App\Livewire\Admin\Loyalty\Offers::class)->name('admin.loyalty.offers')->middleware('role:admin');
     Route::get('/admin/loyalty/customers', \App\Livewire\Admin\Loyalty\Customers::class)->name('admin.loyalty.customers')->middleware('role:admin|reception_staff');
     Route::get('/admin/subscription-packages', \App\Livewire\AdminSubscriptionPackages::class)->name('admin.subscription_packages')->middleware('role:admin');

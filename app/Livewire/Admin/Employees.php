@@ -23,7 +23,7 @@ class Employees extends Component
     public $editPassword = '';
     public $editAssignedKitchens = [];
 
-    public $availableRoles = ['admin', 'order_staff', 'kitchen_staff', 'barista_staff', 'restaurant_staff', 'delivery_staff', 'inventory_staff', 'reception_staff', 'greeting_staff', 'dynamic_kitchen_staff'];
+    public $availableRoles = ['admin', 'order_staff', 'kitchen_staff', 'barista_staff', 'restaurant_staff', 'delivery_staff', 'inventory_staff', 'reception_staff', 'greeting_staff', 'daily_purchases_staff', 'tables_customers_staff', 'dynamic_kitchen_staff'];
 
     public $kitchenSlug = '';
     public $editKitchenSlug = '';

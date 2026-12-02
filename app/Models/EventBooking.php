@@ -11,6 +11,7 @@ class EventBooking extends Model
 
     protected $fillable = [
         'event_id',
+        'booking_date',
         'customer_id',
         'customer_name',
         'customer_phone',
@@ -20,7 +21,15 @@ class EventBooking extends Model
         'chair_id',
         'chair_number',
         'status',
+        'transferred_to_reception',
+        'transferred_at',
+        'created_by',
         'admin_notes',
+    ];
+
+    protected $casts = [
+        'transferred_to_reception' => 'boolean',
+        'transferred_at' => 'datetime',
     ];
 
     public function event()

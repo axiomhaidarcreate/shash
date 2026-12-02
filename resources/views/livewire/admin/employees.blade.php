@@ -55,6 +55,7 @@
                     <option value="reception_staff">موظف استقبال</option>
                     <option value="greeting_staff">موظف تحايا</option>
                     <option value="daily_purchases_staff">موظف مشتريات الطلبات اليومية</option>
+                    <option value="tables_customers_staff">موظف إدارة الطاولات والعملاء</option>
                     <option value="dynamic_kitchen_staff">موظف مطبخ ديناميكي</option>
                     <option value="admin">مدير</option>
                 </select>
@@ -144,6 +145,7 @@
                                     <option value="reception_staff">موظف استقبال</option>
                                     <option value="greeting_staff">موظف تحايا</option>
                                     <option value="daily_purchases_staff">موظف مشتريات الطلبات اليومية</option>
+                                    <option value="tables_customers_staff">موظف إدارة الطاولات والعملاء</option>
                                     <option value="dynamic_kitchen_staff">موظف مطبخ ديناميكي</option>
                                     <option value="admin">مدير</option>
                                 </select>
@@ -177,6 +179,7 @@
                                         'reception_staff'  => 'موظف استقبال',
                                         'greeting_staff'   => 'موظف تحايا',
                                         'daily_purchases_staff' => 'موظف مشتريات الطلبات اليومية',
+                                        'tables_customers_staff' => 'موظف إدارة الطاولات والعملاء',
                                         'dynamic_kitchen_staff' => 'موظف مطبخ (' . ($emp->kitchen_slug ?? 'غير محدد') . ')',
                                         default            => $roleName,
                                     };
@@ -191,6 +194,7 @@
                                         'reception_staff'  => '#FF9800',
                                         'greeting_staff'   => '#00BCD4',
                                         'daily_purchases_staff' => '#E91E63',
+                                        'tables_customers_staff' => '#d4af37',
                                         'dynamic_kitchen_staff' => 'var(--warning-color)',
                                         default            => 'var(--text-secondary)',
                                     };

@@ -227,16 +227,33 @@ class ReceptionCustomerRequests extends Component
     }
     public function render()
     {
-        // 1. Get Events that have bookings (approved OR pending)
+        // 1. Get Events that have bookings (approved OR pending, and transferred if created by staff)
         $eventsQuery = Event::withCount(['bookings as approved_bookings_count' => function ($query) {
-            $query->where('status', 'approved');
+            $query->where('status', 'approved')
+                  ->where(fn($q) => $q->whereNull('created_by')->orWhere('transferred_to_reception', true));
         }, 'bookings as pending_bookings_count' => function ($query) {
-            $query->where('status', 'pending');
+            $query->where('status', 'pending')
+                  ->where(fn($q) => $q->whereNull('created_by')->orWhere('transferred_to_reception', true));
         }])->whereHas('bookings', function ($query) {
-            $query->whereIn('status', ['approved', 'pending']);
+            $query->whereIn('status', ['approved', 'pending'])
+                  ->where(fn($q) => $q->whereNull('created_by')->orWhere('transferred_to_reception', true));
         });
         
         $events = $eventsQuery->orderBy('event_date', 'desc')->get();
+
+        // 1b. Direct table bookings (not linked to an event) transferred from Tables & Customers Manager
+        $directPendingBookings = EventBooking::whereNull('event_id')
+            ->where('transferred_to_reception', true)
+            ->where('status', 'pending')
+            ->orderBy('transferred_at', 'desc')
+            ->get();
+
+        $directApprovedBookings = EventBooking::whereNull('event_id')
+            ->where('transferred_to_reception', true)
+            ->where('status', 'approved')
+            ->orderBy('updated_at', 'desc')
+            ->take(20)
+            ->get();
 
         // 2. Pending bookings for selected event
         $pendingBookings = collect();
@@ -250,6 +267,7 @@ class ReceptionCustomerRequests extends Component
             // Get pending bookings for this event
             $pendingBookings = EventBooking::where('event_id', $this->selectedEventId)
                                             ->where('status', 'pending')
+                                            ->where(fn($q) => $q->whereNull('created_by')->orWhere('transferred_to_reception', true))
                                             ->orderBy('created_at', 'desc')
                                             ->get();
             
@@ -293,6 +311,8 @@ class ReceptionCustomerRequests extends Component
             'chairs' => $chairs,
             'eventTables' => $eventTables,
             'pendingBookings' => $pendingBookings,
+            'directPendingBookings' => $directPendingBookings,
+            'directApprovedBookings' => $directApprovedBookings,
         ])->layout($layout);
     }
 }

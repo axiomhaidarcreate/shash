@@ -1,0 +1,837 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use Livewire\Component;
+use Livewire\WithPagination;
+use App\Models\Table;
+use App\Models\Chair;
+use App\Models\Event;
+use App\Models\EventBooking;
+use App\Models\Customer;
+use App\Models\SubscriptionPackage;
+use App\Models\LoyaltyOffer;
+use App\Models\MessageTemplate;
+use App\Models\CustomerNotification;
+use App\Models\ScheduledMessage;
+use App\Models\Announcement;
+use App\Services\MessagingService;
+use App\Services\FirebasePushService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Livewire\Attributes\Layout;
+use Carbon\Carbon;
+
+#[Layout('components.layouts.admin')]
+class TablesAndCustomersManager extends Component
+{
+    use WithPagination;
+
+    // Active Tab: tables | customers | reports
+    public $activeTab = 'tables';
+
+    // ==================== TAB 1: TABLES & BOOKINGS ====================
+    public $filterDate = '';
+    public $filterEventId = '';
+    public $filterStatus = ''; // all, available, partial, full, not_transferred, transferred, approved
+    public $searchBooking = '';
+
+    // Smart Booking Modal
+    public $isBookingModalOpen = false;
+    public $editingBookingId = null;
+    public $bookingTableId = '';
+    public $bookingChairIds = []; // Support single or multiple chairs
+    public $bookingEventId = '';
+    public $bookingDate = '';
+    public $bookingCustomerPhone = '';
+    public $bookingCustomerName = '';
+    public $bookingCustomerGender = 'ذكر';
+    public $bookingCustomerNationality = 'سعودي';
+    public $bookingCustomerId = null;
+    public $saveAsNewCustomer = true;
+    public $bookingNotes = '';
+    public $foundCustomers = [];
+
+    // Booking Detail Modal
+    public $isDetailModalOpen = false;
+    public $detailBooking = null;
+
+    // ==================== TAB 2: CUSTOMERS, PACKAGES, ADS, REMINDERS ====================
+    public $customerSearch = '';
+    public $customerSubFilter = '';
+
+    // Customer Add/Edit Modal
+    public $isCustomerModalOpen = false;
+    public $cust_id = null;
+    public $cust_name = '';
+    public $cust_phone = '';
+    public $cust_password = '';
+    public $cust_gender = 'ذكر';
+    public $cust_nationality = 'سعودي';
+    public $cust_subscription_number = '';
+    public $cust_package_id = '';
+    public $cust_start_date = '';
+    public $cust_loyalty_offer_id = '';
+
+    // Package Creation Modal
+    public $isPackageModalOpen = false;
+    public $pkg_name = '';
+    public $pkg_price = '';
+    public $pkg_duration_days = 30;
+    public $pkg_daily_limit = 1;
+    public $pkg_description = '';
+
+    // Extend / Assign Package Modal
+    public $isAssignPkgModalOpen = false;
+    public $assignCustId = null;
+    public $assignPkgId = '';
+    public $assignDays = 30;
+
+    // Broadcast / Ad Modal
+    public $isAdModalOpen = false;
+    public $ad_title = '';
+    public $ad_content = '';
+    public $ad_target = 'all'; // all, subscribed, event, loyalty
+    public $ad_event_id = '';
+    public $ad_publish_to_app = true;
+    public $ad_pin = false;
+
+    // Reminder Modal
+    public $isReminderModalOpen = false;
+    public $rem_customer_id = null;
+    public $rem_target = 'single'; // single, all, subscribed
+    public $rem_title = 'تذكير من مارس لاونج';
+    public $rem_message = '';
+    public $rem_schedule_at = ''; // empty = send now, else schedule
+
+    // ==================== TAB 3: REPORTS ====================
+    public $reportMode = 'summary'; // summary | individual
+    public $reportDateFrom = '';
+    public $reportDateTo = '';
+    public $reportEventId = '';
+    public $reportStatus = '';
+    public $individualCustomerId = '';
+    public $individualSearch = '';
+
+    public function mount()
+    {
+        $this->filterDate = now()->format('Y-m-d');
+        $this->bookingDate = now()->format('Y-m-d');
+        $this->reportDateFrom = now()->startOfMonth()->format('Y-m-d');
+        $this->reportDateTo = now()->endOfMonth()->format('Y-m-d');
+    }
+
+    public function setTab($tab)
+    {
+        $this->activeTab = $tab;
+        $this->resetPage();
+    }
+
+    // ==================== BOOKING LOGIC ====================
+
+    public function updatedBookingCustomerPhone($value)
+    {
+        $clean = trim($value);
+        if (strlen($clean) >= 3) {
+            $this->foundCustomers = Customer::where('phone', 'like', "%{$clean}%")
+                ->orWhere('name', 'like', "%{$clean}%")
+                ->limit(5)
+                ->get()
+                ->toArray();
+
+            $exact = Customer::where('phone', $clean)->first();
+            if ($exact) {
+                $this->selectExistingCustomer($exact->id);
+            } else {
+                $this->bookingCustomerId = null;
+            }
+        } else {
+            $this->foundCustomers = [];
+            $this->bookingCustomerId = null;
+        }
+    }
+
+    public function selectExistingCustomer($customerId)
+    {
+        $customer = Customer::find($customerId);
+        if ($customer) {
+            $this->bookingCustomerId = $customer->id;
+            $this->bookingCustomerName = $customer->name;
+            $this->bookingCustomerPhone = $customer->phone;
+            $this->bookingCustomerGender = $customer->gender ?? 'ذكر';
+            $this->bookingCustomerNationality = $customer->nationality ?? 'سعودي';
+            $this->saveAsNewCustomer = false;
+            $this->foundCustomers = [];
+        }
+    }
+
+    public function openBookModal($tableId = '', $chairId = '')
+    {
+        $this->resetBookingForm();
+        $this->bookingTableId = $tableId ? (string)$tableId : '';
+        if ($chairId) {
+            $this->bookingChairIds = [(string)$chairId];
+        }
+        $this->bookingDate = $this->filterDate ?: now()->format('Y-m-d');
+        $this->bookingEventId = $this->filterEventId ?: '';
+        $this->isBookingModalOpen = true;
+    }
+
+    public function openEditBooking($bookingId)
+    {
+        $booking = EventBooking::find($bookingId);
+        if (!$booking) return;
+
+        $this->resetBookingForm();
+        $this->editingBookingId = $booking->id;
+        $this->bookingTableId = (string)($booking->table_id ?? '');
+        $this->bookingChairIds = $booking->chair_id ? [(string)$booking->chair_id] : [];
+        $this->bookingEventId = (string)($booking->event_id ?? '');
+        $this->bookingDate = $booking->booking_date ?: ($booking->event?->event_date ?? now()->format('Y-m-d'));
+        $this->bookingCustomerPhone = $booking->customer_phone;
+        $this->bookingCustomerName = $booking->customer_name;
+        $this->bookingCustomerGender = $booking->gender ?? 'ذكر';
+        $this->bookingCustomerId = $booking->customer_id;
+        $this->bookingNotes = $booking->admin_notes ?? '';
+        $this->saveAsNewCustomer = false;
+
+        $this->isDetailModalOpen = false;
+        $this->isBookingModalOpen = true;
+    }
+
+    public function updatedBookingTableId()
+    {
+        $this->bookingChairIds = [];
+    }
+
+    private function resetBookingForm()
+    {
+        $this->editingBookingId = null;
+        $this->bookingTableId = '';
+        $this->bookingChairIds = [];
+        $this->bookingEventId = '';
+        $this->bookingDate = now()->format('Y-m-d');
+        $this->bookingCustomerPhone = '';
+        $this->bookingCustomerName = '';
+        $this->bookingCustomerGender = 'ذكر';
+        $this->bookingCustomerNationality = 'سعودي';
+        $this->bookingCustomerId = null;
+        $this->saveAsNewCustomer = true;
+        $this->bookingNotes = '';
+        $this->foundCustomers = [];
+    }
+
+    public function saveBooking($transferNow = false)
+    {
+        $this->validate([
+            'bookingTableId' => 'required|exists:tables,id',
+            'bookingChairIds' => 'required|array|min:1',
+            'bookingCustomerName' => 'required|string|max:255',
+            'bookingCustomerPhone' => 'required|string|max:50',
+            'bookingDate' => 'nullable|date',
+        ], [
+            'bookingTableId.required' => 'يرجى اختيار الطاولة',
+            'bookingChairIds.required' => 'يرجى اختيار كرسي واحد على الأقل',
+            'bookingChairIds.min' => 'يرجى اختيار كرسي واحد على الأقل',
+            'bookingCustomerName.required' => 'اسم العميل مطلوب',
+            'bookingCustomerPhone.required' => 'رقم جوال العميل مطلوب',
+        ]);
+
+        // 1. Resolve or create customer in unified `customers` table
+        $customer = null;
+        if ($this->bookingCustomerId) {
+            $customer = Customer::find($this->bookingCustomerId);
+        } elseif ($this->bookingCustomerPhone) {
+            $customer = Customer::where('phone', trim($this->bookingCustomerPhone))->first();
+        }
+
+        if (!$customer && $this->saveAsNewCustomer) {
+            do {
+                $subNum = 'CUST-' . mt_rand(10000, 99999);
+            } while (Customer::where('subscription_number', $subNum)->exists());
+
+            $customer = Customer::create([
+                'name' => trim($this->bookingCustomerName),
+                'phone' => trim($this->bookingCustomerPhone),
+                'gender' => $this->bookingCustomerGender ?: 'ذكر',
+                'nationality' => $this->bookingCustomerNationality ?: 'سعودي',
+                'subscription_number' => $subNum,
+                'password' => Hash::make('123456'),
+            ]);
+        }
+
+        $table = Table::find($this->bookingTableId);
+        $eventId = $this->bookingEventId ?: null;
+        $effectiveDate = $this->bookingDate ?: ($eventId ? Event::find($eventId)?->event_date : now()->format('Y-m-d'));
+
+        if ($this->editingBookingId) {
+            $booking = EventBooking::find($this->editingBookingId);
+            $chair = Chair::find($this->bookingChairIds[0]);
+            if ($booking && $chair) {
+                $updateData = [
+                    'event_id' => $eventId,
+                    'booking_date' => $effectiveDate,
+                    'customer_id' => $customer?->id,
+                    'customer_name' => trim($this->bookingCustomerName),
+                    'customer_phone' => trim($this->bookingCustomerPhone),
+                    'gender' => $this->bookingCustomerGender,
+                    'table_id' => $table->id,
+                    'table_number' => $table->number,
+                    'chair_id' => $chair->id,
+                    'chair_number' => $chair->number,
+                    'admin_notes' => $this->bookingNotes ?: null,
+                ];
+                if ($transferNow) {
+                    $updateData['transferred_to_reception'] = true;
+                    $updateData['transferred_at'] = now();
+                    $updateData['status'] = 'pending';
+                }
+                $booking->update($updateData);
+            }
+            $this->isBookingModalOpen = false;
+            $this->dispatch('notify', ['message' => $transferNow ? 'تم تحديث الحجز وتحويله لموظف الاستقبال!' : 'تم تحديث الحجز بنجاح!', 'type' => 'success']);
+            return;
+        }
+
+        // Create booking(s) for each selected chair
+        $createdCount = 0;
+        foreach ($this->bookingChairIds as $chairId) {
+            $chair = Chair::find($chairId);
+            if (!$chair) continue;
+
+            EventBooking::create([
+                'event_id' => $eventId,
+                'booking_date' => $effectiveDate,
+                'customer_id' => $customer?->id,
+                'customer_name' => trim($this->bookingCustomerName),
+                'customer_phone' => trim($this->bookingCustomerPhone),
+                'gender' => $this->bookingCustomerGender,
+                'table_id' => $table->id,
+                'table_number' => $table->number,
+                'chair_id' => $chair->id,
+                'chair_number' => $chair->number,
+                'status' => 'pending',
+                'transferred_to_reception' => (bool)$transferNow,
+                'transferred_at' => $transferNow ? now() : null,
+                'created_by' => Auth::id(),
+                'admin_notes' => $this->bookingNotes ?: null,
+            ]);
+            $createdCount++;
+        }
+
+        $this->isBookingModalOpen = false;
+        $msg = $transferNow
+            ? "تم حجز {$createdCount} كرسي وتحويل الطلب لموظف الاستقبال بنجاح!"
+            : "تم حجز {$createdCount} كرسي بنجاح (يمكنك تحويلها للاستقبال لاحقاً).";
+        $this->dispatch('notify', ['message' => $msg, 'type' => 'success']);
+    }
+
+    public function openDetailModal($bookingId)
+    {
+        $this->detailBooking = EventBooking::with(['event', 'customer', 'table'])->find($bookingId);
+        if ($this->detailBooking) {
+            $this->isDetailModalOpen = true;
+        }
+    }
+
+    public function transferToReception($bookingId)
+    {
+        $booking = EventBooking::find($bookingId);
+        if ($booking) {
+            $booking->update([
+                'transferred_to_reception' => true,
+                'transferred_at' => now(),
+                'status' => 'pending',
+            ]);
+            if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
+                $this->detailBooking = $booking->fresh(['event', 'customer', 'table']);
+            }
+            $this->dispatch('notify', ['message' => 'تم تحويل الحجز إلى موظف الاستقبال للموافقة والاعتماد!', 'type' => 'success']);
+        }
+    }
+
+    public function transferTableToReception($tableId)
+    {
+        $query = $this->scopedBookingsQuery()
+            ->where('table_id', $tableId)
+            ->where('transferred_to_reception', false);
+
+        $count = $query->count();
+        if ($count === 0) {
+            $this->dispatch('notify', ['message' => 'لا توجد حجوزات غير محولة على هذه الطاولة.', 'type' => 'info']);
+            return;
+        }
+
+        $query->update([
+            'transferred_to_reception' => true,
+            'transferred_at' => now(),
+            'status' => 'pending',
+        ]);
+
+        $this->dispatch('notify', ['message' => "تم تحويل {$count} حجز من الطاولة إلى موظف الاستقبال!", 'type' => 'success']);
+    }
+
+    public function cancelBooking($bookingId)
+    {
+        $booking = EventBooking::find($bookingId);
+        if ($booking) {
+            $booking->delete();
+            $this->isDetailModalOpen = false;
+            $this->detailBooking = null;
+            $this->dispatch('notify', ['message' => 'تم إلغاء الحجز وتحرير الكرسي بنجاح.', 'type' => 'success']);
+        }
+    }
+
+    // ==================== TAB 2: CUSTOMERS, PACKAGES, ADS, REMINDERS ====================
+
+    public function openCustomerModal($id = null)
+    {
+        if ($id) {
+            $c = Customer::findOrFail($id);
+            $this->cust_id = $c->id;
+            $this->cust_name = $c->name;
+            $this->cust_phone = $c->phone;
+            $this->cust_gender = $c->gender ?? 'ذكر';
+            $this->cust_nationality = $c->nationality ?? 'سعودي';
+            $this->cust_subscription_number = $c->subscription_number;
+            $this->cust_package_id = $c->subscription_package_id ?? '';
+            $this->cust_start_date = $c->subscription_start_date ?? '';
+            $this->cust_loyalty_offer_id = $c->loyalty_offer_id ?? '';
+            $this->cust_password = '';
+        } else {
+            $this->cust_id = null;
+            $this->cust_name = '';
+            $this->cust_phone = '';
+            $this->cust_password = '';
+            $this->cust_gender = 'ذكر';
+            $this->cust_nationality = 'سعودي';
+            do {
+                $num = 'CUST-' . mt_rand(10000, 99999);
+            } while (Customer::where('subscription_number', $num)->exists());
+            $this->cust_subscription_number = $num;
+            $this->cust_package_id = '';
+            $this->cust_start_date = now()->format('Y-m-d');
+            $this->cust_loyalty_offer_id = '';
+        }
+        $this->isCustomerModalOpen = true;
+    }
+
+    public function saveCustomer()
+    {
+        $this->validate([
+            'cust_name' => 'required|string|max:255',
+            'cust_phone' => 'required|string|unique:customers,phone,' . $this->cust_id,
+            'cust_subscription_number' => 'required|string|unique:customers,subscription_number,' . $this->cust_id,
+            'cust_password' => $this->cust_id ? 'nullable|min:6' : 'nullable|min:6',
+        ]);
+
+        $data = [
+            'name' => $this->cust_name,
+            'phone' => $this->cust_phone,
+            'gender' => $this->cust_gender ?: 'ذكر',
+            'nationality' => $this->cust_nationality ?: 'سعودي',
+            'subscription_number' => $this->cust_subscription_number,
+            'loyalty_offer_id' => $this->cust_loyalty_offer_id ?: null,
+            'subscription_package_id' => $this->cust_package_id ?: null,
+        ];
+
+        if ($this->cust_password) {
+            $data['password'] = Hash::make($this->cust_password);
+        } elseif (!$this->cust_id) {
+            $data['password'] = Hash::make('123456');
+        }
+
+        if ($this->cust_package_id) {
+            $pkg = SubscriptionPackage::find($this->cust_package_id);
+            if ($pkg) {
+                $start = $this->cust_start_date ? Carbon::parse($this->cust_start_date) : now();
+                $data['subscription_start_date'] = $start->format('Y-m-d');
+                $data['subscription_end_date'] = $start->copy()->addDays($pkg->duration_days)->format('Y-m-d');
+            }
+        }
+
+        Customer::updateOrCreate(['id' => $this->cust_id], $data);
+        $this->isCustomerModalOpen = false;
+        $this->dispatch('notify', ['message' => 'تم حفظ بيانات العميل في قاعدة البيانات بنجاح!', 'type' => 'success']);
+    }
+
+    public function deleteCustomer($id)
+    {
+        Customer::find($id)?->delete();
+        $this->dispatch('notify', ['message' => 'تم حذف العميل بنجاح.', 'type' => 'success']);
+    }
+
+    public function openPackageModal()
+    {
+        $this->pkg_name = '';
+        $this->pkg_price = '';
+        $this->pkg_duration_days = 30;
+        $this->pkg_daily_limit = 1;
+        $this->pkg_description = '';
+        $this->isPackageModalOpen = true;
+    }
+
+    public function savePackage()
+    {
+        $this->validate([
+            'pkg_name' => 'required|string|max:255',
+            'pkg_price' => 'required|numeric|min:0',
+            'pkg_duration_days' => 'required|integer|min:1',
+            'pkg_daily_limit' => 'required|integer|min:1',
+        ]);
+
+        SubscriptionPackage::create([
+            'name' => $this->pkg_name,
+            'price' => $this->pkg_price,
+            'duration_days' => $this->pkg_duration_days,
+            'daily_limit' => $this->pkg_daily_limit,
+            'description' => $this->pkg_description ?: null,
+            'is_active' => true,
+        ]);
+
+        $this->isPackageModalOpen = false;
+        $this->dispatch('notify', ['message' => 'تم إضافة باقة الاشتراك بنجاح!', 'type' => 'success']);
+    }
+
+    public function openAssignPackageModal($customerId)
+    {
+        $c = Customer::find($customerId);
+        if (!$c) return;
+        $this->assignCustId = $c->id;
+        $this->assignPkgId = $c->subscription_package_id ?? '';
+        $this->assignDays = 30;
+        $this->isAssignPkgModalOpen = true;
+    }
+
+    public function saveAssignPackage()
+    {
+        $this->validate([
+            'assignPkgId' => 'required|exists:subscription_packages,id',
+        ]);
+
+        $customer = Customer::find($this->assignCustId);
+        $pkg = SubscriptionPackage::find($this->assignPkgId);
+        if ($customer && $pkg) {
+            $start = now();
+            $days = $this->assignDays > 0 ? (int)$this->assignDays : (int)$pkg->duration_days;
+            $customer->update([
+                'subscription_package_id' => $pkg->id,
+                'subscription_start_date' => $start->toDateString(),
+                'subscription_end_date' => $start->copy()->addDays($days)->toDateString(),
+                'daily_subscription_usage_count' => 0,
+            ]);
+            $this->isAssignPkgModalOpen = false;
+            $this->dispatch('notify', ['message' => 'تم تفعيل/تمديد باقة العميل بنجاح!', 'type' => 'success']);
+        }
+    }
+
+    public function openAdModal()
+    {
+        $this->ad_title = '';
+        $this->ad_content = '';
+        $this->ad_target = 'all';
+        $this->ad_event_id = '';
+        $this->ad_publish_to_app = true;
+        $this->ad_pin = false;
+        $this->isAdModalOpen = true;
+    }
+
+    public function publishAd()
+    {
+        $this->validate([
+            'ad_title' => 'required|string|max:255',
+            'ad_content' => 'required|string',
+        ], [
+            'ad_title.required' => 'عنوان الإعلان مطلوب',
+            'ad_content.required' => 'محتوى الإعلان مطلوب',
+        ]);
+
+        if ($this->ad_publish_to_app) {
+            Announcement::create([
+                'title' => $this->ad_title,
+                'title_ar' => $this->ad_title,
+                'body' => $this->ad_content,
+                'body_ar' => $this->ad_content,
+                'is_pinned' => (bool)$this->ad_pin,
+                'published_by' => Auth::id(),
+                'published_at' => now(),
+            ]);
+        }
+
+        $query = Customer::query();
+        if ($this->ad_target === 'subscribed') {
+            $query->whereNotNull('subscription_package_id')->where('subscription_end_date', '>=', now()->toDateString());
+        } elseif ($this->ad_target === 'event' && $this->ad_event_id) {
+            $query->whereHas('eventBookings', fn($q) => $q->where('event_id', $this->ad_event_id));
+        } elseif ($this->ad_target === 'loyalty') {
+            $query->where('total_points', '>', 0);
+        }
+
+        $customers = $query->get();
+        $fcmTokens = [];
+        foreach ($customers as $c) {
+            CustomerNotification::create([
+                'customer_id' => $c->id,
+                'title' => $this->ad_title,
+                'message' => $this->ad_content,
+                'type' => 'general',
+                'is_read' => false,
+            ]);
+            if (!empty($c->fcm_token)) {
+                $fcmTokens[] = $c->fcm_token;
+            }
+        }
+
+        if (count($fcmTokens) > 0) {
+            try {
+                FirebasePushService::send($fcmTokens, $this->ad_title, $this->ad_content, ['type' => 'general']);
+            } catch (\Throwable $e) {}
+        }
+
+        $this->isAdModalOpen = false;
+        $this->dispatch('notify', ['message' => "تم نشر الإعلان وإرساله إلى {$customers->count()} عميل بنجاح!", 'type' => 'success']);
+    }
+
+    public function openReminderModal($customerId = null)
+    {
+        $this->rem_customer_id = $customerId;
+        $this->rem_target = $customerId ? 'single' : 'subscribed';
+        $this->rem_title = 'تذكير من مارس لاونج';
+        $this->rem_schedule_at = '';
+
+        if ($customerId) {
+            $c = Customer::find($customerId);
+            $this->rem_message = $c ? "مرحباً {$c->name}، نود تذكيرك بموعدك/باقتك في مارس لاونج. أهلاً وسهلاً بك!" : '';
+        } else {
+            $this->rem_message = 'مرحباً عميلنا العزيز، نود تذكيرك بعروض وحجوزات مارس لاونج المميزة!';
+        }
+
+        $this->isReminderModalOpen = true;
+    }
+
+    public function sendReminder()
+    {
+        $this->validate([
+            'rem_title' => 'required|string|max:255',
+            'rem_message' => 'required|string|min:3',
+        ]);
+
+        if ($this->rem_schedule_at) {
+            ScheduledMessage::create([
+                'title' => $this->rem_title,
+                'content' => $this->rem_message,
+                'target_type' => $this->rem_target === 'subscribed' ? 'subscribed' : 'all',
+                'target_value' => $this->rem_customer_id ? (string)$this->rem_customer_id : '',
+                'scheduled_at' => Carbon::parse($this->rem_schedule_at),
+                'status' => 'pending',
+            ]);
+            $this->isReminderModalOpen = false;
+            $this->dispatch('notify', ['message' => 'تم جدولة التذكير بنجاح!', 'type' => 'success']);
+            return;
+        }
+
+        if ($this->rem_target === 'single' && $this->rem_customer_id) {
+            $c = Customer::find($this->rem_customer_id);
+            if ($c) {
+                CustomerNotification::create([
+                    'customer_id' => $c->id,
+                    'title' => $this->rem_title,
+                    'message' => $this->rem_message,
+                    'type' => 'general',
+                    'is_read' => false,
+                ]);
+                if ($c->fcm_token) {
+                    try { FirebasePushService::send([$c->fcm_token], $this->rem_title, $this->rem_message, ['type' => 'general']); } catch (\Throwable $e) {}
+                }
+                if ($c->phone) {
+                    try { MessagingService::send($c->phone, $this->rem_message); } catch (\Throwable $e) {}
+                }
+            }
+            $this->isReminderModalOpen = false;
+            $this->dispatch('notify', ['message' => 'تم إرسال التذكير للعميل بنجاح!', 'type' => 'success']);
+            return;
+        }
+
+        $query = Customer::query();
+        if ($this->rem_target === 'subscribed') {
+            $query->whereNotNull('subscription_package_id');
+        }
+        $customers = $query->get();
+        foreach ($customers as $c) {
+            CustomerNotification::create([
+                'customer_id' => $c->id,
+                'title' => $this->rem_title,
+                'message' => $this->rem_message,
+                'type' => 'general',
+                'is_read' => false,
+            ]);
+        }
+        $this->isReminderModalOpen = false;
+        $this->dispatch('notify', ['message' => "تم إرسال التذكير إلى {$customers->count()} عميل!", 'type' => 'success']);
+    }
+
+    // ==================== HELPER QUERIES ====================
+
+    private function scopedBookingsQuery()
+    {
+        $q = EventBooking::with(['event', 'customer', 'table'])->where('status', '!=', 'rejected');
+
+        if ($this->filterDate) {
+            $q->where(function ($sub) {
+                $sub->whereDate('booking_date', $this->filterDate)
+                    ->orWhereHas('event', fn($eq) => $eq->whereDate('event_date', $this->filterDate));
+            });
+        }
+
+        if ($this->filterEventId === 'none') {
+            $q->whereNull('event_id');
+        } elseif ($this->filterEventId) {
+            $q->where('event_id', $this->filterEventId);
+        }
+
+        return $q;
+    }
+
+    public function render()
+    {
+        $events = Event::where('is_active', true)->orderBy('event_date', 'desc')->get();
+        $packages = SubscriptionPackage::where('is_active', true)->get();
+        $loyaltyOffers = LoyaltyOffer::all();
+
+        // Tab 1 Data
+        $tables = Table::with(['chairs' => fn($q) => $q->orderBy('sort_order')->orderBy('number')])
+            ->orderBy('sort_order')
+            ->orderBy('number')
+            ->get();
+
+        $bookings = $this->scopedBookingsQuery()->get();
+        $bookingsByChair = $bookings->keyBy('chair_id');
+
+        // Available chairs for selected table in booking modal
+        $modalChairs = collect();
+        if ($this->bookingTableId) {
+            $selTable = $tables->firstWhere('id', (int)$this->bookingTableId);
+            if ($selTable) {
+                $modalChairs = $selTable->chairs->map(function ($ch) use ($bookingsByChair) {
+                    $existing = $bookingsByChair->get($ch->id);
+                    $isCurrentEdit = $this->editingBookingId && $existing && $existing->id == $this->editingBookingId;
+                    return [
+                        'id' => $ch->id,
+                        'number' => $ch->number,
+                        'is_booked' => $existing && !$isCurrentEdit,
+                        'booked_by' => $existing?->customer_name,
+                    ];
+                });
+            }
+        }
+
+        // Stats
+        $totalTablesCount = $tables->count();
+        $totalChairsCount = $tables->sum(fn($t) => $t->chairs->count());
+        $bookedChairsCount = $bookings->count();
+        $availableChairsCount = max(0, $totalChairsCount - $bookedChairsCount);
+        $transferredPendingCount = $bookings->where('transferred_to_reception', true)->where('status', 'pending')->count();
+        $approvedCount = $bookings->where('status', 'approved')->count();
+
+        // Filter tables for display
+        $filteredTables = $tables->filter(function ($table) use ($bookingsByChair) {
+            $tableChairs = $table->chairs;
+            $tableBookings = $tableChairs->map(fn($c) => $bookingsByChair->get($c->id))->filter();
+            $totalC = $tableChairs->count();
+            $bookedC = $tableBookings->count();
+
+            if ($this->filterStatus === 'available' && $bookedC > 0) return false;
+            if ($this->filterStatus === 'partial' && ($bookedC === 0 || $bookedC >= $totalC)) return false;
+            if ($this->filterStatus === 'full' && ($totalC === 0 || $bookedC < $totalC)) return false;
+            if ($this->filterStatus === 'not_transferred' && $tableBookings->where('transferred_to_reception', false)->isEmpty()) return false;
+            if ($this->filterStatus === 'transferred' && $tableBookings->where('transferred_to_reception', true)->where('status', 'pending')->isEmpty()) return false;
+            if ($this->filterStatus === 'approved' && $tableBookings->where('status', 'approved')->isEmpty()) return false;
+
+            if ($this->searchBooking) {
+                $s = mb_strtolower(trim($this->searchBooking));
+                $matchTable = str_contains(mb_strtolower((string)$table->number), $s) || str_contains(mb_strtolower((string)$table->section), $s);
+                $matchBooking = $tableBookings->contains(function ($b) use ($s) {
+                    return str_contains(mb_strtolower((string)$b->customer_name), $s)
+                        || str_contains(mb_strtolower((string)$b->customer_phone), $s)
+                        || str_contains(mb_strtolower((string)$b->chair_number), $s);
+                });
+                if (!$matchTable && !$matchBooking) return false;
+            }
+
+            return true;
+        });
+
+        // Tab 2 Data: Customers
+        $customersQuery = Customer::with(['subscriptionPackage', 'loyaltyOffer', 'eventBookings']);
+        if ($this->customerSearch) {
+            $s = $this->customerSearch;
+            $customersQuery->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('phone', 'like', "%{$s}%")
+                  ->orWhere('subscription_number', 'like', "%{$s}%");
+            });
+        }
+        if ($this->customerSubFilter === 'active') {
+            $customersQuery->whereNotNull('subscription_package_id')->where('subscription_end_date', '>=', now()->toDateString());
+        } elseif ($this->customerSubFilter === 'expired') {
+            $customersQuery->whereNotNull('subscription_package_id')->where('subscription_end_date', '<', now()->toDateString());
+        }
+        $customers = $customersQuery->orderBy('id', 'desc')->paginate(12);
+
+        // Tab 3 Data: Reports
+        $reportSummaryBookings = collect();
+        $individualCustomer = null;
+        $individualResults = collect();
+
+        if ($this->activeTab === 'reports') {
+            $rq = EventBooking::with(['event', 'customer', 'table'])->orderBy('created_at', 'desc');
+            if ($this->reportDateFrom) {
+                $rq->whereDate('created_at', '>=', $this->reportDateFrom);
+            }
+            if ($this->reportDateTo) {
+                $rq->whereDate('created_at', '<=', $this->reportDateTo);
+            }
+            if ($this->reportEventId) {
+                $rq->where('event_id', $this->reportEventId);
+            }
+            if ($this->reportStatus === 'transferred') {
+                $rq->where('transferred_to_reception', true)->where('status', 'pending');
+            } elseif ($this->reportStatus) {
+                $rq->where('status', $this->reportStatus);
+            }
+            $reportSummaryBookings = $rq->get();
+
+            if ($this->individualSearch) {
+                $is = $this->individualSearch;
+                $individualResults = Customer::where('name', 'like', "%{$is}%")
+                    ->orWhere('phone', 'like', "%{$is}%")
+                    ->limit(8)
+                    ->get();
+            }
+            if ($this->individualCustomerId) {
+                $individualCustomer = Customer::with(['subscriptionPackage', 'loyaltyOffer', 'eventBookings.event', 'eventBookings.table'])
+                    ->find($this->individualCustomerId);
+            }
+        }
+
+        return view('livewire.admin.tables-and-customers-manager', [
+            'events' => $events,
+            'packages' => $packages,
+            'loyaltyOffers' => $loyaltyOffers,
+            'tables' => $tables,
+            'filteredTables' => $filteredTables,
+            'bookingsByChair' => $bookingsByChair,
+            'modalChairs' => $modalChairs,
+            'totalTablesCount' => $totalTablesCount,
+            'totalChairsCount' => $totalChairsCount,
+            'bookedChairsCount' => $bookedChairsCount,
+            'availableChairsCount' => $availableChairsCount,
+            'transferredPendingCount' => $transferredPendingCount,
+            'approvedCount' => $approvedCount,
+            'customers' => $customers,
+            'reportSummaryBookings' => $reportSummaryBookings,
+            'individualCustomer' => $individualCustomer,
+            'individualResults' => $individualResults,
+        ]);
+    }
+}

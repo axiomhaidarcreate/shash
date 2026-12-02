@@ -39,7 +39,35 @@
 
         {{-- LEVEL 1: EVENTS --}}
         @if(!$selectedEventId)
-            @if($events->isEmpty())
+            @if(isset($directPendingBookings) && $directPendingBookings->isNotEmpty())
+                <div style="margin-bottom: 1.5rem; padding: 1rem; border-radius: 14px; background: rgba(33, 150, 243, 0.08); border: 1px solid rgba(33, 150, 243, 0.4);">
+                    <h4 style="color: #64b5f6; margin: 0 0 12px 0; font-weight: 800;">
+                        <i class="fa-solid fa-paper-plane"></i> حجوزات طاولات محولة من إدارة الطاولات بانتظار موافقتك ({{ $directPendingBookings->count() }})
+                    </h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;">
+                        @foreach($directPendingBookings as $dp)
+                            <div style="background: rgba(20,20,20,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px;">
+                                <div style="font-weight: 800; color: #fff; font-size: 1rem;">{{ $dp->customer_name }}</div>
+                                <div style="color: #aaa; font-size: 0.85rem; margin: 4px 0;" dir="ltr">{{ $dp->customer_phone }}</div>
+                                <div style="color: #d4af37; font-size: 0.88rem; font-weight: 700; margin-bottom: 8px;">
+                                    طاولة {{ $dp->table_number }} — كرسي {{ $dp->chair_number }}
+                                    @if($dp->booking_date) | {{ $dp->booking_date }} @endif
+                                </div>
+                                <div style="display: flex; gap: 8px;">
+                                    <button wire:click="approveBooking({{ $dp->id }})" class="btn btn-sm" style="flex: 1; background: var(--success-color); color: #fff; border: none; font-weight: 700;">
+                                        <i class="fa-solid fa-check"></i> موافقة
+                                    </button>
+                                    <button wire:click="rejectBooking({{ $dp->id }})" class="btn btn-sm" style="flex: 1; background: var(--danger-color); color: #fff; border: none; font-weight: 700;">
+                                        <i class="fa-solid fa-times"></i> رفض
+                                    </button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            @if($events->isEmpty() && (!isset($directPendingBookings) || $directPendingBookings->isEmpty()))
                 <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
                     لا توجد حفلات بها حجوزات.
                 </div>

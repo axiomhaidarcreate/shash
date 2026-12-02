@@ -383,9 +383,21 @@
             @endrole
 
 
+            @role('tables_customers_staff')
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">إدارة الطاولات والعملاء</div>
+                <a href="{{ route('tables_customers.board') }}" class="sidebar-link {{ request()->routeIs('tables_customers.board') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-crown" style="color:var(--primary-color);"></i> الطاولات والعملاء
+                </a>
+            </div>
+            @endrole
+
             @role('admin')
             <div class="sidebar-section">
                 <div class="sidebar-section-title">إدارة العملاء والولاء</div>
+                <a href="{{ route('admin.reservations') }}" class="sidebar-link {{ request()->routeIs('admin.reservations') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-crown" style="color:var(--primary-color);"></i> الحجوزات
+                </a>
                 <a href="{{ route('admin.customers') }}" class="sidebar-link {{ request()->routeIs('admin.customers') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-users" style="color:var(--primary-color);"></i> العملاء والرسائل
                 </a>
