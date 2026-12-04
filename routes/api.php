@@ -58,3 +58,28 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
 });
 
+// ==================== STAFF & ADMIN MOBILE APP API ====================
+Route::prefix('staff')->group(function () {
+    Route::post('/login', [\App\Http\Controllers\Api\StaffAuthController::class, 'login']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/profile', [\App\Http\Controllers\Api\StaffAuthController::class, 'profile']);
+        Route::post('/logout', [\App\Http\Controllers\Api\StaffAuthController::class, 'logout']);
+
+        Route::middleware('role:admin|tables_customers_staff|reception_staff')->group(function () {
+            Route::get('/dashboard/stats', [\App\Http\Controllers\Api\StaffTablesController::class, 'dashboardStats']);
+            Route::get('/tables', [\App\Http\Controllers\Api\StaffTablesController::class, 'tables']);
+            Route::get('/customers/search', [\App\Http\Controllers\Api\StaffTablesController::class, 'searchCustomer']);
+            Route::post('/bookings', [\App\Http\Controllers\Api\StaffTablesController::class, 'book']);
+            Route::post('/bookings/{id}/transfer', [\App\Http\Controllers\Api\StaffTablesController::class, 'transferToReception']);
+            Route::delete('/bookings/{id}', [\App\Http\Controllers\Api\StaffTablesController::class, 'cancelBooking']);
+
+            Route::get('/customers', [\App\Http\Controllers\Api\StaffTablesController::class, 'customers']);
+            Route::post('/customers', [\App\Http\Controllers\Api\StaffTablesController::class, 'storeCustomer']);
+            Route::post('/ads/publish', [\App\Http\Controllers\Api\StaffTablesController::class, 'publishAd']);
+            Route::post('/reminders/send', [\App\Http\Controllers\Api\StaffTablesController::class, 'sendReminder']);
+            Route::get('/reports', [\App\Http\Controllers\Api\StaffTablesController::class, 'reports']);
+        });
+    });
+});
+
