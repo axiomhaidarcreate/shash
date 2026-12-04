@@ -80,6 +80,34 @@ Route::prefix('staff')->group(function () {
             Route::post('/reminders/send', [\App\Http\Controllers\Api\StaffTablesController::class, 'sendReminder']);
             Route::get('/reports', [\App\Http\Controllers\Api\StaffTablesController::class, 'reports']);
         });
+
+        // Phase 2: Orders, Kitchens, Delivery, Reception, Greetings
+        Route::middleware('role:admin|order_staff')->group(function () {
+            Route::get('/orders/init', [\App\Http\Controllers\Api\StaffOperationsController::class, 'ordersInit']);
+            Route::post('/orders', [\App\Http\Controllers\Api\StaffOperationsController::class, 'storeOrder']);
+        });
+
+        Route::middleware('role:admin|kitchen_staff|barista_staff|restaurant_staff|dynamic_kitchen_staff')->group(function () {
+            Route::get('/kitchen/orders', [\App\Http\Controllers\Api\StaffOperationsController::class, 'kitchenOrders']);
+            Route::post('/kitchen/orders/{id}/status', [\App\Http\Controllers\Api\StaffOperationsController::class, 'updateKitchenOrderStatus']);
+        });
+
+        Route::middleware('role:admin|delivery_staff')->group(function () {
+            Route::get('/delivery/orders', [\App\Http\Controllers\Api\StaffOperationsController::class, 'deliveryOrders']);
+            Route::post('/delivery/orders/{id}/deliver', [\App\Http\Controllers\Api\StaffOperationsController::class, 'deliverOrder']);
+        });
+
+        Route::middleware('role:admin|reception_staff')->group(function () {
+            Route::get('/reception/data', [\App\Http\Controllers\Api\StaffOperationsController::class, 'receptionData']);
+            Route::post('/reception/tickets', [\App\Http\Controllers\Api\StaffOperationsController::class, 'issueTicket']);
+            Route::post('/reception/bookings/{id}/decision', [\App\Http\Controllers\Api\StaffOperationsController::class, 'bookingDecision']);
+        });
+
+        Route::middleware('role:admin|greeting_staff')->group(function () {
+            Route::get('/greetings', [\App\Http\Controllers\Api\StaffOperationsController::class, 'greetingsData']);
+            Route::post('/greetings', [\App\Http\Controllers\Api\StaffOperationsController::class, 'storeGreeting']);
+            Route::post('/greetings/{id}/close', [\App\Http\Controllers\Api\StaffOperationsController::class, 'closeGreeting']);
+        });
     });
 });
 
