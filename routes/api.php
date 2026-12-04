@@ -108,6 +108,23 @@ Route::prefix('staff')->group(function () {
             Route::post('/greetings', [\App\Http\Controllers\Api\StaffOperationsController::class, 'storeGreeting']);
             Route::post('/greetings/{id}/close', [\App\Http\Controllers\Api\StaffOperationsController::class, 'closeGreeting']);
         });
+
+        // Phase 3: Daily Purchases, Inventory, Events
+        Route::middleware('role:admin|daily_purchases_staff')->group(function () {
+            Route::get('/purchases/daily', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'dailyPurchases']);
+            Route::post('/purchases/daily', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'storeDailyPurchase']);
+            Route::post('/purchases/daily/{id}/complete', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'completeDailyPurchase']);
+        });
+
+        Route::middleware('role:admin|inventory_staff')->group(function () {
+            Route::get('/inventory', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'inventoryData']);
+            Route::post('/inventory', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'storeInventory']);
+        });
+
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/events', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'eventsData']);
+            Route::post('/events/{id}/toggle-end', [\App\Http\Controllers\Api\StaffPhase3Controller::class, 'toggleEventEnd']);
+        });
     });
 });
 
