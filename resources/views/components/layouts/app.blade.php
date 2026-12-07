@@ -493,7 +493,11 @@
             @elseif(auth()->user()->hasRole('delivery_staff'))
                 <li><a href="{{ route('delivery') }}" class="active"><i class="fa-solid fa-truck-fast"></i> الطلبات الجاهزة</a></li>
             @elseif(auth()->user()->hasRole('greeting_staff'))
-                <li><a href="{{ route('greetings') }}" class="active"><i class="fa-solid fa-gift"></i> التحايا</a></li>
+                <li><a href="{{ route('greetings') }}" class="{{ request()->routeIs('greetings') ? 'active' : '' }}"><i class="fa-solid fa-gift"></i> التحايا</a></li>
+                <li><a href="{{ route('guests.board') }}" class="{{ request()->routeIs('guests.board') ? 'active' : '' }}"><i class="fa-solid fa-user-tie"></i> الضيوف</a></li>
+            @elseif(auth()->user()->hasRole('reception_staff'))
+                <li><a href="{{ route('reception') }}" class="{{ request()->routeIs('reception') ? 'active' : '' }}"><i class="fa-solid fa-ticket"></i> الاستقبال</a></li>
+                <li><a href="{{ route('guests.board') }}" class="{{ request()->routeIs('guests.board') ? 'active' : '' }}"><i class="fa-solid fa-user-tie"></i> الضيوف</a></li>
             @endif
         </ul>
 

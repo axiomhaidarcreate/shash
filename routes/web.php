@@ -218,6 +218,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/artists', \App\Livewire\Admin\ArtistsManager::class)->name('admin.artists')->middleware('role:admin');
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
     Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
+    Route::get('/admin/guests', \App\Livewire\Admin\GuestsBoard::class)->name('admin.guests')->middleware('role:admin');
+    Route::get('/guests', \App\Livewire\Admin\GuestsBoard::class)->name('guests.board')->middleware('role:admin|reception_staff|greeting_staff');
     Route::get('/tables-customers', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('tables_customers.board')->middleware('role:tables_customers_staff|admin');
     Route::get('/admin/loyalty/offers', \App\Livewire\Admin\Loyalty\Offers::class)->name('admin.loyalty.offers')->middleware('role:admin');
     Route::get('/admin/loyalty/customers', \App\Livewire\Admin\Loyalty\Customers::class)->name('admin.loyalty.customers')->middleware('role:admin|reception_staff');

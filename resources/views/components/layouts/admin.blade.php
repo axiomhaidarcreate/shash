@@ -379,6 +379,9 @@
                 <a href="{{ route('admin.greetings') }}" class="sidebar-link {{ request()->routeIs('admin.greetings') || request()->routeIs('admin.greetings.reports') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-gift"></i> التحايا
                 </a>
+                <a href="{{ route('admin.guests') }}" class="sidebar-link {{ request()->routeIs('admin.guests') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-user-tie" style="color: var(--primary-color);"></i> الضيوف
+                </a>
             </div>
             @endrole
 
