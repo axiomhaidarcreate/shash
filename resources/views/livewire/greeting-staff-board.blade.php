@@ -50,11 +50,73 @@
         <div class="card">
             <h3 style="margin-bottom: 1rem; font-size: 1.1rem;"><i class="fa-solid fa-user-plus" style="color: var(--primary-color);"></i> فتح حساب للضيف</h3>
             
-            <div class="form-group">
-                <label class="form-label">اسم الضيف (مطلوب)</label>
-                <input type="text" wire:model="guestName" class="form-control" placeholder="أدخل اسم الضيف">
+            <div class="form-group" style="position: relative;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                    <label class="form-label" style="margin: 0;">اسم الضيف (مطلوب)</label>
+                    <button type="button" wire:click="openGuestPopup" class="btn btn-sm" style="background: rgba(212,175,55,0.18); color: var(--primary-color); border: 1px solid rgba(212,175,55,0.45); padding: 2px 10px; font-size: 0.78rem; border-radius: 8px; cursor: pointer;">
+                        <i class="fa-solid fa-users"></i> الضيوف بدون تذكرة ({{ $noTicketGuests->count() }})
+                    </button>
+                </div>
+                <input type="text"
+                       wire:model.live.debounce.200ms="guestName"
+                       wire:focus="openGuestPopup"
+                       class="form-control"
+                       placeholder="ابدأ بكتابة اسم الضيف أو اختر من القائمة...">
                 @error('guestName') <span style="color: var(--danger-color); font-size: 0.85rem;">{{ $message }}</span> @enderror
             </div>
+
+            {{-- Popup Modal for No-Ticket Guests --}}
+            @if($showGuestSuggestions)
+                <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+                    <div style="background: var(--surface-color, #1a1a1a); border: 1px solid var(--primary-color); border-radius: 16px; width: 100%; max-width: 480px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.75);">
+                        <div style="padding: 14px 16px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(212,175,55,0.1);">
+                            <h4 style="margin: 0; color: var(--primary-color); font-size: 1rem; font-weight: 800;">
+                                <i class="fa-solid fa-user-tie"></i> اختر الضيف (طلبات بدون تذكرة)
+                            </h4>
+                            <button type="button" wire:click="closeGuestPopup" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
+                        </div>
+
+                        <div style="padding: 10px 14px; border-bottom: 1px solid var(--border-color);">
+                            <input type="text" wire:model.live.debounce.200ms="guestName" class="form-control" placeholder="ابحث باسم الضيف..." autofocus>
+                        </div>
+
+                        <div style="overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
+                            @forelse($noTicketGuests as $ntg)
+                                <button type="button"
+                                        wire:click="selectNoTicketGuest({{ json_encode($ntg['guest_name']) }}, {{ $ntg['table_id'] ?? 'null' }})"
+                                        style="text-align: right; background: rgba(255,255,255,0.04); border: 1px solid rgba(212,175,55,0.35); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: #fff; transition: background 0.2s;"
+                                        onmouseover="this.style.background='rgba(212,175,55,0.16)'"
+                                        onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+                                    <div>
+                                        <div style="font-weight: 800; font-size: 0.98rem; color: #fff;">{{ $ntg['guest_name'] }}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">
+                                            @if($ntg['table_number'])
+                                                طاولة {{ $ntg['table_number'] }}
+                                            @else
+                                                بدون طاولة
+                                            @endif
+                                            @if($ntg['chair_number'])
+                                                • كرسي {{ $ntg['chair_number'] }}
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <span style="background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.4); padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 700;">
+                                        {{ $ntg['orders_count'] }} طلب
+                                    </span>
+                                </button>
+                            @empty
+                                <div style="text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.9rem;">
+                                    لا يوجد ضيوف (بدون تذكرة) مطابقين للاسم في الفترة الحالية.
+                                </div>
+                            @endforelse
+                        </div>
+
+                        <div style="padding: 10px 14px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
+                            <button type="button" wire:click="closeGuestPopup" class="btn btn-outline btn-sm">إغلاق / متابعة بالاسم المكتوب</button>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             <div class="form-group">
                 <label class="form-label">بحث واختيار الطاولة (اختياري)</label>

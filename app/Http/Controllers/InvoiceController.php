@@ -838,4 +838,81 @@ class InvoiceController extends Controller
 
         return view('invoice.physical_inventory_print', compact('inventory', 'loungeName', 'printDate'));
     }
+
+    public function guestPrintThermal(Request $request)
+    {
+        $guestName = trim((string) $request->query('guest_name', ''));
+        $dateFrom = $request->query('date_from', '');
+        $dateTo = $request->query('date_to', '');
+        $kitchen = $request->query('kitchen', '');
+
+        $ordersQuery = \App\Models\Order::with(['table', 'chair'])
+            ->whereRaw('LOWER(TRIM(guest_name)) = ?', [mb_strtolower($guestName)])
+            ->where('manager_approval_status', 'approved')
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('created_at', 'asc');
+
+        if ($dateFrom) {
+            $ordersQuery->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo) {
+            $ordersQuery->whereDate('created_at', '<=', $dateTo);
+        }
+        if ($kitchen) {
+            $ordersQuery->where('target_kitchen', $kitchen);
+        }
+
+        $orders = $ordersQuery->get();
+        $productPrices = \App\Models\Product::pluck('price', 'name');
+
+        $orderRows = [];
+        $ordersTotal = 0;
+        $totalItemsQty = 0;
+
+        foreach ($orders as $ord) {
+            $unitPrice = (float) ($productPrices[$ord->shisha_type] ?? 0);
+            $qty = (int) $ord->quantity;
+            $lineTotal = $unitPrice * $qty;
+            $ordersTotal += $lineTotal;
+            $totalItemsQty += $qty;
+
+            $orderRows[] = [
+                'name' => $ord->shisha_type,
+                'quantity' => $qty,
+                'unit_price' => $unitPrice,
+                'line_total' => $lineTotal,
+                'time' => $ord->created_at->format('Y-m-d h:i A'),
+                'reminder_note' => $ord->guest_reminder_note ?: $ord->notes,
+            ];
+        }
+
+        $greetingsQuery = \App\Models\GuestGreeting::with('product')
+            ->whereRaw('LOWER(TRIM(guest_name)) = ?', [mb_strtolower($guestName)]);
+        if ($dateFrom) {
+            $greetingsQuery->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo) {
+            $greetingsQuery->whereDate('created_at', '<=', $dateTo);
+        }
+        $greetings = $greetingsQuery->get();
+
+        $totalGreetingsCount = (int) $greetings->sum('total_greetings');
+        $greetingsTotal = (float) $greetings->sum('total_amount');
+
+        $tables = $orders->map(fn($o) => $o->table?->number)->filter()->unique()->values()->toArray();
+        $chairs = $orders->map(fn($o) => $o->chair?->number)->filter()->unique()->values()->toArray();
+
+        $settings = \App\Models\Setting::all()->pluck('value', 'key')->toArray();
+        $loungeName = $settings['lounge_name'] ?? 'مارس لاونج';
+
+        $periodLabel = ($dateFrom && $dateTo)
+            ? ($dateFrom === $dateTo ? $dateFrom : "$dateFrom إلى $dateTo")
+            : ($dateFrom ?: ($dateTo ?: ''));
+
+        return view('invoice.guest_print_thermal', compact(
+            'loungeName', 'guestName', 'tables', 'chairs', 'periodLabel',
+            'orderRows', 'totalItemsQty', 'ordersTotal',
+            'greetings', 'totalGreetingsCount', 'greetingsTotal'
+        ));
+    }
 }

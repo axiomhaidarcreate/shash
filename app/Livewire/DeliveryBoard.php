@@ -12,7 +12,10 @@ class DeliveryBoard extends Component
 
     public function mount()
     {
-        $this->lastReadyCount = Order::where('status', 'ready')->count();
+        $activeShift = \App\Models\WorkShift::where('status', 'open')->first();
+        $this->lastReadyCount = $activeShift
+            ? Order::where('status', 'ready')->where('created_at', '>=', $activeShift->opened_at)->count()
+            : 0;
     }
 
     public function markAsDelivered($orderId)
@@ -53,13 +56,21 @@ class DeliveryBoard extends Component
         $user = auth()->user();
         $assignedKitchens = $user->assigned_kitchens ?? [];
 
-        $query = Order::with('table', 'user')->where('status', 'ready');
-        
-        if (!empty($assignedKitchens)) {
-            $query->whereIn('target_kitchen', $assignedKitchens);
+        $activeShift = \App\Models\WorkShift::where('status', 'open')->first();
+
+        if (!$activeShift) {
+            $readyOrders = collect();
+        } else {
+            $query = Order::with('table', 'user')
+                ->where('status', 'ready')
+                ->where('created_at', '>=', $activeShift->opened_at);
+            
+            if (!empty($assignedKitchens)) {
+                $query->whereIn('target_kitchen', $assignedKitchens);
+            }
+            
+            $readyOrders = $query->orderBy('updated_at', 'asc')->get();
         }
-        
-        $readyOrders = $query->orderBy('updated_at', 'asc')->get();
         $groupedOrders = $readyOrders->groupBy('target_kitchen');
         
         // Tables that have all their orders delivered, or are occupied

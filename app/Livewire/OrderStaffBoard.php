@@ -846,10 +846,14 @@ class OrderStaffBoard extends Component
             ->take(10)
             ->get();
 
-        $delayedOrders = Order::with('table')
-            ->whereIn('status', ['pending', 'prep'])
-            ->where('created_at', '<=', now()->subMinutes(10))
-            ->get();
+        $activeShift = \App\Models\WorkShift::where('status', 'open')->first();
+        $delayedOrders = $activeShift
+            ? Order::with('table')
+                ->whereIn('status', ['pending', 'prep'])
+                ->where('created_at', '>=', $activeShift->opened_at)
+                ->where('created_at', '<=', now()->subMinutes(10))
+                ->get()
+            : collect();
 
         $sections = Section::orderBy('name')->get();
 

@@ -335,10 +335,21 @@
                     @endif
                 </div>
 
-                {{-- Card Footer: Print Single Guest --}}
-                <div class="no-print" style="padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.25); display: flex; justify-content: flex-end;">
-                    <button type="button" onclick="printSingleGuest('guest-card-{{ $card['key'] }}')" class="btn btn-sm" style="background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-weight: 700; width: 100%;">
-                        <i class="fa-solid fa-print"></i> طباعة كشف الضيف ({{ $card['guest_name'] }})
+                {{-- Card Footer: Thermal Print & Delete Guest --}}
+                <div class="no-print" style="padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.25); display: flex; gap: 8px;">
+                    <a href="{{ route('invoice.guestPrintThermal', ['guest_name' => $card['guest_name'], 'date_from' => $dateFrom, 'date_to' => $dateTo, 'kitchen' => $filterKitchen]) }}"
+                       target="_blank"
+                       class="btn btn-sm"
+                       style="flex: 1; background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-weight: 700; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                        <i class="fa-solid fa-print"></i> طباعة حراري ({{ $card['guest_name'] }})
+                    </a>
+                    <button type="button"
+                            wire:click="deleteGuestOrders({{ json_encode($card['guest_name']) }})"
+                            wire:confirm="هل أنت متأكد من حذف جميع طلبات الضيف ({{ $card['guest_name'] }})؟"
+                            class="btn btn-sm"
+                            style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.45); font-weight: 700; padding: 0 14px;"
+                            title="حذف بطاقة الضيف">
+                        <i class="fa-solid fa-trash"></i> حذف
                     </button>
                 </div>
             </div>

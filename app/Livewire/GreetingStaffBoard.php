@@ -16,6 +16,7 @@ class GreetingStaffBoard extends Component
     public $initialQuantity = 1;
     public $greetingPrice = null; // Custom price, null = use default product price
     public $tableSearch = '';
+    public $showGuestSuggestions = false;
 
     // For adding greetings to existing accounts
     public $addQuantity = [];
@@ -42,6 +43,30 @@ class GreetingStaffBoard extends Component
             'initialQuantity' => 'required|integer|min:1|max:100',
             'greetingPrice' => 'nullable|numeric|min:0',
         ];
+    }
+
+    public function openGuestPopup()
+    {
+        $this->showGuestSuggestions = true;
+    }
+
+    public function closeGuestPopup()
+    {
+        $this->showGuestSuggestions = false;
+    }
+
+    public function updatedGuestName($value)
+    {
+        $this->showGuestSuggestions = true;
+    }
+
+    public function selectNoTicketGuest($name, $tableId = null)
+    {
+        $this->guestName = $name;
+        if ($tableId) {
+            $this->tableId = $tableId;
+        }
+        $this->showGuestSuggestions = false;
     }
 
     public function openAccount()
@@ -183,6 +208,35 @@ class GreetingStaffBoard extends Component
         }
         $dailyReports = $dailyReportsQuery->latest('closed_at')->get();
 
+        // Fetch recent approved no-ticket guests for popup suggestions
+        $shiftStart = \App\Models\WorkShift::getActiveShiftStart();
+        $noTicketOrdersQuery = \App\Models\Order::with(['table', 'chair'])
+            ->whereNotNull('guest_name')
+            ->where('guest_name', '!=', '')
+            ->where('manager_approval_status', 'approved')
+            ->where('status', '!=', 'cancelled')
+            ->where('created_at', '>=', $shiftStart)
+            ->orderBy('created_at', 'desc');
+
+        if (!empty(trim($this->guestName))) {
+            $searchGuest = trim($this->guestName);
+            $noTicketOrdersQuery->where('guest_name', 'like', "%{$searchGuest}%");
+        }
+
+        $noTicketGuests = $noTicketOrdersQuery->get()
+            ->groupBy(fn($o) => mb_strtolower(trim($o->guest_name)))
+            ->map(function ($orders) {
+                $first = $orders->first();
+                return [
+                    'guest_name' => trim($first->guest_name),
+                    'table_id' => $first->table_id,
+                    'table_number' => $first->table?->number,
+                    'chair_number' => $first->chair?->number,
+                    'orders_count' => $orders->count(),
+                ];
+            })
+            ->values();
+
         return view('livewire.greeting-staff-board', [
             'tables' => $tablesQuery->get(),
             'openAccounts' => GuestGreeting::where('staff_id', Auth::id())
@@ -194,6 +248,7 @@ class GreetingStaffBoard extends Component
             'usedBalance' => $this->getUsedBalance(),
             'remainingBalance' => $this->getRemainingBalance(),
             'dailyReports' => $dailyReports,
+            'noTicketGuests' => $noTicketGuests,
         ])->layout('layouts.app');
     }
 }

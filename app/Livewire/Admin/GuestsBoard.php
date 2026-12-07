@@ -45,6 +45,33 @@ class GuestsBoard extends Component
         $this->dispatch('notify', ['message' => 'تم حفظ ملاحظة التذكير للطلب #' . $orderId, 'type' => 'success']);
     }
 
+    public function deleteGuestOrders($guestName)
+    {
+        $normalized = mb_strtolower(trim((string) $guestName));
+        if ($normalized === '') return;
+
+        $query = Order::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized])
+            ->where('manager_approval_status', 'approved')
+            ->where('status', '!=', 'cancelled');
+
+        if ($this->dateFrom) {
+            $query->whereDate('created_at', '>=', $this->dateFrom);
+        }
+        if ($this->dateTo) {
+            $query->whereDate('created_at', '<=', $this->dateTo);
+        }
+        if ($this->filterKitchen) {
+            $query->where('target_kitchen', $this->filterKitchen);
+        }
+
+        $orders = $query->get();
+        foreach ($orders as $order) {
+            $order->delete();
+        }
+
+        $this->dispatch('notify', ['message' => 'تم حذف طلبات الضيف (' . $guestName . ') بنجاح!', 'type' => 'success']);
+    }
+
     public function render()
     {
         $ordersQuery = Order::with(['table', 'chair'])
