@@ -60,6 +60,17 @@ class OrderStaffBoard extends Component
     {
         $this->orderItems = [];
         $this->selectedSection = null;
+
+        if (request()->filled('guest_name')) {
+            $this->orderMode = 'normal';
+            $this->guestName = trim((string) request()->query('guest_name'));
+            if (request()->filled('table_id')) {
+                $this->selectedTable = (int) request()->query('table_id');
+            }
+            if (request()->filled('chair_id')) {
+                $this->selectedChair = (int) request()->query('chair_id');
+            }
+        }
     }
 
     public function setGuestsCount($value)

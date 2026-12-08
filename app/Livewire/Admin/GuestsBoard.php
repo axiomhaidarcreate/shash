@@ -47,6 +47,11 @@ class GuestsBoard extends Component
 
     public function deleteGuestOrders($guestName)
     {
+        if (!Auth::user()->hasRole('admin')) {
+            $this->dispatch('notify', ['message' => 'صلاحية الحذف متاحة للمدير فقط.', 'type' => 'error']);
+            return;
+        }
+
         $normalized = mb_strtolower(trim((string) $guestName));
         if ($normalized === '') return;
 
@@ -123,15 +128,25 @@ class GuestsBoard extends Component
             return mb_strtolower(trim($g->guest_name));
         });
 
+        $productPrices = \App\Models\Product::pluck('price', 'name');
+
         // Group orders by normalized guest name
         $guestCards = $orders->groupBy(function ($o) {
             return mb_strtolower(trim($o->guest_name));
-        })->map(function ($guestOrders, $key) use ($allGreetings) {
+        })->map(function ($guestOrders, $key) use ($allGreetings, $productPrices) {
             $first = $guestOrders->first();
             $greetings = $allGreetings->get($key, collect());
 
             $tables = $guestOrders->map(fn($o) => $o->table?->number)->filter()->unique()->values()->toArray();
             $chairs = $guestOrders->map(fn($o) => $o->chair?->number)->filter()->unique()->values()->toArray();
+
+            $ordersTotal = 0;
+            foreach ($guestOrders as $go) {
+                $unit = (float) ($productPrices[$go->shisha_type] ?? 0);
+                $go->computed_unit_price = $unit;
+                $go->computed_line_total = $unit * (int) $go->quantity;
+                $ordersTotal += $go->computed_line_total;
+            }
 
             $totalGreetings = (int)$greetings->sum('total_greetings');
             $openGreetings = (int)$greetings->where('is_closed', false)->sum('total_greetings');
@@ -142,9 +157,12 @@ class GuestsBoard extends Component
                 'guest_name' => trim($first->guest_name),
                 'tables' => $tables,
                 'chairs' => $chairs,
+                'first_table_id' => $first->table_id,
+                'first_chair_id' => $first->chair_id,
                 'orders' => $guestOrders,
                 'orders_count' => $guestOrders->count(),
                 'total_qty' => (int)$guestOrders->sum('quantity'),
+                'orders_total' => $ordersTotal,
                 'greetings' => $greetings,
                 'total_greetings' => $totalGreetings,
                 'open_greetings' => $openGreetings,

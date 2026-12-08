@@ -40,6 +40,7 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
+            height: 440px;
             box-shadow: 0 12px 30px rgba(0,0,0,0.45);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
@@ -50,14 +51,20 @@
         .gb-card-header {
             background: linear-gradient(90deg, rgba(212,175,55,0.22), rgba(212,175,55,0.06));
             border-bottom: 1px solid rgba(212,175,55,0.25);
-            padding: 14px 16px;
+            padding: 11px 14px;
+            flex-shrink: 0;
+        }
+        .gb-card-body {
+            padding: 10px 12px;
+            flex: 1;
+            overflow-y: auto;
         }
         .gb-order-row {
             background: rgba(255,255,255,0.03);
             border: 1px solid rgba(255,255,255,0.07);
-            border-radius: 12px;
-            padding: 10px 12px;
-            margin-bottom: 8px;
+            border-radius: 10px;
+            padding: 6px 10px;
+            margin-bottom: 6px;
         }
         .gb-note-input {
             background: rgba(0,0,0,0.35);
@@ -220,54 +227,42 @@
             <div id="guest-card-{{ $card['key'] }}" class="gb-guest-card" wire:key="guest-card-{{ $card['key'] }}">
                 {{-- Card Header --}}
                 <div class="gb-card-header">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-                        <div>
-                            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 8px;">
-                                <i class="fa-solid fa-user-circle" style="color: #d4af37;"></i>
-                                {{ $card['guest_name'] }}
-                            </h3>
-                            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 0.82rem;">
-                                <span style="background: rgba(212,175,55,0.18); color: #d4af37; padding: 2px 9px; border-radius: 20px; font-weight: 700;">
-                                    <i class="fa-solid fa-table"></i>
-                                    طاولة: {{ !empty($card['tables']) ? implode('، ', $card['tables']) : 'غير محدد' }}
-                                </span>
-                                <span style="background: rgba(33,150,243,0.16); color: #64b5f6; padding: 2px 9px; border-radius: 20px; font-weight: 700;">
-                                    <i class="fa-solid fa-chair"></i>
-                                    كرسي: {{ !empty($card['chairs']) ? implode('، ', $card['chairs']) : 'غير محدد' }}
-                                </span>
-                            </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            <i class="fa-solid fa-user-circle" style="color: #d4af37;"></i>
+                            {{ $card['guest_name'] }}
+                        </h3>
+                        <div style="display: flex; gap: 5px; flex-shrink: 0; font-size: 0.74rem;">
+                            <span style="background: rgba(212,175,55,0.18); color: #d4af37; padding: 2px 8px; border-radius: 14px; font-weight: 800;">
+                                طاولة {{ !empty($card['tables']) ? implode('، ', $card['tables']) : '-' }}
+                            </span>
+                            <span style="background: rgba(33,150,243,0.16); color: #64b5f6; padding: 2px 8px; border-radius: 14px; font-weight: 800;">
+                                كرسي {{ !empty($card['chairs']) ? implode('، ', $card['chairs']) : '-' }}
+                            </span>
                         </div>
-                        <div style="text-align: left;">
-                            <div style="background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.4); padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 800; margin-bottom: 4px;">
-                                {{ $card['orders_count'] }} طلب ({{ $card['total_qty'] }} صنف)
-                            </div>
-                            <div style="background: rgba(255,152,0,0.18); color: #ffb74d; border: 1px solid rgba(255,152,0,0.4); padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 800;">
-                                <i class="fa-solid fa-gift"></i>
-                                التحايا: {{ $card['total_greetings'] }}
-                                @if($card['open_greetings'] > 0)
-                                    ({{ $card['open_greetings'] }} مفتوحة)
-                                @endif
-                            </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.75rem;">
+                        <div style="background: rgba(76,175,80,0.14); color: #81c784; border: 1px solid rgba(76,175,80,0.35); padding: 4px 8px; border-radius: 10px; font-weight: 800; display: flex; justify-content: space-between; align-items: center;">
+                            <span>الطلبات: {{ $card['orders_count'] }}</span>
+                            <span>{{ number_format($card['orders_total'], 2) }} ر.س</span>
+                        </div>
+                        <div style="background: rgba(255,152,0,0.14); color: #ffb74d; border: 1px solid rgba(255,152,0,0.35); padding: 4px 8px; border-radius: 10px; font-weight: 800; display: flex; justify-content: space-between; align-items: center;">
+                            <span>التحايا: {{ $card['total_greetings'] }}</span>
+                            <span>{{ number_format($card['greetings_amount'], 2) }} ر.س</span>
                         </div>
                     </div>
                 </div>
 
-                {{-- Card Body: Orders + Notes --}}
-                <div style="padding: 14px; flex: 1;">
-                    <div style="font-size: 0.82rem; font-weight: 800; color: #d4af37; margin-bottom: 8px; display: flex; justify-content: space-between;">
-                        <span><i class="fa-solid fa-list-check"></i> تفاصيل الطلبات</span>
-                        @if($card['latest_at'])
-                            <span style="color: #999; font-weight: 600;">{{ \Carbon\Carbon::parse($card['latest_at'])->format('Y-m-d') }}</span>
-                        @endif
-                    </div>
-
+                {{-- Card Body: Compact Orders & Greetings (Same Style, Fixed Height Scroll) --}}
+                <div class="gb-card-body">
                     @foreach($card['orders'] as $ord)
                         @php
                             $statusLabel = match($ord->status) {
-                                'pending' => 'قيد الانتظار',
-                                'prep' => 'قيد التحضير',
+                                'pending' => 'انتظار',
+                                'prep' => 'تحضير',
                                 'ready' => 'جاهز',
-                                'delivered' => 'تم التوصيل',
+                                'delivered' => 'تم التسليم',
                                 default => $ord->status,
                             };
                             $statusColor = match($ord->status) {
@@ -279,78 +274,73 @@
                             };
                         @endphp
                         <div class="gb-order-row" wire:key="gb-ord-{{ $ord->id }}">
-                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
-                                <div style="font-weight: 800; color: #fff; font-size: 0.92rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                <div style="font-weight: 800; color: #fff; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                     {{ $ord->shisha_type }}
                                     <span style="color: #d4af37;">× {{ $ord->quantity }}</span>
                                 </div>
-                                <span style="font-size: 0.72rem; font-weight: 800; color: {{ $statusColor }}; background: rgba(255,255,255,0.06); padding: 2px 8px; border-radius: 12px;">
-                                    {{ $statusLabel }}
-                                </span>
-                            </div>
-
-                            <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.75rem; color: #aaa; margin-bottom: 6px;">
-                                <span><i class="fa-regular fa-clock"></i> {{ $ord->created_at->format('Y-m-d h:i A') }}</span>
-                                <span><i class="fa-solid fa-kitchen-set"></i> {{ $ord->target_kitchen ?? '-' }}</span>
-                                @if($ord->table)
-                                    <span>طاولة {{ $ord->table->number }} {{ $ord->chair ? '/ كرسي ' . $ord->chair->number : '' }}</span>
-                                @endif
-                            </div>
-
-                            @if($ord->notes)
-                                <div style="font-size: 0.76rem; color: #ffcc80; margin-bottom: 6px;">
-                                    <i class="fa-solid fa-note-sticky"></i> ملاحظة الطلب: {{ $ord->notes }}
+                                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                                    <span style="font-size: 0.74rem; font-weight: 800; color: #81c784;">{{ number_format($ord->computed_line_total ?? 0, 2) }} ر.س</span>
+                                    <span style="font-size: 0.68rem; font-weight: 800; color: {{ $statusColor }}; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 8px;">
+                                        {{ $statusLabel }}
+                                    </span>
                                 </div>
-                            @endif
-
-                            {{-- Reminder Note per Order --}}
-                            <div style="display: flex; gap: 6px; align-items: center;">
-                                <input type="text"
-                                       wire:model.defer="orderNotes.{{ $ord->id }}"
-                                       class="gb-note-input"
-                                       placeholder="أضف ملاحظة تذكير للعميل أمام هذا الطلب...">
-                                <button type="button"
-                                        wire:click="saveOrderNote({{ $ord->id }})"
-                                        class="btn btn-sm no-print"
-                                        style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.45); padding: 4px 10px; font-size: 0.75rem; white-space: nowrap;"
-                                        title="حفظ الملاحظة">
-                                    <i class="fa-solid fa-save"></i> حفظ
-                                </button>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #999; margin-top: 2px;">
+                                <span>{{ $ord->target_kitchen ?? '-' }}</span>
+                                <span>{{ $ord->created_at->format('Y-m-d h:i A') }}</span>
                             </div>
                         </div>
                     @endforeach
 
-                    @if($card['greetings']->isNotEmpty())
-                        <div style="margin-top: 10px; padding: 10px; border-radius: 12px; background: rgba(255,152,0,0.08); border: 1px dashed rgba(255,152,0,0.4);">
-                            <div style="font-size: 0.8rem; font-weight: 800; color: #ffb74d; margin-bottom: 4px;">
-                                <i class="fa-solid fa-gift"></i> التحايا المفتوحة / المسجلة ({{ $card['total_greetings'] }} تحية — {{ number_format($card['greetings_amount'], 2) }} ر.س)
-                            </div>
-                            @foreach($card['greetings'] as $gr)
-                                <div style="font-size: 0.75rem; color: #ddd; display: flex; justify-content: space-between;">
-                                    <span>{{ $gr->product?->name ?? 'تحية' }} ({{ $gr->total_greetings }}) — {{ $gr->created_at->format('h:i A') }}</span>
-                                    <span style="color: {{ $gr->is_closed ? '#81c784' : '#ffb74d' }};">{{ $gr->is_closed ? 'مغلقة' : 'مفتوحة' }}</span>
+                    @foreach($card['greetings'] as $gr)
+                        <div class="gb-order-row" style="border-color: rgba(255,152,0,0.3); background: rgba(255,152,0,0.06);" wire:key="gb-gr-{{ $gr->id }}">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                <div style="font-weight: 800; color: #ffb74d; font-size: 0.82rem;">
+                                    <i class="fa-solid fa-gift"></i>
+                                    {{ $gr->product?->name ?? 'تحية' }}
+                                    <span style="color: #fff;">× {{ $gr->total_greetings }}</span>
                                 </div>
-                            @endforeach
+                                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                                    <span style="font-size: 0.74rem; font-weight: 800; color: #ffb74d;">{{ number_format($gr->total_amount, 2) }} ر.س</span>
+                                    <span style="font-size: 0.68rem; font-weight: 800; color: {{ $gr->is_closed ? '#81c784' : '#ffb74d' }}; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 8px;">
+                                        {{ $gr->is_closed ? 'مغلقة' : 'مفتوحة' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #999; margin-top: 2px;">
+                                <span>تحايا</span>
+                                <span>{{ $gr->created_at->format('Y-m-d h:i A') }}</span>
+                            </div>
                         </div>
-                    @endif
+                    @endforeach
                 </div>
 
-                {{-- Card Footer: Thermal Print & Delete Guest --}}
-                <div class="no-print" style="padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.25); display: flex; gap: 8px;">
+                {{-- Card Footer: Add Order (Order Staff/Admin), Thermal Print, Delete (Admin Only) --}}
+                <div class="no-print" style="padding: 9px 12px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.28); display: flex; gap: 6px; flex-shrink: 0;">
+                    @if(auth()->user()->hasAnyRole(['admin', 'order_staff']))
+                        <a href="{{ route('order', ['guest_name' => $card['guest_name'], 'table_id' => $card['first_table_id'], 'chair_id' => $card['first_chair_id']]) }}"
+                           class="btn btn-sm"
+                           style="flex: 1; background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.45); font-weight: 800; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.78rem;">
+                            <i class="fa-solid fa-plus"></i> إضافة
+                        </a>
+                    @endif
                     <a href="{{ route('invoice.guestPrintThermal', ['guest_name' => $card['guest_name'], 'date_from' => $dateFrom, 'date_to' => $dateTo, 'kitchen' => $filterKitchen]) }}"
                        target="_blank"
                        class="btn btn-sm"
-                       style="flex: 1; background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-weight: 700; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                        <i class="fa-solid fa-print"></i> طباعة حراري ({{ $card['guest_name'] }})
+                       style="flex: 1; background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-weight: 700; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.78rem;">
+                        <i class="fa-solid fa-print"></i> طباعة
                     </a>
-                    <button type="button"
-                            wire:click="deleteGuestOrders({{ json_encode($card['guest_name']) }})"
-                            wire:confirm="هل أنت متأكد من حذف جميع طلبات الضيف ({{ $card['guest_name'] }})؟"
-                            class="btn btn-sm"
-                            style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.45); font-weight: 700; padding: 0 14px;"
-                            title="حذف بطاقة الضيف">
-                        <i class="fa-solid fa-trash"></i> حذف
-                    </button>
+                    @if(auth()->user()->hasRole('admin'))
+                        <button type="button"
+                                wire:click="deleteGuestOrders({{ json_encode($card['guest_name']) }})"
+                                wire:confirm="هل أنت متأكد من حذف جميع طلبات الضيف ({{ $card['guest_name'] }})؟"
+                                class="btn btn-sm"
+                                style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.45); font-weight: 700; padding: 0 10px; font-size: 0.78rem;"
+                                title="حذف بطاقة الضيف">
+                            <i class="fa-solid fa-trash"></i> حذف
+                        </button>
+                    @endif
                 </div>
             </div>
         @empty
