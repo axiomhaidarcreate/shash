@@ -217,6 +217,11 @@
             <div style="display: flex; gap: 8px;">
                 <button type="button" wire:click="setToday" class="btn btn-sm" style="flex: 1; background: rgba(212,175,55,0.18); color: #d4af37; border: 1px solid rgba(212,175,55,0.4); font-weight: 700;">اليوم</button>
                 <button type="button" wire:click="showAllDates" class="btn btn-sm btn-outline" style="flex: 1;">كل التواريخ</button>
+                @if($isShiftOpen && auth()->user()->hasAnyRole(['admin', 'order_staff']))
+                    <button type="button" wire:click="openAddInvoiceModal" class="btn btn-sm" style="flex: 1.3; background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none; white-space: nowrap;">
+                        <i class="fa-solid fa-file-circle-plus"></i> إضافة فاتورة
+                    </button>
+                @endif
             </div>
         </div>
     </div>
@@ -345,11 +350,64 @@
             </div>
         @empty
             <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #888;">
-                <i class="fa-solid fa-user-slash" style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.5;"></i>
-                <div>لا توجد طلبات ضيوف (بدون تذكرة) مطابقة للبحث أو التاريخ المحدد.</div>
+                <i class="fa-solid {{ $isShiftOpen ? 'fa-user-slash' : 'fa-lock' }}" style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.5; {{ !$isShiftOpen ? 'color: #ffa726;' : '' }}"></i>
+                @if(!$isShiftOpen)
+                    <div style="color: #ffa726; font-weight: 800; font-size: 1.05rem;">تم إغلاق العمل للجميع — الشاشة فارغة بانتظار بدء فترة عمل جديدة.</div>
+                @else
+                    <div>لا توجد طلبات أو فواتير ضيوف (بدون تذكرة) مطابقة للبحث أو الفترة المحددة.</div>
+                @endif
             </div>
         @endforelse
     </div>
+
+    {{-- ADD GUEST INVOICE MODAL --}}
+    @if($isAddInvoiceModalOpen)
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            <div style="background: #16161a; border: 1px solid rgba(212,175,55,0.45); border-radius: 18px; width: 100%; max-width: 460px; padding: 1.5rem; box-shadow: 0 25px 60px rgba(0,0,0,0.8);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+                    <h3 style="margin: 0; color: #d4af37; font-weight: 800; font-size: 1.1rem;">
+                        <i class="fa-solid fa-file-circle-plus"></i> إضافة فاتورة ضيف جديدة
+                    </h3>
+                    <button type="button" wire:click="$set('isAddInvoiceModalOpen', false)" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.25rem;">
+                    <div>
+                        <label class="form-label">اسم العميل / الضيف *</label>
+                        <input type="text" wire:model="newGuestName" class="form-control" placeholder="أدخل اسم العميل...">
+                        @error('newGuestName') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="form-label">رقم الطاولة</label>
+                        <select wire:model.live="newTableId" class="form-control">
+                            <option value="">-- اختر الطاولة --</option>
+                            @foreach($tablesList as $t)
+                                <option value="{{ $t->id }}">طاولة {{ $t->number }} {{ $t->section ? '(' . $t->section . ')' : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @if($newTableId)
+                        <div>
+                            <label class="form-label">رقم الكرسي</label>
+                            <select wire:model="newChairId" class="form-control">
+                                <option value="">-- اختر الكرسي --</option>
+                                @foreach($availableChairs as $ch)
+                                    <option value="{{ $ch->id }}">كرسي {{ $ch->number }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" wire:click="$set('isAddInvoiceModalOpen', false)" class="btn btn-outline">إلغاء</button>
+                    <button type="button" wire:click="saveGuestInvoice" class="btn" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
+                        <i class="fa-solid fa-plus"></i> إضافة وإنشاء البطاقة
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <script>
         function printSingleGuest(cardId) {
