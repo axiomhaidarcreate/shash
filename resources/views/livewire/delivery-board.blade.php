@@ -1,4 +1,4 @@
-<div wire:poll.3s>
+<div wire:poll.8s>
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.5rem;">
         <h2 style="font-size: clamp(1.1rem, 4vw, 1.4rem);"><i class="fa-solid fa-person-walking-arrow-right" style="color: var(--success-color);"></i> الطلبات الجاهزة</h2>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">

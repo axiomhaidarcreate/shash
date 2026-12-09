@@ -253,7 +253,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/kitchen', KitchenBoard::class)->name('kitchen')->middleware('role:kitchen_staff|admin');
     Route::get('/barista', BaristaBoard::class)->name('barista')->middleware('role:barista_staff|admin');
     Route::get('/restaurant', RestaurantBoard::class)->name('restaurant')->middleware('role:restaurant_staff|admin');
-    Route::get('/delivery', DeliveryBoard::class)->name('delivery')->middleware('role:delivery_staff|admin');
+    Route::get('/delivery', DeliveryBoard::class)->name('delivery')->middleware('role:delivery_staff|admin|order_staff');
     Route::get('/reception', ReceptionBoard::class)->name('reception')->middleware('role:reception_staff|admin');
     
     // Greeting System Routes

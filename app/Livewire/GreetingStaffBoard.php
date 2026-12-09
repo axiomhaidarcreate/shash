@@ -218,11 +218,6 @@ class GreetingStaffBoard extends Component
             ->where('created_at', '>=', $shiftStart)
             ->orderBy('created_at', 'desc');
 
-        if (!empty(trim($this->guestName))) {
-            $searchGuest = trim($this->guestName);
-            $noTicketOrdersQuery->where('guest_name', 'like', "%{$searchGuest}%");
-        }
-
         $noTicketGuests = $noTicketOrdersQuery->get()
             ->groupBy(fn($o) => mb_strtolower(trim($o->guest_name)))
             ->map(function ($orders) {

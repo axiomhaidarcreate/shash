@@ -44,10 +44,13 @@ class Order extends Model
      */
     public function releaseTableAndChairIfEmpty()
     {
+        $shiftStart = \App\Models\WorkShift::getActiveShiftStart();
+
         // 1. Check chair
         if ($this->chair_id) {
             $hasActiveOrdersOnChair = Order::where('chair_id', $this->chair_id)
                 ->whereIn('status', ['pending', 'prep', 'ready'])
+                ->where('created_at', '>=', $shiftStart)
                 ->exists();
                 
             if (!$hasActiveOrdersOnChair) {
@@ -62,6 +65,7 @@ class Order extends Model
         if ($this->table_id) {
             $hasActiveOrdersOnTable = Order::where('table_id', $this->table_id)
                 ->whereIn('status', ['pending', 'prep', 'ready'])
+                ->where('created_at', '>=', $shiftStart)
                 ->exists();
                 
             $table = Table::find($this->table_id);

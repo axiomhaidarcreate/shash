@@ -247,7 +247,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.75rem; margin-bottom: 6px;">
                         <div style="background: rgba(76,175,80,0.14); color: #81c784; border: 1px solid rgba(76,175,80,0.35); padding: 4px 8px; border-radius: 10px; font-weight: 800; display: flex; justify-content: space-between; align-items: center;">
                             <span>الطلبات: {{ $card['orders_count'] }}</span>
                             <span>{{ number_format($card['orders_total'], 2) }} ر.س</span>
@@ -256,6 +256,10 @@
                             <span>التحايا: {{ $card['total_greetings'] }}</span>
                             <span>{{ number_format($card['greetings_amount'], 2) }} ر.س</span>
                         </div>
+                    </div>
+                    <div style="background: linear-gradient(90deg, rgba(212,175,55,0.22), rgba(212,175,55,0.08)); border: 1px solid rgba(212,175,55,0.45); border-radius: 10px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 900; color: #d4af37;">
+                        <span><i class="fa-solid fa-coins"></i> الإجمالي الكلي (الطلبات + التحايا):</span>
+                        <span style="color: #fff; font-size: 0.9rem;">{{ number_format(($card['orders_total'] ?? 0) + ($card['greetings_amount'] ?? 0), 2) }} ر.س</span>
                     </div>
                 </div>
 

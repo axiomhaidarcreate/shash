@@ -1,4 +1,4 @@
-<div wire:poll.3s="checkNewOrders">
+<div wire:poll.8s="checkNewOrders">
     <livewire:shift-status-banner />
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px; position: relative; margin-top: 1rem;">
         <!-- Secret Button -->
