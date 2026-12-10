@@ -94,6 +94,20 @@ class GuestsBoard extends Component
         $this->dispatch('notify', ['message' => 'تم حفظ ملاحظة التذكير للطلب #' . $orderId, 'type' => 'success']);
     }
 
+    public function deleteSingleOrder($orderId)
+    {
+        if (!Auth::user()->hasRole('admin')) {
+            $this->dispatch('notify', ['message' => 'صلاحية الحذف متاحة للمدير فقط.', 'type' => 'error']);
+            return;
+        }
+
+        $order = Order::find($orderId);
+        if ($order) {
+            $order->delete();
+            $this->dispatch('notify', ['message' => 'تم حذف الطلب #' . $orderId . ' بنجاح!', 'type' => 'success']);
+        }
+    }
+
     public function deleteGuestOrders($guestName)
     {
         if (!Auth::user()->hasRole('admin')) {

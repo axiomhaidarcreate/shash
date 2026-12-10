@@ -507,15 +507,9 @@ class OrderStaffBoard extends Component
             $order->status = 'delivered';
             $order->save();
             
-            $table = \App\Models\Table::find($order->table_id);
-            if ($table && $table->status === 'order_ready') {
-                // If there are no other ready orders, maybe reset to customer_seated or delivered.
-                // We can set it to delivered.
-                $table->status = 'delivered';
-                $table->save();
-            }
+            $order->releaseTableAndChairIfEmpty();
             
-            session()->flash('success', 'تم تسليم الطلب للعميل بنجاح.');
+            session()->flash('success', 'تم تسليم الطلب للعميل وتحرير الطاولة والكرسي بنجاح.');
         }
     }
 

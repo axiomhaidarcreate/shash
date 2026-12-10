@@ -293,6 +293,16 @@
                                     <span style="font-size: 0.68rem; font-weight: 800; color: {{ $statusColor }}; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 8px;">
                                         {{ $statusLabel }}
                                     </span>
+                                    @if(auth()->user()->hasRole('admin'))
+                                        <button type="button"
+                                                wire:click="deleteSingleOrder({{ $ord->id }})"
+                                                wire:confirm="هل أنت متأكد من حذف هذا الطلب؟"
+                                                class="no-print"
+                                                style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.4); border-radius: 6px; padding: 2px 6px; font-size: 0.68rem; cursor: pointer;"
+                                                title="حذف الطلب">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #999; margin-top: 2px;">
