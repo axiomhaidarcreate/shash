@@ -8,6 +8,9 @@
             <i class="fa-solid fa-ticket" style="color: var(--primary-color);"></i> موظف الاستقبال - إصدار التذاكر
         </h2>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button onclick="Livewire.dispatch('openDailyPurchaseModal')" class="btn" style="background: linear-gradient(135deg, #FF9800, #F57C00); color: #fff; border: none; padding: 0.45rem 1rem; border-radius: var(--radius-sm); font-weight: bold; font-size: 0.88rem; box-shadow: 0 4px 15px rgba(255, 152, 0, 0.3);">
+                <i class="fa-solid fa-cart-plus"></i> طلب مشتريات
+            </button>
             <div class="secret-print-target" style="display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin-left: 10px;">
                 
                 {{-- Date & Time Filters --}}
@@ -937,5 +940,6 @@
         </div>
     @endif
 
+    @livewire('create-daily-purchase-request', ['kitchenSource' => 'استقبال'])
 </div>
 

@@ -261,6 +261,11 @@
                         <span><i class="fa-solid fa-coins"></i> الإجمالي الكلي (الطلبات + التحايا):</span>
                         <span style="color: #fff; font-size: 0.9rem;">{{ number_format(($card['orders_total'] ?? 0) + ($card['greetings_amount'] ?? 0), 2) }} ر.س</span>
                     </div>
+                    @if(!empty($card['is_settled']))
+                        <div style="margin-top: 6px; background: rgba(76,175,80,0.22); border: 1px solid rgba(76,175,80,0.6); color: #81c784; border-radius: 10px; padding: 4px 10px; text-align: center; font-size: 0.8rem; font-weight: 900;">
+                            <i class="fa-solid fa-circle-check"></i> تم تسديد الفاتورة
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Card Body: Compact Orders & Greetings (Same Style, Fixed Height Scroll) --}}
@@ -350,6 +355,16 @@
                        style="flex: 1; background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-weight: 700; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.78rem;">
                         <i class="fa-solid fa-print"></i> طباعة
                     </a>
+                    @if(empty($card['is_settled']) && auth()->user()->hasAnyRole(['admin', 'reception_staff']))
+                        <button type="button"
+                                wire:click="settleGuestInvoice({{ json_encode($card['guest_name']) }})"
+                                wire:confirm="هل أنت متأكد من إغلاق وتسديد فاتورة الضيف ({{ $card['guest_name'] }}) وإغلاق حساب التحايا؟"
+                                class="btn btn-sm"
+                                style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1px solid rgba(33,150,243,0.5); font-weight: 800; padding: 0 10px; font-size: 0.78rem; white-space: nowrap;"
+                                title="إغلاق وتسديد الفاتورة">
+                            <i class="fa-solid fa-lock"></i> إغلاق
+                        </button>
+                    @endif
                     @if(auth()->user()->hasRole('admin'))
                         <button type="button"
                                 wire:click="deleteGuestOrders({{ json_encode($card['guest_name']) }})"

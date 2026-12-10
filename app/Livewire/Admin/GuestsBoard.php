@@ -94,6 +94,47 @@ class GuestsBoard extends Component
         $this->dispatch('notify', ['message' => 'تم حفظ ملاحظة التذكير للطلب #' . $orderId, 'type' => 'success']);
     }
 
+    public function settleGuestInvoice($guestName)
+    {
+        if (!Auth::user()->hasAnyRole(['admin', 'reception_staff'])) {
+            $this->dispatch('notify', ['message' => 'صلاحية الإغلاق متاحة للاستقبال والمدير فقط.', 'type' => 'error']);
+            return;
+        }
+
+        $normalized = mb_strtolower(trim((string) $guestName));
+        if ($normalized === '') return;
+
+        $activeShift = WorkShift::where('status', 'open')->first();
+        $now = now();
+
+        $ordersQ = Order::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized])
+            ->where('manager_approval_status', 'approved')
+            ->where('status', '!=', 'cancelled');
+        if ($activeShift) {
+            $ordersQ->where('created_at', '>=', $activeShift->opened_at);
+        }
+        $ordersQ->update(['guest_settled_at' => $now]);
+
+        $invQ = GuestInvoice::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized]);
+        if ($activeShift) {
+            $invQ->where('created_at', '>=', $activeShift->opened_at);
+        }
+        $invQ->update(['guest_settled_at' => $now]);
+
+        // Also close open greeting accounts for this guest
+        $greetQ = GuestGreeting::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized])
+            ->where('is_closed', false);
+        if ($activeShift) {
+            $greetQ->where('created_at', '>=', $activeShift->opened_at);
+        }
+        $greetQ->update([
+            'is_closed' => true,
+            'closed_at' => $now,
+        ]);
+
+        $this->dispatch('notify', ['message' => 'تم تسديد الفاتورة وإغلاق حساب الضيف والتحايا (' . $guestName . ') بنجاح!', 'type' => 'success']);
+    }
+
     public function deleteSingleOrder($orderId)
     {
         if (!Auth::user()->hasRole('admin')) {
@@ -261,6 +302,12 @@ class GuestsBoard extends Component
                 $openGreetings = (int)$greetings->where('is_closed', false)->sum('total_greetings');
                 $greetingsAmount = (float)$greetings->sum('total_amount');
 
+                $hasOrders = $guestOrders->isNotEmpty();
+                $hasInvs = $guestInvs->isNotEmpty();
+                $isSettled = ($hasOrders || $hasInvs)
+                    && (!$hasOrders || $guestOrders->every(fn($o) => $o->guest_settled_at !== null))
+                    && (!$hasInvs || $guestInvs->every(fn($inv) => $inv->guest_settled_at !== null));
+
                 return [
                     'key' => md5($key),
                     'guest_name' => $displayName,
@@ -276,6 +323,7 @@ class GuestsBoard extends Component
                     'total_greetings' => $totalGreetings,
                     'open_greetings' => $openGreetings,
                     'greetings_amount' => $greetingsAmount,
+                    'is_settled' => $isSettled,
                     'latest_at' => $guestOrders->max('created_at') ?? $guestInvs->max('created_at'),
                 ];
             })->filter(function ($card) {
