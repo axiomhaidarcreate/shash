@@ -30,8 +30,8 @@ class GuestsBoard extends Component
 
     public function mount()
     {
-        $this->dateFrom = now()->format('Y-m-d');
-        $this->dateTo = now()->format('Y-m-d');
+        $this->dateFrom = '';
+        $this->dateTo = '';
     }
 
     public function setToday()
