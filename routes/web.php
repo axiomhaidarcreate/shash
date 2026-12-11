@@ -264,7 +264,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/reception/greetings', \App\Livewire\ReceptionGreetingBoard::class)->name('reception.greetings')->middleware('role:reception_staff|admin');
     Route::get('/reception/greetings/reports', \App\Livewire\ReceptionGreetingReports::class)->name('reception.greetings.reports')->middleware('role:reception_staff|admin');
     Route::get('/reception/loyalty', \App\Livewire\ReceptionLoyaltyBoard::class)->name('reception.loyalty')->middleware('role:reception_staff|admin');
-    Route::get('/reception/customer-requests', \App\Livewire\ReceptionCustomerRequests::class)->name('reception.customer-requests')->middleware('role:reception_staff|admin');
+    Route::get('/reception/customer-requests', \App\Livewire\ReceptionCustomerRequests::class)->name('reception.customer-requests')->middleware('role:reception_staff|admin|order_staff');
     
     Route::get('/invoice/greetings-report-print', [\App\Http\Controllers\InvoiceController::class, 'greetingsReportPrint'])->name('invoice.greetingsReportPrint')->middleware('role:admin|greeting_staff|reception_staff');
     Route::get('/invoice/greetings-report-print-thermal', [\App\Http\Controllers\InvoiceController::class, 'greetingsReportPrintThermal'])->name('invoice.greetingsReportPrintThermal')->middleware('role:admin|greeting_staff|reception_staff');

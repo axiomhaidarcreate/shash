@@ -175,6 +175,28 @@ class ReceptionGreetingBoard extends Component
     public function closeAccount($greetingId)
     {
         $greeting = GuestGreeting::with(['table', 'product', 'staff'])->findOrFail($greetingId);
+
+        $normalized = mb_strtolower(trim((string) $greeting->guest_name));
+        if ($normalized !== '') {
+            $activeShift = \App\Models\WorkShift::where('status', 'open')->first();
+
+            $hasUnsettledOrders = \App\Models\Order::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized])
+                ->where('manager_approval_status', 'approved')
+                ->where('status', '!=', 'cancelled')
+                ->whereNull('guest_settled_at')
+                ->when($activeShift, fn($q) => $q->where('created_at', '>=', $activeShift->opened_at))
+                ->exists();
+
+            $hasUnsettledInvoice = \App\Models\GuestInvoice::whereRaw('LOWER(TRIM(guest_name)) = ?', [$normalized])
+                ->whereNull('guest_settled_at')
+                ->when($activeShift, fn($q) => $q->where('created_at', '>=', $activeShift->opened_at))
+                ->exists();
+
+            if ($hasUnsettledOrders || $hasUnsettledInvoice) {
+                session()->flash('error', 'يجب تسديد الفاتورة أولاً — إغلاق حساب الضيوف (بدون تذكرة) يتم من شاشة الضيوف.');
+                return;
+            }
+        }
         
         $greeting->update([
             'is_closed' => true,
