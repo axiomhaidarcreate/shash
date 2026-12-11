@@ -401,6 +401,9 @@
                 <a href="{{ route('admin.reservations') }}" class="sidebar-link {{ request()->routeIs('admin.reservations') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-crown" style="color:var(--primary-color);"></i> الحجوزات
                 </a>
+                <a href="{{ route('admin.table_qr') }}" class="sidebar-link {{ request()->routeIs('admin.table_qr') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-qrcode" style="color:var(--primary-color);"></i> باركود الطاولات
+                </a>
                 <a href="{{ route('admin.customers') }}" class="sidebar-link {{ request()->routeIs('admin.customers') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-users" style="color:var(--primary-color);"></i> العملاء والرسائل
                 </a>

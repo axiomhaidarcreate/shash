@@ -1,0 +1,197 @@
+<div style="direction: rtl;">
+    <style>
+        .qr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 1.25rem;
+        }
+        .qr-card {
+            background: linear-gradient(180deg, rgba(26,26,30,0.98) 0%, rgba(14,14,17,0.98) 100%);
+            border: 1px solid rgba(212,175,55,0.4);
+            border-radius: 18px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+        }
+        .qr-box {
+            background: #fff;
+            padding: 12px;
+            border-radius: 14px;
+            margin: 12px 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #d4af37;
+        }
+        @media print {
+            .no-print, .sidebar, .mobile-header {
+                display: none !important;
+            }
+            .main-content {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body {
+                background: #fff !important;
+                color: #000 !important;
+            }
+            .qr-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 16px !important;
+            }
+            .qr-card {
+                background: #fff !important;
+                color: #000 !important;
+                border: 2px solid #000 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+            }
+            .qr-card h3, .qr-card p {
+                color: #000 !important;
+            }
+            body.printing-single-qr .qr-card {
+                display: none !important;
+            }
+            body.printing-single-qr .qr-card.print-target {
+                display: flex !important;
+                margin: 0 auto !important;
+                width: 320px !important;
+            }
+        }
+    </style>
+
+    {{-- Header --}}
+    <div class="card no-print" style="margin-bottom: 1.25rem; border-top: 3px solid var(--primary-color); padding: 1.25rem;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+            <div>
+                <h1 style="margin: 0 0 4px 0; font-size: 1.5rem; font-weight: 900; color: #fff;">
+                    <i class="fa-solid fa-qrcode" style="color: var(--primary-color);"></i> باركود الطاولات (الطلب الذاتي للعملاء)
+                </h1>
+                <p style="margin: 0; color: var(--text-secondary); font-size: 0.9rem;">
+                    توليد وطباعة ملصقات QR Code لكل طاولة — يمسحها العميل بكاميرا الجوال للطلب مباشرة إلى المطبخ.
+                </p>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <button type="button" wire:click="generateAllMissing" class="btn" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> توليد باركود لجميع الطاولات
+                </button>
+                <button type="button" onclick="printAllQr()" class="btn" style="background: rgba(76,175,80,0.2); color: #81c784; border: 1px solid rgba(76,175,80,0.5); font-weight: 700;">
+                    <i class="fa-solid fa-print"></i> طباعة جميع الملصقات
+                </button>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 1rem;">
+            <input type="text" wire:model.live.debounce.300ms="search" class="form-control" placeholder="ابحث برقم الطاولة أو القسم...">
+            <select wire:model.live="filterSection" class="form-control">
+                <option value="">جميع الأقسام</option>
+                @foreach($sections as $sec)
+                    <option value="{{ $sec }}">{{ $sec }}</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+
+    {{-- QR Cards Grid --}}
+    <div class="qr-grid">
+        @foreach($tables as $table)
+            @php
+                $orderUrl = $table->qr_token ? route('table.self-order', ['token' => $table->qr_token]) : '';
+            @endphp
+            <div id="qr-card-{{ $table->id }}" class="qr-card" wire:key="qr-card-{{ $table->id }}">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                    <img src="/images/mars-logo.png" alt="مارس لاونج" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid #d4af37;">
+                    <span style="font-weight: 900; color: #d4af37; font-size: 1rem;">مارس لاونج</span>
+                </div>
+
+                <h3 style="margin: 4px 0 0 0; font-size: 1.35rem; font-weight: 900; color: #fff;">
+                    طاولة رقم {{ $table->number }}
+                </h3>
+                @if($table->section)
+                    <p style="margin: 2px 0 0 0; font-size: 0.8rem; color: #aaa;">{{ $table->section }} ({{ $table->chairs_count }} كراسي)</p>
+                @endif
+
+                @if($orderUrl)
+                    <div class="qr-box">
+                        <div class="qr-canvas" data-url="{{ $orderUrl }}" id="qrcode-{{ $table->id }}"></div>
+                    </div>
+                    <p style="margin: 0 0 8px 0; font-size: 0.78rem; color: #d4af37; font-weight: 700;">
+                        امسح الباركود للطلب من طاولتك مباشرة
+                    </p>
+                @else
+                    <div style="padding: 2rem 0; color: #888; font-size: 0.85rem;">لم يتم توليد باركود بعد</div>
+                @endif
+
+                <div class="no-print" style="width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
+                    <div style="display: flex; gap: 6px;">
+                        @if($orderUrl)
+                            <button type="button" onclick="printSingleQr('qr-card-{{ $table->id }}')" class="btn btn-sm" style="flex: 1; background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.4);">
+                                <i class="fa-solid fa-print"></i> طباعة
+                            </button>
+                            <a href="{{ $orderUrl }}" target="_blank" class="btn btn-sm" style="flex: 1; background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.4); text-decoration: none;">
+                                <i class="fa-solid fa-external-link-alt"></i> فتح
+                            </a>
+                        @endif
+                    </div>
+                    <div style="display: flex; gap: 6px;">
+                        <button type="button" wire:click="toggleQr({{ $table->id }})" class="btn btn-sm" style="flex: 1; background: {{ $table->qr_enabled ? 'rgba(255,152,0,0.16)' : 'rgba(76,175,80,0.16)' }}; color: {{ $table->qr_enabled ? '#ffa726' : '#81c784' }}; border: 1px solid currentColor;">
+                            {{ $table->qr_enabled ? 'تعطيل' : 'تفعيل' }}
+                        </button>
+                        <button type="button" wire:click="regenerateToken({{ $table->id }})" wire:confirm="تحديث الباركود سيلغي الباركود القديم لهذه الطاولة. متابعة؟" class="btn btn-sm btn-outline" style="flex: 1;">
+                            <i class="fa-solid fa-rotate"></i> تجديد
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        function renderAllQrCodes() {
+            if (typeof QRCode === 'undefined') return;
+            document.querySelectorAll('.qr-canvas').forEach(function(el) {
+                const url = el.getAttribute('data-url');
+                if (!url) return;
+                el.innerHTML = '';
+                new QRCode(el, {
+                    text: url,
+                    width: 150,
+                    height: 150,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', renderAllQrCodes);
+        document.addEventListener('livewire:navigated', renderAllQrCodes);
+        if (window.Livewire) {
+            Livewire.hook('morph.updated', () => setTimeout(renderAllQrCodes, 80));
+        }
+
+        function printSingleQr(cardId) {
+            document.querySelectorAll('.qr-card').forEach(c => c.classList.remove('print-target'));
+            const el = document.getElementById(cardId);
+            if (el) {
+                el.classList.add('print-target');
+                document.body.classList.add('printing-single-qr');
+                window.print();
+                setTimeout(() => {
+                    document.body.classList.remove('printing-single-qr');
+                    el.classList.remove('print-target');
+                }, 300);
+            }
+        }
+
+        function printAllQr() {
+            document.body.classList.remove('printing-single-qr');
+            window.print();
+        }
+    </script>
+</div>

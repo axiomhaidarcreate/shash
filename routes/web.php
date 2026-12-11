@@ -69,6 +69,7 @@ Route::get('/event-booking/{id}/print', function ($id) {
     return view('invoice.print-event-booking', compact('booking', 'siteName'));
 })->name('event-booking.print');
 Route::get('/event-order', \App\Livewire\EventSelfOrder::class)->name('event.self-order');
+Route::get('/table-order/{token}', \App\Livewire\TableSelfOrder::class)->name('table.self-order');
 
 Route::get('/login', Login::class)->name('login')->middleware('guest');
 
@@ -218,6 +219,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/artists', \App\Livewire\Admin\ArtistsManager::class)->name('admin.artists')->middleware('role:admin');
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
     Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
+    Route::get('/admin/table-qr', \App\Livewire\Admin\TableQrManager::class)->name('admin.table_qr')->middleware('role:admin');
     Route::get('/admin/guests', \App\Livewire\Admin\GuestsBoard::class)->name('admin.guests')->middleware('role:admin');
     Route::get('/guests', \App\Livewire\Admin\GuestsBoard::class)->name('guests.board')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
     Route::get('/invoice/guest-print-thermal', [\App\Http\Controllers\InvoiceController::class, 'guestPrintThermal'])->name('invoice.guestPrintThermal')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
