@@ -317,12 +317,6 @@
                             </div>
                         </div>
                     @endforeach
-                    @else
-                        <div style="text-align: center; padding: 1.5rem 0.5rem; color: #81c784; font-size: 0.85rem; font-weight: 700;">
-                            <i class="fa-solid fa-receipt" style="font-size: 1.4rem; display: block; margin-bottom: 6px; opacity: 0.8;"></i>
-                            تم إغلاق وتسديد الفاتورة — اضغط «طباعة» لعرض جميع الطلبات في الفاتورة.
-                        </div>
-                    @endif
 
                     @foreach($card['greetings'] as $gr)
                         <div class="gb-order-row" style="border-color: rgba(255,152,0,0.3); background: rgba(255,152,0,0.06);" wire:key="gb-gr-{{ $gr->id }}">
@@ -345,6 +339,12 @@
                             </div>
                         </div>
                     @endforeach
+                    @else
+                        <div style="text-align: center; padding: 1.5rem 0.5rem; color: #81c784; font-size: 0.85rem; font-weight: 700;">
+                            <i class="fa-solid fa-receipt" style="font-size: 1.4rem; display: block; margin-bottom: 6px; opacity: 0.8;"></i>
+                            تم إغلاق وتسديد الفاتورة — اضغط «طباعة» لعرض جميع الطلبات والتحايا في الفاتورة.
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Card Footer: Add Order (Order Staff/Admin), Thermal Print, Delete (Admin Only) --}}
