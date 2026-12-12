@@ -386,14 +386,33 @@
             @endrole
 
 
-            @role('tables_customers_staff')
+            @hasanyrole('tables_customers_staff|order_staff|reception_staff')
             <div class="sidebar-section">
                 <div class="sidebar-section-title">إدارة الطاولات والعملاء</div>
+                @role('order_staff')
+                <a href="{{ route('order') }}" class="sidebar-link {{ request()->routeIs('order') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-pen-to-square"></i> الطلبات
+                </a>
+                <a href="{{ route('delivery') }}" class="sidebar-link {{ request()->routeIs('delivery') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-truck-fast"></i> الطلبات الجاهزة
+                </a>
+                <a href="{{ route('guests.board') }}" class="sidebar-link {{ request()->routeIs('guests.board') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-user-tie"></i> الضيوف
+                </a>
+                @endrole
+                @role('reception_staff')
+                <a href="{{ route('reception') }}" class="sidebar-link {{ request()->routeIs('reception') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-ticket"></i> الاستقبال
+                </a>
+                <a href="{{ route('guests.board') }}" class="sidebar-link {{ request()->routeIs('guests.board') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-user-tie"></i> الضيوف
+                </a>
+                @endrole
                 <a href="{{ route('tables_customers.board') }}" class="sidebar-link {{ request()->routeIs('tables_customers.board') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-crown" style="color:var(--primary-color);"></i> الطاولات والعملاء
                 </a>
             </div>
-            @endrole
+            @endhasanyrole
 
             @role('admin')
             <div class="sidebar-section">

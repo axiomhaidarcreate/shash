@@ -223,7 +223,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/guests', \App\Livewire\Admin\GuestsBoard::class)->name('admin.guests')->middleware('role:admin');
     Route::get('/guests', \App\Livewire\Admin\GuestsBoard::class)->name('guests.board')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
     Route::get('/invoice/guest-print-thermal', [\App\Http\Controllers\InvoiceController::class, 'guestPrintThermal'])->name('invoice.guestPrintThermal')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
-    Route::get('/tables-customers', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('tables_customers.board')->middleware('role:tables_customers_staff|admin');
+    Route::get('/tables-customers', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('tables_customers.board')->middleware('role:tables_customers_staff|admin|order_staff|reception_staff');
     Route::get('/admin/loyalty/offers', \App\Livewire\Admin\Loyalty\Offers::class)->name('admin.loyalty.offers')->middleware('role:admin');
     Route::get('/admin/loyalty/customers', \App\Livewire\Admin\Loyalty\Customers::class)->name('admin.loyalty.customers')->middleware('role:admin|reception_staff');
     Route::get('/admin/subscription-packages', \App\Livewire\AdminSubscriptionPackages::class)->name('admin.subscription_packages')->middleware('role:admin');
