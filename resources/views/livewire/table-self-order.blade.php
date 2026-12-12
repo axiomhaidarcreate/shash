@@ -230,16 +230,19 @@
                             </div>
                         </div>
                     @else
-                        <div class="space-y-3">
-                            <label class="block text-sm font-bold text-gray-200">اسمك (ليظهر عند المطبخ - بلا تذكرة):</label>
-                            <input type="text" wire:model="guestName" placeholder="اكتب اسمك..." class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary">
-                            <p class="text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg p-2">
-                                سيصل طلبك إلى المطبخ بعبارة <strong>«بلا تذكرة»</strong>.
-                            </p>
-                            <div class="flex gap-2 pt-2">
-                                <button type="button" wire:click="$set('hasTicketChoice', null)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
-                                <button type="button" wire:click="submitWithoutTicket" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-black font-black text-sm">
-                                    إرسال الطلب (بلا تذكرة)
+                        <div class="space-y-4 text-center py-2">
+                            <div class="w-14 h-14 mx-auto rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center">
+                                <i class="fa-solid fa-bell-concierge text-2xl text-amber-400"></i>
+                            </div>
+                            <div class="text-sm font-bold text-amber-200 bg-amber-950/50 border border-amber-500/40 rounded-xl p-4 leading-relaxed">
+                                الرجاء طلب تذكرة دخول من الاستقبال أو اطلب الخدمة من الويتر
+                            </div>
+                            <div class="flex gap-2 pt-1">
+                                <button type="button" wire:click="$set('hasTicketChoice', null)" class="flex-1 py-2.5 rounded-xl bg-primary text-black text-sm font-black">
+                                    رجوع
+                                </button>
+                                <button type="button" wire:click="$set('showTicketPrompt', false)" class="px-5 py-2.5 rounded-xl bg-white/10 text-gray-200 text-sm font-bold">
+                                    إغلاق
                                 </button>
                             </div>
                         </div>

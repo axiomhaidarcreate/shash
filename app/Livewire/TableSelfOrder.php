@@ -159,50 +159,10 @@ class TableSelfOrder extends Component
 
     public function submitWithoutTicket()
     {
-        $table = Table::findOrFail($this->tableId);
-        if (!$table->qr_enabled) {
-            session()->flash('error', 'الطلب الذاتي معطل حالياً لهذه الطاولة.');
-            return;
-        }
-
-        $batchId = (string) Str::uuid();
-        $guestLabel = trim($this->guestName) ?: ('ضيف طاولة ' . $table->number);
-        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
-        $count = 0;
-
-        foreach ($this->cart as $item) {
-            $baseNote = trim((string)($item['notes'] ?? ''));
-            $fullNote = $baseNote ? ($baseNote . ' | بلا تذكرة') : 'بلا تذكرة';
-
-            Order::create([
-                'ticket_id' => null,
-                'table_id' => $table->id,
-                'chair_id' => $chairId,
-                'guest_name' => $guestLabel,
-                'shisha_type' => $item['name'],
-                'quantity' => $item['quantity'],
-                'notes' => $fullNote,
-                'status' => 'pending',
-                'manager_approval_status' => 'approved',
-                'batch_id' => $batchId,
-                'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
-                'source' => 'qr_table',
-            ]);
-            $count++;
-        }
-
-        if ($chairId) {
-            Chair::where('id', $chairId)->update(['status' => 'occupied']);
-        }
-        if ($table->status === 'empty') {
-            $table->update(['status' => 'customer_seated']);
-        }
-
-        $this->submittedCount = $count;
-        $this->submittedMessage = "تم إرسال ({$count} صنف) للمطبخ بنجاح (بلا تذكرة) لطاولة رقم {$table->number}.";
-        $this->cart = [];
-        $this->showTicketPrompt = false;
-        $this->orderSubmitted = true;
+        $this->hasTicketChoice = 'no';
+        $this->showTicketPrompt = true;
+        $this->ticketError = 'الرجاء طلب تذكرة دخول من الاستقبال أو اطلب الخدمة من الويتر.';
+        return;
     }
 
     public function submitOrder()
