@@ -214,9 +214,14 @@
                     <option value="open_greetings">لديه تحايا مفتوحة</option>
                 </select>
             </div>
-            <div style="display: flex; gap: 8px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" wire:click="setToday" class="btn btn-sm" style="flex: 1; background: rgba(212,175,55,0.18); color: #d4af37; border: 1px solid rgba(212,175,55,0.4); font-weight: 700;">اليوم</button>
                 <button type="button" wire:click="showAllDates" class="btn btn-sm btn-outline" style="flex: 1;">كل التواريخ</button>
+                @if(auth()->user()->hasAnyRole(['admin', 'order_staff', 'reception_staff']))
+                    <button type="button" wire:click="openTableBookingModal" class="btn btn-sm" style="flex: 1.3; background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none; white-space: nowrap;">
+                        <i class="fa-solid fa-chair"></i> حجز طاولة
+                    </button>
+                @endif
                 @if($isShiftOpen && auth()->user()->hasAnyRole(['admin', 'order_staff']))
                     <button type="button" wire:click="openAddInvoiceModal" class="btn btn-sm" style="flex: 1.3; background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none; white-space: nowrap;">
                         <i class="fa-solid fa-file-circle-plus"></i> إضافة فاتورة
@@ -395,6 +400,114 @@
             </div>
         @endforelse
     </div>
+
+    {{-- TABLE BOOKING MODAL (Same as Tables & Customers Manager) --}}
+    @if($isTableBookingModalOpen)
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(6px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            <div style="background: #16161a; border: 1px solid rgba(212,175,55,0.5); border-radius: 18px; width: 100%; max-width: 580px; max-height: 92vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 25px 60px rgba(0,0,0,0.85);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+                    <h3 style="margin: 0; color: #d4af37; font-weight: 800; font-size: 1.15rem;">
+                        <i class="fa-solid fa-chair"></i> إضافة حجز طاولة / كراسي
+                    </h3>
+                    <button type="button" wire:click="$set('isTableBookingModalOpen', false)" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="background: rgba(212,175,55,0.07); border: 1px solid rgba(212,175,55,0.28); border-radius: 12px; padding: 12px; margin-bottom: 1rem;">
+                    <label class="form-label" style="color: #d4af37; font-weight: 800;">رقم جوال العميل (بحث تلقائي في قاعدة العملاء)</label>
+                    <input type="text" wire:model.live.debounce.300ms="tbPhone" class="form-control" dir="ltr" placeholder="05XXXXXXXX">
+                    @error('tbPhone') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+
+                    @if(!empty($tbFoundCustomers))
+                        <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                            @foreach($tbFoundCustomers as $fc)
+                                <button type="button" wire:click="selectTbCustomer({{ $fc['id'] }})" style="text-align: right; background: rgba(76,175,80,0.15); border: 1px solid rgba(76,175,80,0.4); color: #fff; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;">
+                                    <i class="fa-solid fa-user-check" style="color: #66bb6a;"></i> {{ $fc['name'] }} ({{ $fc['phone'] }}) — اضغط للاختيار
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                        <div>
+                            <label class="form-label">اسم العميل *</label>
+                            <input type="text" wire:model="tbName" class="form-control" placeholder="اسم العميل">
+                            @error('tbName') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="form-label">الجنس</label>
+                            <select wire:model="tbGender" class="form-control">
+                                <option value="ذكر">ذكر</option>
+                                <option value="أنثى">أنثى</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if(!$tbCustomerId)
+                        <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.82rem; color: #81c784; cursor: pointer;">
+                            <input type="checkbox" wire:model="tbSaveNewCustomer"> حفظ كعميل جديد في قاعدة البيانات الموحدة
+                        </label>
+                    @endif
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem;">
+                    <div>
+                        <label class="form-label">الحفلة (اختياري)</label>
+                        <select wire:model="tbEventId" class="form-control">
+                            <option value="">-- بدون حفلة (حجز مباشر) --</option>
+                            @foreach($eventsList as $ev)
+                                <option value="{{ $ev->id }}">{{ $ev->title }} ({{ $ev->event_date }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">تاريخ الحجز</label>
+                        <input type="date" wire:model="tbDate" class="form-control">
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <label class="form-label">الطاولة *</label>
+                    <select wire:model.live="tbTableId" class="form-control">
+                        <option value="">-- اختر الطاولة --</option>
+                        @foreach($tablesList as $t)
+                            <option value="{{ $t->id }}">طاولة {{ $t->number }} {{ $t->section ? '(' . $t->section . ')' : '' }}</option>
+                        @endforeach
+                    </select>
+                    @error('tbTableId') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                </div>
+
+                @if($tbTableId)
+                    <div style="margin-bottom: 1rem;">
+                        <label class="form-label">اختر الكراسي *</label>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 8px;">
+                            @foreach($tbModalChairs as $ch)
+                                <label style="display: flex; align-items: center; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid rgba(212,175,55,0.4); background: rgba(212,175,55,0.08); cursor: pointer; font-size: 0.82rem;">
+                                    <input type="checkbox" wire:model="tbChairIds" value="{{ $ch->id }}">
+                                    <span>كرسي {{ $ch->number }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('tbChairIds') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                    </div>
+                @endif
+
+                <div style="margin-bottom: 1rem;">
+                    <label class="form-label">ملاحظات</label>
+                    <textarea wire:model="tbNotes" class="form-control" rows="2"></textarea>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
+                    <button type="button" wire:click="$set('isTableBookingModalOpen', false)" class="btn btn-outline">إلغاء</button>
+                    <button type="button" wire:click="saveTableBooking(false)" class="btn" style="background: rgba(255,152,0,0.2); color: #ffa726; border: 1px solid rgba(255,152,0,0.5); font-weight: 700;">
+                        حفظ الحجز فقط
+                    </button>
+                    <button type="button" wire:click="saveTableBooking(true)" class="btn" style="background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
+                        <i class="fa-solid fa-paper-plane"></i> حفظ وتحويل للاستقبال
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- ADD GUEST INVOICE MODAL --}}
     @if($isAddInvoiceModalOpen)

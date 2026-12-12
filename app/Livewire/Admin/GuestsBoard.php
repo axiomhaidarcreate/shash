@@ -28,6 +28,20 @@ class GuestsBoard extends Component
     public $newTableId = '';
     public $newChairId = '';
 
+    // Add Table Booking Modal (same as TablesAndCustomersManager)
+    public $isTableBookingModalOpen = false;
+    public $tbPhone = '';
+    public $tbName = '';
+    public $tbGender = 'ذكر';
+    public $tbCustomerId = null;
+    public $tbSaveNewCustomer = true;
+    public $tbFoundCustomers = [];
+    public $tbEventId = '';
+    public $tbDate = '';
+    public $tbTableId = '';
+    public $tbChairIds = [];
+    public $tbNotes = '';
+
     public function mount()
     {
         $this->dateFrom = '';
@@ -44,6 +58,130 @@ class GuestsBoard extends Component
     {
         $this->dateFrom = '';
         $this->dateTo = '';
+    }
+
+    public function openTableBookingModal()
+    {
+        $this->tbPhone = '';
+        $this->tbName = '';
+        $this->tbGender = 'ذكر';
+        $this->tbCustomerId = null;
+        $this->tbSaveNewCustomer = true;
+        $this->tbFoundCustomers = [];
+        $this->tbEventId = '';
+        $this->tbDate = now()->format('Y-m-d');
+        $this->tbTableId = '';
+        $this->tbChairIds = [];
+        $this->tbNotes = '';
+        $this->isTableBookingModalOpen = true;
+    }
+
+    public function updatedTbPhone($value)
+    {
+        $clean = trim($value);
+        if (strlen($clean) >= 3) {
+            $this->tbFoundCustomers = \App\Models\Customer::where('phone', 'like', "%{$clean}%")
+                ->orWhere('name', 'like', "%{$clean}%")
+                ->limit(5)->get()->toArray();
+            $exact = \App\Models\Customer::where('phone', $clean)->first();
+            if ($exact) {
+                $this->selectTbCustomer($exact->id);
+            } else {
+                $this->tbCustomerId = null;
+            }
+        } else {
+            $this->tbFoundCustomers = [];
+            $this->tbCustomerId = null;
+        }
+    }
+
+    public function selectTbCustomer($customerId)
+    {
+        $c = \App\Models\Customer::find($customerId);
+        if ($c) {
+            $this->tbCustomerId = $c->id;
+            $this->tbName = $c->name;
+            $this->tbPhone = $c->phone;
+            $this->tbGender = $c->gender ?? 'ذكر';
+            $this->tbSaveNewCustomer = false;
+            $this->tbFoundCustomers = [];
+        }
+    }
+
+    public function updatedTbTableId()
+    {
+        $this->tbChairIds = [];
+    }
+
+    public function saveTableBooking($transferNow = false)
+    {
+        $this->validate([
+            'tbTableId' => 'required|exists:tables,id',
+            'tbChairIds' => 'required|array|min:1',
+            'tbName' => 'required|string|max:255',
+            'tbPhone' => 'required|string|max:50',
+        ], [
+            'tbTableId.required' => 'يرجى اختيار الطاولة',
+            'tbChairIds.required' => 'يرجى اختيار كرسي واحد على الأقل',
+            'tbName.required' => 'اسم العميل مطلوب',
+            'tbPhone.required' => 'رقم جوال العميل مطلوب',
+        ]);
+
+        $customer = $this->tbCustomerId
+            ? \App\Models\Customer::find($this->tbCustomerId)
+            : \App\Models\Customer::where('phone', trim($this->tbPhone))->first();
+
+        if (!$customer && $this->tbSaveNewCustomer) {
+            do {
+                $subNum = 'CUST-' . mt_rand(10000, 99999);
+            } while (\App\Models\Customer::where('subscription_number', $subNum)->exists());
+
+            $customer = \App\Models\Customer::create([
+                'name' => trim($this->tbName),
+                'phone' => trim($this->tbPhone),
+                'gender' => $this->tbGender ?: 'ذكر',
+                'nationality' => 'سعودي',
+                'subscription_number' => $subNum,
+                'password' => \Illuminate\Support\Facades\Hash::make('123456'),
+            ]);
+        }
+
+        $table = Table::find($this->tbTableId);
+        $eventId = $this->tbEventId ?: null;
+        $effectiveDate = $this->tbDate ?: ($eventId ? \App\Models\Event::find($eventId)?->event_date : now()->format('Y-m-d'));
+
+        $createdCount = 0;
+        foreach ($this->tbChairIds as $chairId) {
+            $chair = Chair::find($chairId);
+            if (!$chair) continue;
+
+            \App\Models\EventBooking::create([
+                'event_id' => $eventId,
+                'booking_date' => $effectiveDate,
+                'customer_id' => $customer?->id,
+                'customer_name' => trim($this->tbName),
+                'customer_phone' => trim($this->tbPhone),
+                'gender' => $this->tbGender ?: 'ذكر',
+                'table_id' => $table->id,
+                'table_number' => $table->number,
+                'chair_id' => $chair->id,
+                'chair_number' => $chair->number,
+                'status' => 'pending',
+                'transferred_to_reception' => (bool)$transferNow,
+                'transferred_at' => $transferNow ? now() : null,
+                'created_by' => Auth::id(),
+                'admin_notes' => $this->tbNotes ?: null,
+            ]);
+            $createdCount++;
+        }
+
+        $this->isTableBookingModalOpen = false;
+        $this->dispatch('notify', [
+            'message' => $transferNow
+                ? "تم حجز {$createdCount} كرسي وتحويل الطلب لموظف الاستقبال!"
+                : "تم حجز {$createdCount} كرسي بنجاح!",
+            'type' => 'success',
+        ]);
     }
 
     public function openAddInvoiceModal()
@@ -327,11 +465,17 @@ class GuestsBoard extends Component
                     'latest_at' => $guestOrders->max('created_at') ?? $guestInvs->max('created_at'),
                 ];
             })->filter(function ($card) {
+                if (!empty($card['is_settled'])) return false;
                 if ($this->filterGreetings === 'has_greetings' && $card['total_greetings'] <= 0) return false;
                 if ($this->filterGreetings === 'open_greetings' && $card['open_greetings'] <= 0) return false;
                 return true;
             })->values();
         }
+
+        $eventsList = \App\Models\Event::where('is_active', true)->orderBy('event_date', 'desc')->get();
+        $tbModalChairs = $this->tbTableId
+            ? Chair::where('table_id', $this->tbTableId)->orderBy('sort_order')->orderBy('number')->get()
+            : collect();
 
         $totalGuests = $guestCards->count();
         $totalOrdersCount = $guestCards->sum('orders_count');
@@ -352,6 +496,8 @@ class GuestsBoard extends Component
             'kitchens' => $kitchens,
             'tablesList' => $tablesList,
             'availableChairs' => $availableChairs,
+            'eventsList' => $eventsList,
+            'tbModalChairs' => $tbModalChairs,
         ])->layout($layout, ['title' => 'الضيوف - طلبات بدون تذكرة']);
     }
 }

@@ -75,6 +75,8 @@ class ArtistsManager extends Component
     public $booking_artist_id_2;
     public $booking_musician_id_1;
     public $booking_musician_id_2;
+    public $booking_extra_artists = [];
+    public $booking_extra_musicians = [];
     public $booking_price, $booking_notes;
     public $booking_status = 'approved';
     public $booking_template_id = '';
@@ -437,6 +439,28 @@ class ArtistsManager extends Component
         $this->executeBookingSave();
     }
 
+    public function addExtraArtist()
+    {
+        $this->booking_extra_artists[] = '';
+    }
+
+    public function removeExtraArtist($index)
+    {
+        unset($this->booking_extra_artists[$index]);
+        $this->booking_extra_artists = array_values($this->booking_extra_artists);
+    }
+
+    public function addExtraMusician()
+    {
+        $this->booking_extra_musicians[] = '';
+    }
+
+    public function removeExtraMusician($index)
+    {
+        unset($this->booking_extra_musicians[$index]);
+        $this->booking_extra_musicians = array_values($this->booking_extra_musicians);
+    }
+
     private function executeBookingSave() {
         // 1. Create Event
         $eventData = [
@@ -464,8 +488,14 @@ class ArtistsManager extends Component
             ArtistBooking::where('event_id', $event->id)->delete();
 
             $bookingPrice = (isset($this->booking_price) && is_numeric($this->booking_price)) ? (float)$this->booking_price : 0;
-            $artists = array_values(array_filter(array_unique([$this->booking_artist_id_1, $this->booking_artist_id_2])));
-            $musicians = array_values(array_filter(array_unique([$this->booking_musician_id_1, $this->booking_musician_id_2])));
+            $artists = array_values(array_filter(array_unique(array_merge(
+                [$this->booking_artist_id_1, $this->booking_artist_id_2],
+                $this->booking_extra_artists
+            ))));
+            $musicians = array_values(array_filter(array_unique(array_merge(
+                [$this->booking_musician_id_1, $this->booking_musician_id_2],
+                $this->booking_extra_musicians
+            ))));
             $count = max(count($artists), count($musicians));
 
             for ($i = 0; $i < $count; $i++) {
@@ -491,8 +521,14 @@ class ArtistsManager extends Component
 
         // 2. Create Booking(s)
         $bookingPrice = (isset($this->booking_price) && is_numeric($this->booking_price)) ? (float)$this->booking_price : 0;
-        $artists = array_values(array_filter(array_unique([$this->booking_artist_id_1, $this->booking_artist_id_2])));
-        $musicians = array_values(array_filter(array_unique([$this->booking_musician_id_1, $this->booking_musician_id_2])));
+        $artists = array_values(array_filter(array_unique(array_merge(
+            [$this->booking_artist_id_1, $this->booking_artist_id_2],
+            $this->booking_extra_artists
+        ))));
+        $musicians = array_values(array_filter(array_unique(array_merge(
+            [$this->booking_musician_id_1, $this->booking_musician_id_2],
+            $this->booking_extra_musicians
+        ))));
         
         $count = max(count($artists), count($musicians));
         
@@ -586,8 +622,10 @@ class ArtistsManager extends Component
 
         $this->booking_artist_id_1 = $artistIds[0] ?? '';
         $this->booking_artist_id_2 = $artistIds[1] ?? '';
+        $this->booking_extra_artists = count($artistIds) > 2 ? $artistIds->slice(2)->values()->toArray() : [];
         $this->booking_musician_id_1 = $musicianIds[0] ?? '';
         $this->booking_musician_id_2 = $musicianIds[1] ?? '';
+        $this->booking_extra_musicians = count($musicianIds) > 2 ? $musicianIds->slice(2)->values()->toArray() : [];
 
         $firstBooking = $bookings->first();
         $this->booking_price = $firstBooking?->price ?? '';

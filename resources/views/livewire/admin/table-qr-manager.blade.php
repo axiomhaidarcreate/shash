@@ -94,6 +94,27 @@
                 @endforeach
             </select>
         </div>
+
+        {{-- Global Ad Upload for All Tables --}}
+        <div style="margin-top: 1rem; padding: 10px 14px; border-radius: 12px; background: rgba(212,175,55,0.08); border: 1px dashed rgba(212,175,55,0.45); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <i class="fa-solid fa-image" style="color: #d4af37; font-size: 1.2rem;"></i>
+                <div>
+                    <div style="font-weight: 800; color: #d4af37; font-size: 0.9rem;">صورة إعلان عامة (تظهر لكل طاولة بدون إعلان خاص)</div>
+                    <div wire:loading wire:target="globalAdUpload" style="font-size: 0.78rem; color: #ffa726;">جاري رفع الصورة...</div>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                @if($globalAdImage)
+                    <img src="{{ route('file.serve', ['path' => $globalAdImage]) }}" style="height: 40px; width: 70px; object-fit: cover; border-radius: 6px; border: 1px solid #d4af37;">
+                    <button type="button" wire:click="removeGlobalAd" class="btn btn-sm" style="background: rgba(244,67,54,0.2); color: #ef5350; border: 1px solid rgba(244,67,54,0.4);">حذف الإعلان العام</button>
+                @endif
+                <label class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5); cursor: pointer; margin: 0;">
+                    <i class="fa-solid fa-upload"></i> {{ $globalAdImage ? 'تغيير الصورة' : 'رفع إعلان عام' }}
+                    <input type="file" wire:model="globalAdUpload" accept="image/*" style="display: none;">
+                </label>
+            </div>
+        </div>
     </div>
 
     {{-- QR Cards Grid --}}
@@ -144,6 +165,20 @@
                         <button type="button" wire:click="regenerateToken({{ $table->id }})" wire:confirm="تحديث الباركود سيلغي الباركود القديم لهذه الطاولة. متابعة؟" class="btn btn-sm btn-outline" style="flex: 1;">
                             <i class="fa-solid fa-rotate"></i> تجديد
                         </button>
+                    </div>
+                    {{-- Per-Table Ad Image Upload --}}
+                    <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 5px;">
+                        @if($table->ad_image)
+                            <div style="position: relative;">
+                                <img src="{{ route('file.serve', ['path' => $table->ad_image]) }}" style="width: 100%; height: 65px; object-fit: cover; border-radius: 8px; border: 1px solid #d4af37;">
+                                <button type="button" wire:click="removeTableAd({{ $table->id }})" style="position: absolute; top: 3px; left: 3px; background: rgba(244,67,54,0.9); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 0.7rem; cursor: pointer;" title="حذف الإعلان">&times;</button>
+                            </div>
+                        @endif
+                        <label class="btn btn-sm" style="background: rgba(212,175,55,0.14); color: #d4af37; border: 1px dashed rgba(212,175,55,0.45); cursor: pointer; margin: 0; font-size: 0.75rem;">
+                            <i class="fa-solid fa-image"></i> {{ $table->ad_image ? 'تغيير إعلان الطاولة' : 'رفع إعلان للطاولة' }}
+                            <input type="file" wire:model="tableAdUploads.{{ $table->id }}" accept="image/*" style="display: none;">
+                        </label>
+                        <div wire:loading wire:target="tableAdUploads.{{ $table->id }}" style="font-size: 0.72rem; color: #ffa726;">جاري الرفع...</div>
                     </div>
                 </div>
             </div>

@@ -1404,7 +1404,17 @@
                     </div>
 
                     <div class="p-3 mb-3" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px;">
-                        <h6 class="fw-bold mb-3 border-bottom pb-2" style="color: var(--primary-color);">تحديد الطاقم</h6>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">
+                            <h6 class="fw-bold m-0" style="color: var(--primary-color);">تحديد الطاقم</h6>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" wire:click="addExtraArtist" class="btn btn-sm" style="background: rgba(212,175,55,0.18); color: #d4af37; border: 1px solid rgba(212,175,55,0.45); font-size: 0.78rem; padding: 3px 10px;">
+                                    <i class="fa-solid fa-plus"></i> فنان
+                                </button>
+                                <button type="button" wire:click="addExtraMusician" class="btn btn-sm" style="background: rgba(76,175,80,0.18); color: #81c784; border: 1px solid rgba(76,175,80,0.45); font-size: 0.78rem; padding: 3px 10px;">
+                                    <i class="fa-solid fa-plus"></i> عازف
+                                </button>
+                            </div>
+                        </div>
                         <div class="crew-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                             <div>
                                 <label class="form-label fw-bold" style="font-size: 0.9rem;">اختيار الفنان 1 (اختياري)</label>
@@ -1424,6 +1434,20 @@
                                     @endforeach
                                 </select>
                             </div>
+                            @foreach($booking_extra_artists as $idx => $extraArtist)
+                                <div wire:key="extra-artist-{{ $idx }}">
+                                    <label class="form-label fw-bold" style="font-size: 0.9rem; display: flex; justify-content: space-between;">
+                                        <span>اختيار الفنان {{ $idx + 3 }} (إضافي)</span>
+                                        <button type="button" wire:click="removeExtraArtist({{ $idx }})" style="background: none; border: none; color: #ef5350; cursor: pointer; font-size: 0.85rem;">&times; حذف</button>
+                                    </label>
+                                    <select wire:model="booking_extra_artists.{{ $idx }}" class="form-control">
+                                        <option value="">-- اضغط لاختيار الفنان --</option>
+                                        @foreach($artists as $a)
+                                            <option value="{{ $a->id }}">{{ $a->stage_name ?: $a->real_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endforeach
                         </div>
                         <div class="crew-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                             <div>
@@ -1444,6 +1468,20 @@
                                     @endforeach
                                 </select>
                             </div>
+                            @foreach($booking_extra_musicians as $idx => $extraMusician)
+                                <div wire:key="extra-musician-{{ $idx }}">
+                                    <label class="form-label fw-bold" style="font-size: 0.9rem; display: flex; justify-content: space-between;">
+                                        <span>اختيار العازف {{ $idx + 3 }} (إضافي)</span>
+                                        <button type="button" wire:click="removeExtraMusician({{ $idx }})" style="background: none; border: none; color: #ef5350; cursor: pointer; font-size: 0.85rem;">&times; حذف</button>
+                                    </label>
+                                    <select wire:model="booking_extra_musicians.{{ $idx }}" class="form-control">
+                                        <option value="">-- اضغط لاختيار العازف --</option>
+                                        @foreach($musicians as $m)
+                                            <option value="{{ $m->id }}">{{ $m->real_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endforeach
                         </div>
                     </div>
 

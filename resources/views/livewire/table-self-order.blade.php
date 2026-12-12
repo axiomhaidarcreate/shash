@@ -27,7 +27,7 @@
             </div>
             <h2 class="text-2xl font-black text-white mb-2">تم إرسال طلبك بنجاح!</h2>
             <p class="text-gray-300 text-sm mb-6">
-                تم إرسال ({{ $submittedCount }} صنف) إلى المطبخ المختص لطاولة رقم <strong>{{ $table->number }}</strong>. سيتم تجهيزه وتقديمه لك قريباً.
+                {{ $submittedMessage ?: "تم إرسال ({$submittedCount} صنف) إلى المطبخ المختص لطاولة رقم {$table->number}." }}
             </p>
             <button wire:click="newOrder" class="bg-primary text-black font-extrabold px-6 py-3 rounded-xl shadow-lg">
                 <i class="fa-solid fa-plus-circle ml-1"></i> إرسال طلب إضافي
@@ -67,6 +67,13 @@
                 <input type="text" wire:model="guestName" placeholder="اكتب اسمك ليصل مع الطلب..." class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-primary">
             </div>
         </div>
+
+        {{-- Ads Box right below Chair Selection --}}
+        @if(!empty($adImage))
+            <div class="mb-5 rounded-2xl overflow-hidden border border-primary/45 shadow-xl bg-secondary/80">
+                <img src="{{ route('file.serve', ['path' => $adImage]) }}" alt="إعلان مارس لاونج" class="w-full max-h-56 object-cover block">
+            </div>
+        @endif
 
         {{-- Search --}}
         <div class="mb-4">
@@ -120,16 +127,16 @@
             </div>
         @else
             {{-- Step 2: Square Products Grid (same as OrderStaffBoard) --}}
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center justify-between mb-3 gap-2">
+                @if($selectedCategory)
+                    <button type="button" wire:click="backToCategories" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; border: none; padding: 7px 14px; border-radius: 10px; font-size: 0.82rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(212,175,55,0.35); cursor: pointer;">
+                        <i class="fa-solid fa-arrow-right"></i> رجوع للتصنيفات
+                    </button>
+                @endif
                 <div class="text-sm font-bold text-primary flex items-center gap-2">
                     <i class="fa-solid fa-box-open"></i>
                     <span>{{ $selectedCategory ? (in_array($selectedCategory, ['معسل', 'الشيش', 'الشيشة']) ? 'الشيشة' : $selectedCategory) : 'نتائج البحث' }}</span>
                 </div>
-                @if($selectedCategory)
-                    <button type="button" wire:click="backToCategories" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-white/20 text-gray-200 bg-secondary">
-                        <i class="fa-solid fa-arrow-right ml-1"></i> رجوع للتصنيفات
-                    </button>
-                @endif
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px;">
@@ -173,10 +180,71 @@
         {{-- Sticky Submit Bar --}}
         @if($cartTotalQty > 0)
             <div class="fixed bottom-4 left-4 right-4 max-w-2xl mx-auto z-50">
-                <button type="button" wire:click="submitOrder" class="w-full bg-gradient-to-r from-primary to-yellow-600 text-black font-black py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between">
+                <button type="button" wire:click="openTicketPrompt" class="w-full bg-gradient-to-r from-primary to-yellow-600 text-black font-black py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between">
                     <span><i class="fa-solid fa-paper-plane ml-2"></i> إرسال الطلب للمطبخ ({{ $cartTotalQty }})</span>
                     <span>{{ number_format($cartTotalPrice, 2) }} ر.س</span>
                 </button>
+            </div>
+        @endif
+
+        {{-- Ticket Confirmation Popup Modal --}}
+        @if($showTicketPrompt)
+            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+                <div class="bg-[#18181c] border border-primary/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right">
+                    <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                        <h3 class="text-lg font-black text-primary m-0">
+                            <i class="fa-solid fa-ticket ml-1"></i> هل لديك تذكرة؟
+                        </h3>
+                        <button type="button" wire:click="$set('showTicketPrompt', false)" class="text-gray-400 text-2xl leading-none">&times;</button>
+                    </div>
+
+                    @if($hasTicketChoice === null)
+                        <p class="text-sm text-gray-300 mb-4">
+                            يرجى تحديد ما إذا كانت لديك تذكرة صالحة لطلباتك ({{ $cartTotalQty }} طلب):
+                        </p>
+                        <div class="grid grid-cols-1 gap-3">
+                            <button type="button" wire:click="$set('hasTicketChoice', 'yes')" class="w-full py-3 rounded-xl bg-primary text-black font-black text-sm">
+                                <i class="fa-solid fa-ticket ml-1"></i> نعم، لدي تذكرة
+                            </button>
+                            <button type="button" wire:click="$set('hasTicketChoice', 'no')" class="w-full py-3 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-sm">
+                                <i class="fa-solid fa-user-clock ml-1"></i> ليس لدي تذكرة
+                            </button>
+                        </div>
+                    @elseif($hasTicketChoice === 'yes')
+                        <div class="space-y-3">
+                            <label class="block text-sm font-bold text-gray-200">أدخل رمز التذكرة:</label>
+                            <input type="text" wire:model="ticketBarcode" dir="ltr" placeholder="TK-XXXXXXXX" class="w-full bg-black/50 border border-primary/50 rounded-xl px-4 py-2.5 text-white text-center font-bold focus:outline-none">
+                            @if($ticketError)
+                                <div class="text-xs text-red-400 font-bold bg-red-950/60 border border-red-500/40 rounded-lg p-2">
+                                    {{ $ticketError }}
+                                </div>
+                            @endif
+                            <p class="text-[11px] text-gray-400">
+                                سيُرسل للمطبخ عدد الطلبات المسموح بها في رصيد تذكرتك فقط (مثلاً: تذكرة طلبين = طلبين، تذكرة طلب واحد = طلب واحد).
+                            </p>
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('hasTicketChoice', null)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
+                                <button type="button" wire:click="submitWithTicket" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                    تأكيد وإرسال بالتذكرة
+                                </button>
+                            </div>
+                        </div>
+                    @else
+                        <div class="space-y-3">
+                            <label class="block text-sm font-bold text-gray-200">اسمك (ليظهر عند المطبخ - بلا تذكرة):</label>
+                            <input type="text" wire:model="guestName" placeholder="اكتب اسمك..." class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary">
+                            <p class="text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg p-2">
+                                سيصل طلبك إلى المطبخ بعبارة <strong>«بلا تذكرة»</strong>.
+                            </p>
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('hasTicketChoice', null)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
+                                <button type="button" wire:click="submitWithoutTicket" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-black font-black text-sm">
+                                    إرسال الطلب (بلا تذكرة)
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+                </div>
             </div>
         @endif
     @endif

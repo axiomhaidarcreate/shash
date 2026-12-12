@@ -2,16 +2,22 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Setting;
 use App\Models\Table;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.admin')]
 class TableQrManager extends Component
 {
+    use WithFileUploads;
+
     public $search = '';
     public $filterSection = '';
+    public $tableAdUploads = [];
+    public $globalAdUpload = null;
 
     public function generateAllMissing()
     {
@@ -51,6 +57,50 @@ class TableQrManager extends Component
         ]);
     }
 
+    public function updatedTableAdUploads($value, $tableId)
+    {
+        $this->validate([
+            "tableAdUploads.{$tableId}" => 'image|max:5120',
+        ]);
+
+        $table = Table::find($tableId);
+        if ($table && isset($this->tableAdUploads[$tableId])) {
+            $path = $this->tableAdUploads[$tableId]->store('table-ads', 'public');
+            $table->update(['ad_image' => $path]);
+            unset($this->tableAdUploads[$tableId]);
+            $this->dispatch('notify', ['message' => 'تم رفع صورة الإعلان لطاولة ' . $table->number . ' بنجاح!', 'type' => 'success']);
+        }
+    }
+
+    public function removeTableAd($tableId)
+    {
+        $table = Table::find($tableId);
+        if ($table) {
+            $table->update(['ad_image' => null]);
+            $this->dispatch('notify', ['message' => 'تم حذف صورة الإعلان من طاولة ' . $table->number, 'type' => 'info']);
+        }
+    }
+
+    public function updatedGlobalAdUpload()
+    {
+        $this->validate([
+            'globalAdUpload' => 'image|max:5120',
+        ]);
+
+        if ($this->globalAdUpload) {
+            $path = $this->globalAdUpload->store('table-ads', 'public');
+            Setting::updateOrCreate(['key' => 'qr_global_ad_image'], ['value' => $path]);
+            $this->globalAdUpload = null;
+            $this->dispatch('notify', ['message' => 'تم رفع صورة الإعلان العامة لجميع الطاولات!', 'type' => 'success']);
+        }
+    }
+
+    public function removeGlobalAd()
+    {
+        Setting::where('key', 'qr_global_ad_image')->delete();
+        $this->dispatch('notify', ['message' => 'تم حذف صورة الإعلان العامة.', 'type' => 'info']);
+    }
+
     public function render()
     {
         $q = Table::withCount('chairs')->orderBy('sort_order')->orderBy('number');
@@ -69,10 +119,12 @@ class TableQrManager extends Component
 
         $tables = $q->get();
         $sections = Table::whereNotNull('section')->where('section', '!=', '')->distinct()->pluck('section');
+        $globalAdImage = Setting::where('key', 'qr_global_ad_image')->value('value');
 
         return view('livewire.admin.table-qr-manager', [
             'tables' => $tables,
             'sections' => $sections,
+            'globalAdImage' => $globalAdImage,
         ])->layout('components.layouts.admin', ['title' => 'باركود الطاولات (QR)']);
     }
 }

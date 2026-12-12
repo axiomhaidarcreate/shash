@@ -23,6 +23,13 @@ class TableSelfOrder extends Component
     public $cart = []; // [product_id => ['id', 'name', 'price', 'quantity', 'notes', 'target_kitchen']]
     public $orderSubmitted = false;
     public $submittedCount = 0;
+    public $submittedMessage = '';
+
+    // Ticket Confirmation Popup
+    public $showTicketPrompt = false;
+    public $hasTicketChoice = null; // null | 'yes' | 'no'
+    public $ticketBarcode = '';
+    public $ticketError = '';
 
     public function mount($token)
     {
@@ -63,16 +70,98 @@ class TableSelfOrder extends Component
         }
     }
 
-    public function submitOrder()
+    public function openTicketPrompt()
+    {
+        if (empty($this->cart)) {
+            session()->flash('error', 'يرجى اختيار صنف واحد على الأقل.');
+            return;
+        }
+        $this->hasTicketChoice = null;
+        $this->ticketBarcode = '';
+        $this->ticketError = '';
+        $this->showTicketPrompt = true;
+    }
+
+    public function submitWithTicket()
+    {
+        $this->ticketError = '';
+        $barcode = strtoupper(trim($this->ticketBarcode));
+        if ($barcode === '') {
+            $this->ticketError = 'يرجى إدخال رمز التذكرة.';
+            return;
+        }
+
+        $ticket = \App\Models\Ticket::where('barcode', $barcode)->latest()->first();
+        if (!$ticket) {
+            $this->ticketError = 'لم يتم العثور على تذكرة بهذا الرمز.';
+            return;
+        }
+        if ($ticket->status === 'cancelled') {
+            $this->ticketError = 'هذه التذكرة ملغاة ولا يمكن استخدامها.';
+            return;
+        }
+        if (!$ticket->hasRemainingUses()) {
+            $this->ticketError = 'هذه التذكرة مستخدمة بالكامل (' . $ticket->times_used . '/' . $ticket->max_uses . ').';
+            return;
+        }
+
+        $remaining = max(0, (int)$ticket->max_uses - (int)$ticket->times_used);
+        $table = Table::findOrFail($this->tableId);
+        $batchId = (string) Str::uuid();
+        $guestLabel = trim($this->guestName) ?: ($ticket->guest_name ?: ('ضيف طاولة ' . $table->number));
+        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+
+        $sentQty = 0;
+        $skippedQty = 0;
+
+        foreach ($this->cart as $item) {
+            $qty = (int)$item['quantity'];
+            for ($i = 0; $i < $qty; $i++) {
+                if ($sentQty >= $remaining) {
+                    $skippedQty++;
+                    continue;
+                }
+                $order = Order::create([
+                    'ticket_id' => $ticket->id,
+                    'table_id' => $table->id,
+                    'chair_id' => $chairId,
+                    'guest_name' => $guestLabel,
+                    'shisha_type' => $item['name'],
+                    'quantity' => 1,
+                    'notes' => trim((string)($item['notes'] ?? '')) ?: null,
+                    'status' => 'pending',
+                    'manager_approval_status' => 'approved',
+                    'batch_id' => $batchId,
+                    'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
+                    'source' => 'qr_table',
+                ]);
+                $ticket->useOnce($order->id);
+                $sentQty++;
+            }
+        }
+
+        if ($chairId) {
+            Chair::where('id', $chairId)->update(['status' => 'occupied']);
+        }
+        if ($table->status === 'empty') {
+            $table->update(['status' => 'customer_seated']);
+        }
+
+        $this->submittedCount = $sentQty;
+        $this->submittedMessage = $skippedQty > 0
+            ? "تم إرسال ({$sentQty}) طلب حسب رصيد التذكرة المتاح فقط، وتجاهل ({$skippedQty}) لتجاوز حد التذكرة."
+            : "تم إرسال ({$sentQty}) طلب للمطبخ بنجاح باستخدام التذكرة ({$barcode}).";
+
+        $this->cart = [];
+        $this->showTicketPrompt = false;
+        $this->orderSubmitted = true;
+    }
+
+    public function submitWithoutTicket()
     {
         $table = Table::findOrFail($this->tableId);
         if (!$table->qr_enabled) {
             session()->flash('error', 'الطلب الذاتي معطل حالياً لهذه الطاولة.');
-            return;
-        }
-
-        if (empty($this->cart)) {
-            session()->flash('error', 'يرجى اختيار صنف واحد على الأقل.');
             return;
         }
 
@@ -82,13 +171,17 @@ class TableSelfOrder extends Component
         $count = 0;
 
         foreach ($this->cart as $item) {
+            $baseNote = trim((string)($item['notes'] ?? ''));
+            $fullNote = $baseNote ? ($baseNote . ' | بلا تذكرة') : 'بلا تذكرة';
+
             Order::create([
+                'ticket_id' => null,
                 'table_id' => $table->id,
                 'chair_id' => $chairId,
                 'guest_name' => $guestLabel,
                 'shisha_type' => $item['name'],
                 'quantity' => $item['quantity'],
-                'notes' => trim((string)($item['notes'] ?? '')) ?: null,
+                'notes' => $fullNote,
                 'status' => 'pending',
                 'manager_approval_status' => 'approved',
                 'batch_id' => $batchId,
@@ -106,8 +199,15 @@ class TableSelfOrder extends Component
         }
 
         $this->submittedCount = $count;
+        $this->submittedMessage = "تم إرسال ({$count} صنف) للمطبخ بنجاح (بلا تذكرة) لطاولة رقم {$table->number}.";
         $this->cart = [];
+        $this->showTicketPrompt = false;
         $this->orderSubmitted = true;
+    }
+
+    public function submitOrder()
+    {
+        $this->openTicketPrompt();
     }
 
     public function selectCategory($category)
@@ -158,6 +258,7 @@ class TableSelfOrder extends Component
 
         $cartTotalQty = collect($this->cart)->sum('quantity');
         $cartTotalPrice = collect($this->cart)->sum(fn($i) => $i['price'] * $i['quantity']);
+        $adImage = $table->ad_image ?: \App\Models\Setting::where('key', 'qr_global_ad_image')->value('value');
 
         return view('livewire.table-self-order', [
             'table' => $table,
@@ -166,6 +267,7 @@ class TableSelfOrder extends Component
             'products' => $products,
             'cartTotalQty' => $cartTotalQty,
             'cartTotalPrice' => $cartTotalPrice,
+            'adImage' => $adImage,
         ])->layout('components.layouts.event', ['title' => 'طلب ذاتي - طاولة ' . $table->number]);
     }
 }

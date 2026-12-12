@@ -486,7 +486,6 @@
                 <li><a href="{{ route('order') }}" class="{{ request()->routeIs('order') ? 'active' : '' }}"><i class="fa-solid fa-pen-to-square"></i> الطلبات</a></li>
                 <li><a href="{{ route('delivery') }}" class="{{ request()->routeIs('delivery') ? 'active' : '' }}"><i class="fa-solid fa-truck-fast"></i> الطلبات الجاهزة</a></li>
                 <li><a href="{{ route('guests.board') }}" class="{{ request()->routeIs('guests.board') ? 'active' : '' }}"><i class="fa-solid fa-user-tie"></i> الضيوف</a></li>
-                <li><a href="{{ route('reception.customer-requests') }}" class="{{ request()->routeIs('reception.customer-requests') ? 'active' : '' }}"><i class="fa-solid fa-calendar-check"></i> الحجوزات</a></li>
             @elseif(auth()->user()->hasRole('kitchen_staff'))
                 <li><a href="{{ route('kitchen') }}" class="active"><i class="fa-solid fa-fire"></i> مطبخ الشيشة</a></li>
             @elseif(auth()->user()->hasRole('barista_staff'))
