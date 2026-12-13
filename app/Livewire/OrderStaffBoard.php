@@ -861,14 +861,16 @@ class OrderStaffBoard extends Component
             : collect();
 
         $sections = Section::orderBy('name')->get();
+        $categoryImages = Category::whereNotNull('image')->pluck('image', 'name')->toArray();
 
         return view('livewire.order-staff-board', [
-            'tables'       => $tables,
-            'products'     => $products,
-            'productGrams' => $productGrams,
-            'recentOrders' => $recentOrders,
-            'delayedOrders'=> $delayedOrders,
-            'sections'     => $sections,
+            'tables'         => $tables,
+            'products'       => $products,
+            'productGrams'   => $productGrams,
+            'recentOrders'   => $recentOrders,
+            'delayedOrders'  => $delayedOrders,
+            'sections'       => $sections,
+            'categoryImages' => $categoryImages,
         ])->layout('components.layouts.app');
     }
 }

@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Setting;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+class CheckSystemShutdown
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        try {
+            $isShutdown = Setting::where('key', 'system_shutdown')->value('value') === '1';
+        } catch (\Throwable $e) {
+            $isShutdown = false;
+        }
+
+        if (!$isShutdown) {
+            return $next($request);
+        }
+
+        // Always allow login/logout and static/PWA assets so system_power can sign in
+        if (
+            $request->is('login') ||
+            $request->is('logout') ||
+            $request->is('manifest.json') ||
+            $request->is('sw.js') ||
+            $request->is('images/*') ||
+            $request->is('icons/*') ||
+            $request->is('api/login') ||
+            ($request->is('livewire*') && str_contains((string) $request->headers->get('referer'), '/login'))
+        ) {
+            return $next($request);
+        }
+
+        // Only system_power account can access the system while shut down (even admin is blocked)
+        if (Auth::check() && Auth::user()->hasRole('system_power')) {
+            return $next($request);
+        }
+
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => 'النظام متوقف حالياً من قبل الإدارة.',
+                'shutdown' => true,
+            ], 503);
+        }
+
+        return response()->view('system-shutdown', [], 503);
+    }
+}

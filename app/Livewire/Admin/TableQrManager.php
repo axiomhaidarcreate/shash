@@ -18,6 +18,9 @@ class TableQrManager extends Component
     public $filterSection = '';
     public $tableAdUploads = [];
     public $globalAdUpload = null;
+    public $upcomingEventTitle = '';
+    public $upcomingEventDate = '';
+    public $upcomingEventImage = null;
 
     public function generateAllMissing()
     {
@@ -101,6 +104,60 @@ class TableQrManager extends Component
         $this->dispatch('notify', ['message' => 'تم حذف صورة الإعلان العامة.', 'type' => 'info']);
     }
 
+    public function addUpcomingEvent()
+    {
+        $this->validate([
+            'upcomingEventTitle' => 'required|string|max:255',
+            'upcomingEventDate' => 'nullable|date',
+            'upcomingEventImage' => 'required|image|max:5120',
+        ]);
+
+        $path = $this->upcomingEventImage->store('upcoming-events', 'public');
+        $events = json_decode(Setting::where('key', 'qr_upcoming_events')->value('value') ?? '[]', true) ?: [];
+
+        $events[] = [
+            'id' => (string) Str::uuid(),
+            'title' => trim($this->upcomingEventTitle),
+            'date' => $this->upcomingEventDate ?: '',
+            'image' => $path,
+        ];
+
+        usort($events, function ($a, $b) {
+            $da = $a['date'] ?: '9999-12-31';
+            $db = $b['date'] ?: '9999-12-31';
+            return strcmp($da, $db);
+        });
+
+        Setting::updateOrCreate(
+            ['key' => 'qr_upcoming_events'],
+            ['value' => json_encode(array_values($events), JSON_UNESCAPED_UNICODE)]
+        );
+
+        $this->reset(['upcomingEventTitle', 'upcomingEventDate', 'upcomingEventImage']);
+        $this->dispatch('notify', ['message' => 'تم إضافة الحفلة القادمة بنجاح!', 'type' => 'success']);
+    }
+
+    public function removeUpcomingEvent($id)
+    {
+        $events = json_decode(Setting::where('key', 'qr_upcoming_events')->value('value') ?? '[]', true) ?: [];
+        $filtered = [];
+        foreach ($events as $ev) {
+            if (($ev['id'] ?? '') === $id) {
+                if (!empty($ev['image'])) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($ev['image']);
+                }
+                continue;
+            }
+            $filtered[] = $ev;
+        }
+
+        Setting::updateOrCreate(
+            ['key' => 'qr_upcoming_events'],
+            ['value' => json_encode(array_values($filtered), JSON_UNESCAPED_UNICODE)]
+        );
+        $this->dispatch('notify', ['message' => 'تم حذف الحفلة من القائمة.', 'type' => 'info']);
+    }
+
     public function render()
     {
         $q = Table::withCount('chairs')->orderBy('sort_order')->orderBy('number');
@@ -120,11 +177,18 @@ class TableQrManager extends Component
         $tables = $q->get();
         $sections = Table::whereNotNull('section')->where('section', '!=', '')->distinct()->pluck('section');
         $globalAdImage = Setting::where('key', 'qr_global_ad_image')->value('value');
+        $upcomingEvents = json_decode(Setting::where('key', 'qr_upcoming_events')->value('value') ?? '[]', true) ?: [];
+        usort($upcomingEvents, function ($a, $b) {
+            $da = $a['date'] ?: '9999-12-31';
+            $db = $b['date'] ?: '9999-12-31';
+            return strcmp($da, $db);
+        });
 
         return view('livewire.admin.table-qr-manager', [
             'tables' => $tables,
             'sections' => $sections,
             'globalAdImage' => $globalAdImage,
+            'upcomingEvents' => $upcomingEvents,
         ])->layout('components.layouts.admin', ['title' => 'باركود الطاولات (QR)']);
     }
 }

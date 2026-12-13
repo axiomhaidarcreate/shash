@@ -68,10 +68,51 @@
             </div>
         </div>
 
-        {{-- Ads Box right below Chair Selection --}}
-        @if(!empty($adImage))
+        {{-- Ads & Upcoming Events Box right below Chair Selection --}}
+        @if(!empty($adImage) || !empty($upcomingEvents))
             <div class="mb-5 rounded-2xl overflow-hidden border border-primary/45 shadow-xl bg-secondary/80">
-                <img src="{{ route('file.serve', ['path' => $adImage]) }}" alt="إعلان مارس لاونج" class="w-full max-h-56 object-cover block">
+                @if($viewingUpcoming && $currentUpcomingEvent)
+                    <div class="relative">
+                        <img src="{{ route('file.serve', ['path' => $currentUpcomingEvent['image']]) }}" alt="{{ $currentUpcomingEvent['title'] }}" class="w-full max-h-64 object-cover block">
+                        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-black text-primary">{{ $currentUpcomingEvent['title'] }}</div>
+                                @if(!empty($currentUpcomingEvent['date']))
+                                    <div class="text-xs text-gray-200">{{ $currentUpcomingEvent['date'] }}</div>
+                                @endif
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full bg-black/70 border border-primary/40 text-xs font-bold text-primary">
+                                {{ $upcomingIndex + 1 }} / {{ count($upcomingEvents) }}
+                            </span>
+                        </div>
+                        @if(!empty($adImage))
+                            <button type="button" wire:click="showDefaultAd" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-black/70 text-white text-xs font-bold border border-white/20">
+                                الإعلان الرئيسي
+                            </button>
+                        @endif
+                    </div>
+                @elseif(!empty($adImage))
+                    <img src="{{ route('file.serve', ['path' => $adImage]) }}" alt="إعلان مارس لاونج" class="w-full max-h-56 object-cover block">
+                @elseif($currentUpcomingEvent)
+                    <div class="relative">
+                        <img src="{{ route('file.serve', ['path' => $currentUpcomingEvent['image']]) }}" alt="{{ $currentUpcomingEvent['title'] }}" class="w-full max-h-64 object-cover block">
+                    </div>
+                @endif
+
+                @if(!empty($upcomingEvents))
+                    <div class="p-2.5 bg-black/60 border-t border-white/10 space-y-2">
+                        <button type="button" wire:click="nextUpcomingEvent" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-black flex items-center justify-center gap-2 shadow-md" style="background: linear-gradient(135deg, #d4af37, #b38b1d);">
+                            <i class="fa-solid fa-calendar-days"></i>
+                            <span>{{ $viewingUpcoming ? 'الحفلة القادمة التالية (' . ($upcomingIndex + 1) . '/' . count($upcomingEvents) . ')' : 'الحفلات القادمة' }}</span>
+                        </button>
+                        @if($viewingUpcoming || empty($adImage))
+                            <button type="button" wire:click="openEventBookingModal" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-emerald-400/50 shadow-md" style="background: linear-gradient(135deg, #10b981, #059669);">
+                                <i class="fa-solid fa-ticket"></i>
+                                <span>حجز الحفلة</span>
+                            </button>
+                        @endif
+                    </div>
+                @endif
             </div>
         @endif
 
@@ -117,8 +158,12 @@
                         @endphp
                         <button type="button"
                                 wire:click="selectCategory({{ json_encode($cat) }})"
-                                style="padding: 1.1rem 0.6rem; border-radius: 14px; font-weight: 800; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center; min-height: 98px; background: {{ $catBg }}; border: 1.5px solid {{ $catBorder }}; color: #fff; cursor: pointer; transition: transform 0.2s;">
-                            <i class="{{ $catIcon }}" style="font-size: 1.55rem; color: {{ $catBorder }};"></i>
+                                style="padding: 1.1rem 0.6rem; border-radius: 14px; font-weight: 800; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center; min-height: 112px; background: {{ $catBg }}; border: 1.5px solid {{ $catBorder }}; color: #fff; cursor: pointer; transition: transform 0.2s;">
+                            @if(!empty($categoryImages[$cat]))
+                                <img src="{{ route('file.serve', ['path' => $categoryImages[$cat]]) }}" alt="{{ $displayCatName }}" style="width: 62px; height: 62px; border-radius: 12px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px;">
+                            @else
+                                <i class="{{ $catIcon }}" style="font-size: 1.55rem; color: {{ $catBorder }};"></i>
+                            @endif
                             <span style="font-size: 0.92rem;">{{ $displayCatName }}</span>
                             <span style="font-size: 0.72rem; color: #bbb;">{{ $items->count() }} صنف</span>
                         </button>
@@ -149,10 +194,10 @@
                          style="background: {{ $qty > 0 ? 'rgba(212,175,55,0.14)' : 'rgba(26,26,30,0.92)' }}; border: 1.5px solid {{ $qty > 0 ? '#d4af37' : 'rgba(255,255,255,0.1)' }}; border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 6px; min-height: 135px;">
                         <button type="button" wire:click="addToCart({{ $product->id }})" style="background: none; border: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 0;">
                             @if($product->image)
-                                <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 48px; height: 48px; border-radius: 10px; object-fit: cover;">
+                                <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 72px; height: 72px; border-radius: 12px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px;">
                             @else
-                                <div style="width: 48px; height: 48px; border-radius: 10px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center;">
-                                    <i class="fa-solid fa-cube" style="color: #d4af37; font-size: 1.25rem;"></i>
+                                <div style="width: 72px; height: 72px; border-radius: 12px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-cube" style="color: #d4af37; font-size: 1.45rem;"></i>
                                 </div>
                             @endif
                             <div style="font-weight: 800; font-size: 0.85rem; color: #fff; line-height: 1.25;">{{ $product->name }}</div>
@@ -243,6 +288,69 @@
                                 </button>
                                 <button type="button" wire:click="$set('showTicketPrompt', false)" class="px-5 py-2.5 rounded-xl bg-white/10 text-gray-200 text-sm font-bold">
                                     إغلاق
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+        {{-- Event Booking Modal --}}
+        @if($showEventBookingModal)
+            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+                <div class="bg-[#18181c] border border-primary/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right">
+                    <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                        <h3 class="text-lg font-black text-primary m-0">
+                            <i class="fa-solid fa-calendar-check ml-1"></i> حجز حفلة
+                        </h3>
+                        <button type="button" wire:click="$set('showEventBookingModal', false)" class="text-gray-400 text-2xl leading-none">&times;</button>
+                    </div>
+
+                    @if($bookingSuccessMsg)
+                        <div class="text-center py-4 space-y-4">
+                            <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 text-2xl">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                            <p class="text-sm font-bold text-emerald-300">{{ $bookingSuccessMsg }}</p>
+                            <button type="button" wire:click="$set('showEventBookingModal', false)" class="w-full py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                إغلاق
+                            </button>
+                        </div>
+                    @else
+                        <div class="space-y-3">
+                            <div class="p-3 rounded-xl bg-primary/10 border border-primary/30 text-xs">
+                                <div class="font-black text-primary">{{ $bookEventTitle }}</div>
+                                @if($bookEventDate)
+                                    <div class="text-gray-300 mt-0.5">التاريخ: {{ $bookEventDate }}</div>
+                                @endif
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-300 mb-1">الاسم الكامل *</label>
+                                <input type="text" wire:model="bookCustomerName" placeholder="اكتب اسمك..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                                @error('bookCustomerName') <span class="text-xs text-red-400">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-300 mb-1">رقم الجوال *</label>
+                                <input type="tel" wire:model="bookCustomerPhone" dir="ltr" placeholder="05XXXXXXXX" class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                                @error('bookCustomerPhone') <span class="text-xs text-red-400">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-300 mb-1">عدد الأشخاص *</label>
+                                <input type="number" min="1" max="50" wire:model="bookGuestsCount" class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-300 mb-1">ملاحظات (اختياري)</label>
+                                <input type="text" wire:model="bookNotes" placeholder="مثال: طاولة قريبة من المسرح..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                            </div>
+
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('showEventBookingModal', false)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">إلغاء</button>
+                                <button type="button" wire:click="submitEventBooking" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white font-black text-sm">
+                                    تأكيد الحجز وإرساله للاستقبال
                                 </button>
                             </div>
                         </div>

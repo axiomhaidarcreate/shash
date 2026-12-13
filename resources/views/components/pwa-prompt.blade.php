@@ -66,17 +66,17 @@
                          window.navigator.standalone === true || 
                          document.referrer.includes('android-app://');
 
-    const MAX_SHOW_COUNT = 2;
-    const STORAGE_KEY = 'pwa_prompt_show_count';
+    const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+    const LAST_SHOWN_KEY = 'pwa_prompt_last_shown_at';
     const INSTALLED_KEY = 'pwa_installed';
 
     if (isStandalone || localStorage.getItem(INSTALLED_KEY) === 'true') {
         return; // Already running as installed app or already installed!
     }
 
-    let showCount = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
-    if (showCount >= MAX_SHOW_COUNT) {
-        return; // Already shown 2 times! Do not show again.
+    const lastShownAt = parseInt(localStorage.getItem(LAST_SHOWN_KEY) || '0', 10);
+    if (lastShownAt && (Date.now() - lastShownAt) < ONE_WEEK_MS) {
+        return; // Shown within the last 7 days! Do not show again yet.
     }
 
     let deferredPrompt = null;
@@ -95,15 +95,19 @@
         });
     }
 
-    // Function to display banner and track show count (max 2 times)
+    // Function to display banner once per week & auto-hide after 30 seconds
     function displayBanner() {
         if (!banner || bannerShown) return;
-        if (showCount >= MAX_SHOW_COUNT) return;
 
         bannerShown = true;
-        showCount++;
-        localStorage.setItem(STORAGE_KEY, showCount.toString());
+        localStorage.setItem(LAST_SHOWN_KEY, Date.now().toString());
         banner.style.display = 'block';
+
+        setTimeout(function() {
+            if (banner) {
+                banner.style.display = 'none';
+            }
+        }, 30000);
     }
 
     // Detect iOS
@@ -134,7 +138,6 @@
                 const choiceResult = await deferredPrompt.userChoice;
                 if (choiceResult.outcome === 'accepted') {
                     localStorage.setItem(INSTALLED_KEY, 'true');
-                    localStorage.setItem(STORAGE_KEY, MAX_SHOW_COUNT.toString());
                     if (banner) banner.style.display = 'none';
                 }
                 deferredPrompt = null;
@@ -155,7 +158,6 @@
     // Track successful install
     window.addEventListener('appinstalled', function() {
         localStorage.setItem(INSTALLED_KEY, 'true');
-        localStorage.setItem(STORAGE_KEY, MAX_SHOW_COUNT.toString());
         if (banner) banner.style.display = 'none';
         deferredPrompt = null;
     });

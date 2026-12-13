@@ -216,11 +216,21 @@
 
             <!-- Add Category Form -->
             @if($showCategoryForm)
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; animation: slideDown 0.3s ease;">
-                <input type="text" wire:model="newCategoryName" class="form-control" placeholder="تصنيف جديد..." style="flex: 1;">
-                <button wire:click="addCategory" class="btn" style="padding: 0 1rem; white-space: nowrap;">حفظ</button>
+            <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; animation: slideDown 0.3s ease; background: rgba(255,255,255,0.03); padding: 0.8rem; border-radius: 10px; border: 1px solid var(--border-color);">
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <input type="text" wire:model="newCategoryName" class="form-control" placeholder="تصنيف جديد..." style="flex: 1; min-width: 180px;">
+                    <label class="btn btn-sm btn-outline" style="cursor: pointer; margin: 0; white-space: nowrap;">
+                        <i class="fa-solid fa-image"></i> {{ $newCategoryImage ? 'تم اختيار صورة' : 'صورة التصنيف' }}
+                        <input type="file" wire:model="newCategoryImage" accept="image/*" style="display: none;">
+                    </label>
+                    <button wire:click="addCategory" class="btn" style="padding: 0 1.2rem; white-space: nowrap;">حفظ</button>
+                </div>
+                @if($newCategoryImage)
+                    <img src="{{ $newCategoryImage->temporaryUrl() }}" style="width: 64px; height: 64px; object-fit: contain; background: rgba(255,255,255,0.06); border-radius: 8px; border: 1px solid var(--primary-color); padding: 2px;">
+                @endif
             </div>
             @error('newCategoryName') <div style="color: var(--danger-color); font-size: 0.8rem; margin-bottom: 1rem;">{{ $message }}</div> @enderror
+            @error('newCategoryImage') <div style="color: var(--danger-color); font-size: 0.8rem; margin-bottom: 1rem;">{{ $message }}</div> @enderror
             @endif
 
             <!-- Categories list -->
@@ -228,6 +238,7 @@
                 <table class="data-table" style="width: 100%;">
                     <thead>
                         <tr>
+                            <th>الصورة</th>
                             <th>اسم التصنيف</th>
                             <th style="text-align: center;">الظهور بالمنتجات</th>
                             <th style="text-align: center;">الظهور بالطلب</th>
@@ -237,6 +248,19 @@
                     <tbody>
                         @foreach($dbCategories as $cat)
                         <tr wire:key="cat-row-{{ $cat->id }}" style="cursor: pointer; {{ $selectedCategory === $cat->name ? 'background: rgba(212, 175, 55, 0.1); border-right: 4px solid var(--primary-color);' : '' }}" wire:click="selectCategory('{{ $cat->name }}')">
+                            <td wire:click.stop style="width: 90px;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    @if($cat->image)
+                                        <img src="{{ route('file.serve', ['path' => $cat->image]) }}" style="width: 48px; height: 48px; border-radius: 8px; object-fit: contain; background: rgba(255,255,255,0.06); border: 1px solid rgba(212,175,55,0.4); padding: 2px;">
+                                        <button type="button" wire:click="removeCategoryImage({{ $cat->id }})" style="background: rgba(244,67,54,0.2); border: 1px solid rgba(244,67,54,0.4); color: #ef5350; border-radius: 6px; width: 22px; height: 22px; font-size: 0.7rem; cursor: pointer;" title="حذف الصورة">&times;</button>
+                                    @else
+                                        <label style="width: 48px; height: 48px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px dashed rgba(212,175,55,0.4); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--primary-color);" title="رفع صورة للتصنيف">
+                                            <i class="fa-solid fa-camera"></i>
+                                            <input type="file" wire:model="categoryImageUploads.{{ $cat->id }}" accept="image/*" style="display: none;">
+                                        </label>
+                                    @endif
+                                </div>
+                            </td>
                             <td>
                                 @if($editingCategoryId === $cat->id)
                                     <input type="text" wire:model="editCategoryName" class="form-control" style="padding: 0.3rem 0.6rem; font-size: 0.9rem;" wire:click.stop>
@@ -312,10 +336,10 @@
                             <td>
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     @if($product->image)
-                                        <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover;">
+                                        <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 64px; height: 64px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px; border: 1px solid rgba(255,255,255,0.12);">
                                     @else
-                                        <div style="width: 40px; height: 40px; border-radius: 6px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;">
-                                            <i class="fa-solid fa-box" style="color: #555;"></i>
+                                        <div style="width: 64px; height: 64px; border-radius: 10px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;">
+                                            <i class="fa-solid fa-box" style="color: #555; font-size: 1.3rem;"></i>
                                         </div>
                                     @endif
                                     <div>

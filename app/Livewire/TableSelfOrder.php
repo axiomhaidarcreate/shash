@@ -31,6 +31,18 @@ class TableSelfOrder extends Component
     public $ticketBarcode = '';
     public $ticketError = '';
 
+    // Upcoming Events Carousel & Booking Modal
+    public $viewingUpcoming = false;
+    public $upcomingIndex = 0;
+    public $showEventBookingModal = false;
+    public $bookEventTitle = '';
+    public $bookEventDate = '';
+    public $bookCustomerName = '';
+    public $bookCustomerPhone = '';
+    public $bookGuestsCount = 2;
+    public $bookNotes = '';
+    public $bookingSuccessMsg = '';
+
     public function mount($token)
     {
         $this->token = $token;
@@ -186,6 +198,93 @@ class TableSelfOrder extends Component
         $this->submittedCount = 0;
     }
 
+    private function getSortedUpcomingEvents(): array
+    {
+        $events = json_decode(\App\Models\Setting::where('key', 'qr_upcoming_events')->value('value') ?? '[]', true) ?: [];
+        usort($events, function ($a, $b) {
+            $da = $a['date'] ?: '9999-12-31';
+            $db = $b['date'] ?: '9999-12-31';
+            return strcmp($da, $db);
+        });
+        return array_values($events);
+    }
+
+    public function nextUpcomingEvent()
+    {
+        $events = $this->getSortedUpcomingEvents();
+        if (empty($events)) return;
+
+        if (!$this->viewingUpcoming) {
+            $this->viewingUpcoming = true;
+            $this->upcomingIndex = 0;
+        } else {
+            $this->upcomingIndex = ($this->upcomingIndex + 1) % count($events);
+        }
+    }
+
+    public function showDefaultAd()
+    {
+        $this->viewingUpcoming = false;
+    }
+
+    public function openEventBookingModal()
+    {
+        $events = $this->getSortedUpcomingEvents();
+        $current = $events[$this->upcomingIndex] ?? ($events[0] ?? null);
+
+        $this->bookEventTitle = $current['title'] ?? 'حفلة قادمة';
+        $this->bookEventDate = $current['date'] ?? '';
+        $this->bookCustomerName = trim($this->guestName);
+        $this->bookCustomerPhone = '';
+        $this->bookGuestsCount = 2;
+        $this->bookNotes = '';
+        $this->bookingSuccessMsg = '';
+        $this->showEventBookingModal = true;
+    }
+
+    public function submitEventBooking()
+    {
+        $this->validate([
+            'bookCustomerName' => 'required|string|max:120',
+            'bookCustomerPhone' => 'required|string|max:30',
+            'bookGuestsCount' => 'required|integer|min:1|max:50',
+        ]);
+
+        $table = Table::findOrFail($this->tableId);
+        $phone = trim($this->bookCustomerPhone);
+        $customer = \App\Models\Customer::where('phone', $phone)->first();
+
+        $matchedEvent = null;
+        if (!empty($this->bookEventDate)) {
+            $matchedEvent = \App\Models\Event::whereDate('event_date', $this->bookEventDate)->first();
+        }
+
+        $notesParts = [
+            "حجز حفلة من باركود طاولة {$table->number}",
+            "الحفلة: {$this->bookEventTitle}",
+            "عدد الأشخاص: {$this->bookGuestsCount}",
+        ];
+        if (trim($this->bookNotes)) {
+            $notesParts[] = trim($this->bookNotes);
+        }
+
+        \App\Models\EventBooking::create([
+            'event_id' => $matchedEvent?->id,
+            'booking_date' => $this->bookEventDate ?: null,
+            'customer_id' => $customer?->id,
+            'customer_name' => trim($this->bookCustomerName),
+            'customer_phone' => $phone,
+            'table_id' => $table->id,
+            'table_number' => $table->number,
+            'status' => 'pending',
+            'transferred_to_reception' => true,
+            'transferred_at' => now(),
+            'admin_notes' => implode(' | ', $notesParts),
+        ]);
+
+        $this->bookingSuccessMsg = 'تم إرسال طلب حجز الحفلة بنجاح إلى موظف الاستقبال! سيتم التواصل معك قريباً.';
+    }
+
     public function render()
     {
         $table = Table::with(['chairs' => fn($q) => $q->orderBy('sort_order')->orderBy('number')])
@@ -219,6 +318,13 @@ class TableSelfOrder extends Component
         $cartTotalQty = collect($this->cart)->sum('quantity');
         $cartTotalPrice = collect($this->cart)->sum(fn($i) => $i['price'] * $i['quantity']);
         $adImage = $table->ad_image ?: \App\Models\Setting::where('key', 'qr_global_ad_image')->value('value');
+        $categoryImages = Category::whereNotNull('image')->pluck('image', 'name')->toArray();
+        $upcomingEvents = $this->getSortedUpcomingEvents();
+
+        if ($this->upcomingIndex >= count($upcomingEvents)) {
+            $this->upcomingIndex = 0;
+        }
+        $currentUpcomingEvent = $upcomingEvents[$this->upcomingIndex] ?? null;
 
         return view('livewire.table-self-order', [
             'table' => $table,
@@ -228,6 +334,9 @@ class TableSelfOrder extends Component
             'cartTotalQty' => $cartTotalQty,
             'cartTotalPrice' => $cartTotalPrice,
             'adImage' => $adImage,
+            'categoryImages' => $categoryImages,
+            'upcomingEvents' => $upcomingEvents,
+            'currentUpcomingEvent' => $currentUpcomingEvent,
         ])->layout('components.layouts.event', ['title' => 'طلب ذاتي - طاولة ' . $table->number]);
     }
 }

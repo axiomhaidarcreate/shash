@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 Route::get('/', function () {
     if (Auth::check()) {
         $user = Auth::user();
+        if ($user->hasRole('system_power')) return redirect()->route('system.power');
         if ($user->hasRole('admin')) return redirect()->route('admin');
         if ($user->hasRole('order_staff')) return redirect()->route('order');
         if ($user->hasRole('kitchen_staff')) return redirect()->route('kitchen');
@@ -81,6 +82,7 @@ Route::middleware('auth')->group(function () {
         return redirect('/login');
     })->name('logout');
 
+    Route::get('/system-power', \App\Livewire\SystemPowerBoard::class)->name('system.power')->middleware('role:system_power');
     Route::get('/admin', AdminDashboard::class)->name('admin')->middleware('role:admin');
     // --- HR System Routes ---
     Route::prefix('hr')->name('hr.')->middleware('role:admin')->group(function () {

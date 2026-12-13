@@ -115,6 +115,43 @@
                 </label>
             </div>
         </div>
+
+        {{-- Upcoming Monthly Events for QR Self-Order --}}
+        <div style="margin-top: 1rem; padding: 12px 14px; border-radius: 12px; background: rgba(156,39,176,0.08); border: 1px dashed rgba(186,104,200,0.45);">
+            <div style="font-weight: 800; color: #ce93d8; font-size: 0.95rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-calendar-star"></i> الحفلات القادمة (حفلات الشهر) — تظهر للعملاء في صفحة الباركود
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; align-items: center;">
+                <input type="text" wire:model="upcomingEventTitle" class="form-control" placeholder="عنوان الحفلة (مثال: ليلة الخميس - الفنان ...)">
+                <input type="date" wire:model="upcomingEventDate" class="form-control">
+                <label class="btn btn-sm" style="background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; margin: 0; justify-content: center;">
+                    <i class="fa-solid fa-image"></i> {{ $upcomingEventImage ? 'تم اختيار الصورة' : 'رفع بوستر الحفلة' }}
+                    <input type="file" wire:model="upcomingEventImage" accept="image/*" style="display: none;">
+                </label>
+                <button type="button" wire:click="addUpcomingEvent" class="btn btn-sm" style="background: linear-gradient(135deg, #ab47bc, #7b1fa2); color: #fff; font-weight: 800;">
+                    <i class="fa-solid fa-plus"></i> إضافة حفلة قادمة
+                </button>
+            </div>
+            @error('upcomingEventTitle') <div style="color: #ef5350; font-size: 0.78rem; margin-top: 4px;">{{ $message }}</div> @enderror
+            @error('upcomingEventImage') <div style="color: #ef5350; font-size: 0.78rem; margin-top: 4px;">{{ $message }}</div> @enderror
+
+            @if(!empty($upcomingEvents))
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px;">
+                    @foreach($upcomingEvents as $ev)
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(186,104,200,0.35); border-radius: 10px; overflow: hidden; position: relative;">
+                            <img src="{{ route('file.serve', ['path' => $ev['image']]) }}" style="width: 100%; height: 95px; object-fit: cover; display: block;">
+                            <div style="padding: 6px 8px;">
+                                <div style="font-size: 0.8rem; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $ev['title'] }}</div>
+                                @if(!empty($ev['date']))
+                                    <div style="font-size: 0.72rem; color: #ce93d8;">{{ $ev['date'] }}</div>
+                                @endif
+                            </div>
+                            <button type="button" wire:click="removeUpcomingEvent('{{ $ev['id'] }}')" style="position: absolute; top: 5px; left: 5px; background: rgba(244,67,54,0.9); color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-weight: 900; line-height: 1;" title="حذف">&times;</button>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
     </div>
 
     {{-- QR Cards Grid --}}

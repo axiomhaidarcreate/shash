@@ -20,6 +20,7 @@ class Login extends Component
         if (Auth::attempt(['email' => $this->email, 'password' => $this->password], true)) {
             $user = Auth::user();
             
+            if ($user->hasRole('system_power')) return redirect()->route('system.power');
             if ($user->hasRole('admin')) return redirect()->route('admin');
             if ($user->hasRole('order_staff')) return redirect()->route('order');
             if ($user->hasRole('kitchen_staff')) return redirect()->route('kitchen');

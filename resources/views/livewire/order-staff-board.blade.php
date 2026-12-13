@@ -398,7 +398,11 @@
                                                        text-align: center; white-space: normal; min-height: 90px;
                                                        background: {{ $catColor }}; border-color: {{ $catBorder }};
                                                        transition: all 0.25s ease; position: relative;">
-                                            <i class="{{ $catIcon }}" style="font-size: 1.5rem; color: {{ $catBorder }};"></i>
+                                            @if(!empty($categoryImages[$cat]))
+                                                <img src="{{ route('file.serve', ['path' => $categoryImages[$cat]]) }}" alt="{{ $displayCatName }}" style="width: 58px; height: 58px; border-radius: 12px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px;">
+                                            @else
+                                                <i class="{{ $catIcon }}" style="font-size: 1.5rem; color: {{ $catBorder }};"></i>
+                                            @endif
                                             <span style="font-size: clamp(0.85rem, 2.5vw, 1rem);">{{ $displayCatName }}</span>
                                             <span style="font-size: 0.7rem; color: var(--text-secondary);">{{ $items->count() }} صنف</span>
                                         </button>
@@ -452,10 +456,10 @@
                                                         class="btn {{ $isAlreadyAdded ? '' : 'btn-outline' }}" 
                                                         style="flex: 2; padding: 0.5rem; font-size: clamp(0.85rem, 2vw, 0.95rem); border-radius: 0; font-weight: bold; min-height: 50px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; white-space: normal;">
                                                     @if($product->image)
-                                                        <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover;">
+                                                        <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 68px; height: 68px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,0.05); padding: 3px;">
                                                     @else
-                                                        <div style="width: 40px; height: 40px; border-radius: 6px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;">
-                                                            <i class="fa-solid fa-box" style="color: #555; font-size: 1.2rem;"></i>
+                                                        <div style="width: 68px; height: 68px; border-radius: 10px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;">
+                                                            <i class="fa-solid fa-box" style="color: #555; font-size: 1.4rem;"></i>
                                                         </div>
                                                     @endif
                                                     <span>{{ $product->name }}</span>

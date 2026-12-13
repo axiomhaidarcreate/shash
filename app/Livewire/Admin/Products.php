@@ -33,6 +33,8 @@ class Products extends Component
 
     // Categories management state
     public $newCategoryName = '';
+    public $newCategoryImage = null;
+    public $categoryImageUploads = [];
     public $editingCategoryId = null;
     public $editCategoryName = '';
     public $showCategoryForm = false;
@@ -296,16 +298,50 @@ class Products extends Component
     {
         $this->validate([
             'newCategoryName' => 'required|string|max:255|unique:categories,name',
+            'newCategoryImage' => 'nullable|image|max:3072',
         ]);
+
+        $imagePath = $this->newCategoryImage ? $this->newCategoryImage->store('categories', 'public') : null;
 
         Category::create([
             'name' => $this->newCategoryName,
+            'image' => $imagePath,
             'is_visible' => true,
             'is_visible_in_products' => true,
         ]);
 
-        $this->reset(['newCategoryName', 'showCategoryForm']);
+        $this->reset(['newCategoryName', 'newCategoryImage', 'showCategoryForm']);
         session()->flash('success', 'تم إضافة التصنيف بنجاح!');
+    }
+
+    public function updatedCategoryImageUploads($value, $catId)
+    {
+        if (!$value) return;
+        $this->validate([
+            "categoryImageUploads.$catId" => 'image|max:3072',
+        ]);
+
+        $cat = Category::find($catId);
+        if ($cat) {
+            if ($cat->image) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($cat->image);
+            }
+            $cat->update([
+                'image' => $value->store('categories', 'public'),
+            ]);
+            unset($this->categoryImageUploads[$catId]);
+            session()->flash('success', 'تم تحديث صورة التصنيف بنجاح!');
+        }
+    }
+
+    public function removeCategoryImage($catId)
+    {
+        $cat = Category::find($catId);
+        if ($cat && $cat->image) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($cat->image);
+            $cat->update(['image' => null]);
+            session()->flash('success', 'تم حذف صورة التصنيف.');
+        }
     }
 
     public function startEditCategory($id)
