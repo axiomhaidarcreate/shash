@@ -25,6 +25,12 @@ class TableSelfOrder extends Component
     public $submittedCount = 0;
     public $submittedMessage = '';
 
+    // Modifiers State (sugar, extras, etc.)
+    public $showModifierModal = false;
+    public $activeProductForModifiers = null;
+    public $productModifiersData = [];
+    public $selectedModifiers = [];
+
     // Ticket Confirmation Popup
     public $showTicketPrompt = false;
     public $hasTicketChoice = null; // null | 'yes' | 'no'
@@ -37,11 +43,13 @@ class TableSelfOrder extends Component
     public $showEventBookingModal = false;
     public $bookEventTitle = '';
     public $bookEventDate = '';
+    public $bookCustomerId = null;
     public $bookCustomerName = '';
     public $bookCustomerPhone = '';
     public $bookGuestsCount = 2;
     public $bookNotes = '';
     public $bookingSuccessMsg = '';
+    public $foundBookingCustomers = [];
 
     public function mount($token)
     {
@@ -52,33 +60,133 @@ class TableSelfOrder extends Component
 
     public function addToCart($productId)
     {
-        $product = Product::find($productId);
+        $product = Product::with('modifierGroups.modifiers')->find($productId);
         if (!$product || !$product->is_active) return;
 
-        $key = (string)$product->id;
+        if ($product->modifierGroups->count() > 0) {
+            $this->activeProductForModifiers = [
+                'id' => $product->id,
+                'name' => $product->name,
+                'price' => (float)$product->price,
+                'target_kitchen' => $product->target_kitchen ?: 'shisha',
+            ];
+            $this->productModifiersData = $product->modifierGroups->toArray();
+            $this->selectedModifiers = [];
+            foreach ($this->productModifiersData as $group) {
+                $this->selectedModifiers[$group['id']] = $group['is_multiple'] ? [] : null;
+            }
+            $this->resetErrorBag();
+            $this->showModifierModal = true;
+            return;
+        }
+
+        $this->addItemToCart(
+            $product->id,
+            $product->name,
+            (float)$product->price,
+            '',
+            $product->target_kitchen ?: 'shisha'
+        );
+    }
+
+    public function confirmModifiers()
+    {
+        foreach ($this->productModifiersData as $group) {
+            if (!empty($group['is_required'])) {
+                $selection = $this->selectedModifiers[$group['id']] ?? null;
+                if ($group['is_multiple']) {
+                    $selectedCount = is_array($selection) ? count(array_filter($selection)) : 0;
+                    if ($selectedCount === 0) {
+                        $this->addError('modifier_' . $group['id'], 'يرجى اختيار خيار واحد على الأقل من: ' . $group['name']);
+                        return;
+                    }
+                } else {
+                    if (empty($selection)) {
+                        $this->addError('modifier_' . $group['id'], 'يرجى اختيار: ' . $group['name']);
+                        return;
+                    }
+                }
+            }
+        }
+
+        $notesStr = '';
+        $extraPrice = 0;
+
+        foreach ($this->productModifiersData as $group) {
+            $selection = $this->selectedModifiers[$group['id']] ?? null;
+            $selectedNames = [];
+
+            if ($group['is_multiple'] && is_array($selection)) {
+                foreach ($selection as $modId => $isChecked) {
+                    if ($isChecked) {
+                        $mod = collect($group['modifiers'])->firstWhere('id', $modId);
+                        if ($mod) {
+                            $selectedNames[] = $mod['name'];
+                            $extraPrice += (float)$mod['price'];
+                        }
+                    }
+                }
+            } elseif (!$group['is_multiple'] && !empty($selection)) {
+                $mod = collect($group['modifiers'])->firstWhere('id', $selection);
+                if ($mod) {
+                    $selectedNames[] = $mod['name'];
+                    $extraPrice += (float)$mod['price'];
+                }
+            }
+
+            if (!empty($selectedNames)) {
+                if (!empty($notesStr)) $notesStr .= ' | ';
+                $notesStr .= $group['name'] . ': ' . implode('، ', $selectedNames);
+            }
+        }
+
+        $this->addItemToCart(
+            $this->activeProductForModifiers['id'],
+            $this->activeProductForModifiers['name'],
+            $this->activeProductForModifiers['price'] + $extraPrice,
+            $notesStr,
+            $this->activeProductForModifiers['target_kitchen']
+        );
+
+        $this->cancelModifiers();
+    }
+
+    public function cancelModifiers()
+    {
+        $this->showModifierModal = false;
+        $this->activeProductForModifiers = null;
+        $this->productModifiersData = [];
+        $this->selectedModifiers = [];
+    }
+
+    private function addItemToCart($productId, $name, $price, $notes, $targetKitchen)
+    {
+        $key = $productId . '_' . substr(md5($notes), 0, 8);
         if (isset($this->cart[$key])) {
             $this->cart[$key]['quantity']++;
         } else {
             $this->cart[$key] = [
-                'id' => $product->id,
-                'name' => $product->name,
-                'price' => (float)$product->price,
+                'id' => $productId,
+                'name' => $name,
+                'price' => (float)$price,
                 'quantity' => 1,
-                'notes' => '',
-                'target_kitchen' => $product->target_kitchen ?: 'shisha',
+                'notes' => $notes,
+                'target_kitchen' => $targetKitchen ?: 'shisha',
             ];
         }
     }
 
     public function decrementCart($productId)
     {
-        $key = (string)$productId;
-        if (!isset($this->cart[$key])) return;
-
-        if ($this->cart[$key]['quantity'] <= 1) {
-            unset($this->cart[$key]);
-        } else {
-            $this->cart[$key]['quantity']--;
+        foreach (array_reverse(array_keys($this->cart)) as $key) {
+            if ((int)$this->cart[$key]['id'] === (int)$productId) {
+                if ($this->cart[$key]['quantity'] <= 1) {
+                    unset($this->cart[$key]);
+                } else {
+                    $this->cart[$key]['quantity']--;
+                }
+                return;
+            }
         }
     }
 
@@ -234,12 +342,42 @@ class TableSelfOrder extends Component
 
         $this->bookEventTitle = $current['title'] ?? 'حفلة قادمة';
         $this->bookEventDate = $current['date'] ?? '';
+        $this->bookCustomerId = null;
         $this->bookCustomerName = trim($this->guestName);
         $this->bookCustomerPhone = '';
         $this->bookGuestsCount = 2;
         $this->bookNotes = '';
         $this->bookingSuccessMsg = '';
+        $this->foundBookingCustomers = [];
         $this->showEventBookingModal = true;
+    }
+
+    public function updatedBookCustomerName($value)
+    {
+        $this->bookCustomerId = null;
+        $term = trim((string)$value);
+        if (mb_strlen($term) < 2) {
+            $this->foundBookingCustomers = [];
+            return;
+        }
+
+        $this->foundBookingCustomers = \App\Models\Customer::where('name', 'like', "%{$term}%")
+            ->orWhere('phone', 'like', "%{$term}%")
+            ->orderBy('name')
+            ->limit(6)
+            ->get(['id', 'name', 'phone'])
+            ->toArray();
+    }
+
+    public function selectBookingCustomer($customerId)
+    {
+        $cust = \App\Models\Customer::find($customerId);
+        if ($cust) {
+            $this->bookCustomerId = $cust->id;
+            $this->bookCustomerName = $cust->name;
+            $this->bookCustomerPhone = $cust->phone ?? '';
+            $this->foundBookingCustomers = [];
+        }
     }
 
     public function submitEventBooking()
@@ -252,7 +390,9 @@ class TableSelfOrder extends Component
 
         $table = Table::findOrFail($this->tableId);
         $phone = trim($this->bookCustomerPhone);
-        $customer = \App\Models\Customer::where('phone', $phone)->first();
+        $customer = $this->bookCustomerId
+            ? \App\Models\Customer::find($this->bookCustomerId)
+            : \App\Models\Customer::where('phone', $phone)->first();
 
         $matchedEvent = null;
         if (!empty($this->bookEventDate)) {

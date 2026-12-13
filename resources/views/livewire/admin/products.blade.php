@@ -336,11 +336,15 @@
                             <td>
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     @if($product->image)
-                                        <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 64px; height: 64px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px; border: 1px solid rgba(255,255,255,0.12);">
-                                    @else
-                                        <div style="width: 64px; height: 64px; border-radius: 10px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;">
-                                            <i class="fa-solid fa-box" style="color: #555; font-size: 1.3rem;"></i>
+                                        <div style="display: flex; align-items: center; gap: 4px;">
+                                            <img src="{{ route('file.serve', ['path' => $product->image]) }}" style="width: 64px; height: 64px; border-radius: 10px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px; border: 1px solid rgba(212,175,55,0.4);">
+                                            <button type="button" wire:click="removeProductImage({{ $product->id }})" style="background: rgba(244,67,54,0.2); border: 1px solid rgba(244,67,54,0.4); color: #ef5350; border-radius: 6px; width: 22px; height: 22px; font-size: 0.7rem; cursor: pointer;" title="حذف الصورة">&times;</button>
                                         </div>
+                                    @else
+                                        <label style="width: 64px; height: 64px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px dashed rgba(212,175,55,0.4); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--primary-color);" title="رفع صورة للمنتج">
+                                            <i class="fa-solid fa-camera" style="font-size: 1.2rem;"></i>
+                                            <input type="file" wire:model="productImageUploads.{{ $product->id }}" accept="image/*" style="display: none;">
+                                        </label>
                                     @endif
                                     <div>
                                         <div style="font-weight: 600;">{{ $product->name }}</div>

@@ -187,8 +187,7 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px;">
                 @forelse($products as $product)
                     @php
-                        $inCart = $cart[(string)$product->id] ?? null;
-                        $qty = $inCart['quantity'] ?? 0;
+                        $qty = collect($cart)->where('id', $product->id)->sum('quantity');
                     @endphp
                     <div wire:key="ts-prod-{{ $product->id }}"
                          style="background: {{ $qty > 0 ? 'rgba(212,175,55,0.14)' : 'rgba(26,26,30,0.92)' }}; border: 1.5px solid {{ $qty > 0 ? '#d4af37' : 'rgba(255,255,255,0.1)' }}; border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 6px; min-height: 135px;">
@@ -327,8 +326,19 @@
 
                             <div>
                                 <label class="block text-xs font-bold text-gray-300 mb-1">الاسم الكامل *</label>
-                                <input type="text" wire:model="bookCustomerName" placeholder="اكتب اسمك..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                                <input type="text" wire:model.live.debounce.250ms="bookCustomerName" placeholder="اكتب اسمك للبحث أو التسجيل..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
                                 @error('bookCustomerName') <span class="text-xs text-red-400">{{ $message }}</span> @enderror
+
+                                @if(!empty($foundBookingCustomers))
+                                    <div class="mt-1.5 bg-black/80 border border-primary/40 rounded-xl overflow-hidden divide-y divide-white/10 max-h-40 overflow-y-auto">
+                                        @foreach($foundBookingCustomers as $fc)
+                                            <button type="button" wire:click="selectBookingCustomer({{ $fc['id'] }})" class="w-full text-right px-3 py-2 hover:bg-primary/20 flex items-center justify-between text-xs transition">
+                                                <span class="font-bold text-white">{{ $fc['name'] }}</span>
+                                                <span class="text-primary font-mono" dir="ltr">{{ $fc['phone'] }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
 
                             <div>
@@ -355,6 +365,59 @@
                             </div>
                         </div>
                     @endif
+                </div>
+            </div>
+        @endif
+        {{-- Product Modifiers Modal (Sugar, Extras, etc.) --}}
+        @if($showModifierModal && $activeProductForModifiers)
+            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[115] flex items-center justify-center p-4">
+                <div class="bg-[#18181c] border border-primary/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right max-h-[85vh] overflow-y-auto">
+                    <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                        <h3 class="text-lg font-black text-primary m-0">
+                            <i class="fa-solid fa-layer-group ml-1"></i> خيارات: {{ $activeProductForModifiers['name'] }}
+                        </h3>
+                        <button type="button" wire:click="cancelModifiers" class="text-gray-400 text-2xl leading-none">&times;</button>
+                    </div>
+
+                    <div class="space-y-4">
+                        @foreach($productModifiersData as $group)
+                            <div class="bg-black/35 border border-white/10 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-black text-sm text-white">{{ $group['name'] }}</span>
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full {{ $group['is_required'] ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-gray-300' }}">
+                                        {{ $group['is_required'] ? 'مطلوب' : 'اختياري' }}
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    @foreach($group['modifiers'] as $mod)
+                                        <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/5 border border-white/15 cursor-pointer hover:border-primary/60 text-xs">
+                                            <div class="flex items-center gap-2">
+                                                @if($group['is_multiple'])
+                                                    <input type="checkbox" wire:model="selectedModifiers.{{ $group['id'] }}.{{ $mod['id'] }}" class="accent-[#d4af37]">
+                                                @else
+                                                    <input type="radio" wire:model="selectedModifiers.{{ $group['id'] }}" value="{{ $mod['id'] }}" name="ts_mod_{{ $group['id'] }}" class="accent-[#d4af37]">
+                                                @endif
+                                                <span class="font-bold text-white">{{ $mod['name'] }}</span>
+                                            </div>
+                                            @if(($mod['price'] ?? 0) > 0)
+                                                <span class="text-emerald-400 font-bold">+{{ number_format($mod['price'], 0) }}</span>
+                                            @endif
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @error('modifier_' . $group['id'])
+                                    <div class="text-xs text-red-400 font-bold mt-2">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="flex gap-2 mt-5">
+                        <button type="button" wire:click="cancelModifiers" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">إلغاء</button>
+                        <button type="button" wire:click="confirmModifiers" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                            <i class="fa-solid fa-check ml-1"></i> إضافة للطلب
+                        </button>
+                    </div>
                 </div>
             </div>
         @endif

@@ -35,6 +35,7 @@ class Products extends Component
     public $newCategoryName = '';
     public $newCategoryImage = null;
     public $categoryImageUploads = [];
+    public $productImageUploads = [];
     public $editingCategoryId = null;
     public $editCategoryName = '';
     public $showCategoryForm = false;
@@ -341,6 +342,36 @@ class Products extends Component
             \Illuminate\Support\Facades\Storage::disk('public')->delete($cat->image);
             $cat->update(['image' => null]);
             session()->flash('success', 'تم حذف صورة التصنيف.');
+        }
+    }
+
+    public function updatedProductImageUploads($value, $prodId)
+    {
+        if (!$value) return;
+        $this->validate([
+            "productImageUploads.$prodId" => 'image|max:3072',
+        ]);
+
+        $product = Product::find($prodId);
+        if ($product) {
+            if ($product->image) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($product->image);
+            }
+            $product->update([
+                'image' => $value->store('products', 'public'),
+            ]);
+            unset($this->productImageUploads[$prodId]);
+            session()->flash('success', 'تم تحديث صورة المنتج بنجاح!');
+        }
+    }
+
+    public function removeProductImage($prodId)
+    {
+        $product = Product::find($prodId);
+        if ($product && $product->image) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($product->image);
+            $product->update(['image' => null]);
+            session()->flash('success', 'تم حذف صورة المنتج.');
         }
     }
 
