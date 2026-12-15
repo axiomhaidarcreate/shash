@@ -12,10 +12,10 @@ return new class extends Migration
         $role = Role::firstOrCreate(['name' => 'system_power', 'guard_name' => 'web']);
 
         $user = User::firstOrCreate(
-            ['email' => 'power@marsksa.com'],
+            ['email' => 'rami.almajid@hotmail.com'],
             [
                 'name' => 'التحكم الأعلى بالنظام',
-                'password' => Hash::make('12345678'),
+                'password' => Hash::make('password'),
             ]
         );
 
@@ -26,7 +26,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        User::whereIn('email', ['power@marsksa.com', 'rami.almajid@shisha.com'])->delete();
+        User::whereIn('email', ['power@marsksa.com', 'rami.almajid@hotmail.com'])->delete();
         Role::where('name', 'system_power')->delete();
     }
 };
