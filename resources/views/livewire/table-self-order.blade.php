@@ -68,6 +68,70 @@
             </div>
         </div>
 
+        {{-- Animated Ads Box (Images / Video Slider) right below "Write Your Name" --}}
+        @if(!empty($animatedAds))
+            <div wire:ignore
+                 x-data="{
+                    active: 0,
+                    total: {{ count($animatedAds) }},
+                    timer: null,
+                    init() {
+                        if (this.total > 1) {
+                            this.timer = setInterval(() => {
+                                this.active = (this.active + 1) % this.total;
+                            }, 4500);
+                        }
+                    }
+                 }"
+                 class="mb-4 rounded-2xl overflow-hidden border border-primary/50 shadow-xl bg-black/80 relative">
+                <div class="relative w-full h-44 sm:h-52 overflow-hidden">
+                    @foreach($animatedAds as $idx => $ad)
+                        <div x-show="active === {{ $idx }}"
+                             x-transition:enter="transition ease-out duration-500"
+                             x-transition:enter-start="opacity-0 scale-95"
+                             x-transition:enter-end="opacity-100 scale-100"
+                             class="absolute inset-0 w-full h-full">
+                            @if(!empty($ad['link']))
+                                <a href="{{ $ad['link'] }}" target="_blank" rel="noopener noreferrer" class="block w-full h-full relative group">
+                                    @if(($ad['type'] ?? 'image') === 'video')
+                                        <video src="{{ route('file.serve', ['path' => $ad['path']]) }}"
+                                               autoplay muted loop playsinline
+                                               class="w-full h-full object-cover"></video>
+                                    @else
+                                        <img src="{{ route('file.serve', ['path' => $ad['path']]) }}"
+                                             alt="إعلان متحرك"
+                                             class="w-full h-full object-cover">
+                                    @endif
+                                    <span class="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/70 border border-primary/50 text-[11px] font-bold text-primary flex items-center gap-1">
+                                        <i class="fa-solid fa-arrow-up-right-from-square"></i> اضغط للفتح
+                                    </span>
+                                </a>
+                            @else
+                                @if(($ad['type'] ?? 'image') === 'video')
+                                    <video src="{{ route('file.serve', ['path' => $ad['path']]) }}"
+                                           autoplay muted loop playsinline
+                                           class="w-full h-full object-cover"></video>
+                                @else
+                                    <img src="{{ route('file.serve', ['path' => $ad['path']]) }}"
+                                         alt="إعلان متحرك"
+                                         class="w-full h-full object-cover">
+                                @endif
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                @if(count($animatedAds) > 1)
+                    <div class="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 bg-black/60 px-2.5 py-1 rounded-full">
+                        @foreach($animatedAds as $idx => $ad)
+                            <button type="button" @click="active = {{ $idx }}"
+                                    :class="active === {{ $idx }} ? 'bg-[#d4af37] w-4' : 'bg-white/40 w-1.5'"
+                                    class="h-1.5 rounded-full transition-all duration-300"></button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
+
         {{-- Ads & Upcoming Events Box right below Chair Selection --}}
         @if(!empty($adImage) || !empty($upcomingEvents))
             <div class="mb-5 rounded-2xl overflow-hidden border border-primary/45 shadow-xl bg-secondary/80">

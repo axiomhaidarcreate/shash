@@ -605,6 +605,13 @@
                             </div>
                         @endif
 
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" wire:model="broadcast_send_sms" id="broadcastSendSms">
+                            <label class="form-check-label text-warning fw-bold" for="broadcastSendSms">
+                                <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً كرسالة نصية (SMS API) لجوالات العملاء
+                            </label>
+                        </div>
+
                         <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
                             <button type="button" wire:click="$set('isBroadcastModalOpen', false)" class="btn btn-secondary">إلغاء</button>
                             <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-paper-plane me-1"></i> إرسال الآن</button>
@@ -787,6 +794,13 @@
                                 @error('custom_message_customers') <span class="text-danger small">{{ $message }}</span> @enderror
                             </div>
                             
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" wire:model="custom_send_sms" id="customSendSms">
+                                <label class="form-check-label text-warning fw-bold" for="customSendSms">
+                                    <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً كرسالة نصية (SMS API) لجوالات العملاء
+                                </label>
+                            </div>
+
                             <div class="d-flex justify-content-end mt-4 pt-3 border-top">
                                 <button type="button" class="btn btn-secondary me-2" wire:click="$set('isCustomMessageModalOpen', false)">إلغاء</button>
                                 <button type="button" class="btn btn-success px-4" wire:click="sendCustomMessage">

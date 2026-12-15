@@ -83,6 +83,13 @@ Route::middleware('auth')->group(function () {
     })->name('logout');
 
     Route::get('/system-power', \App\Livewire\SystemPowerBoard::class)->name('system.power')->middleware('role:system_power');
+    Route::post('/admin/system-shutdown', function () {
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'system_shutdown'],
+            ['value' => '1']
+        );
+        return redirect('/');
+    })->name('admin.system_shutdown')->middleware('role:admin');
     Route::get('/admin', AdminDashboard::class)->name('admin')->middleware('role:admin');
     // --- HR System Routes ---
     Route::prefix('hr')->name('hr.')->middleware('role:admin')->group(function () {
@@ -222,6 +229,95 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
     Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
     Route::get('/admin/table-qr', \App\Livewire\Admin\TableQrManager::class)->name('admin.table_qr')->middleware('role:admin');
+    Route::post('/admin/table-qr/animated-ads-chunk', function (\Illuminate\Http\Request $request) {
+        $uploadId    = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('upload_id', ''));
+        $chunkIndex  = (int) $request->input('chunk_index', 0);
+        $totalChunks = (int) $request->input('total_chunks', 1);
+        $origName    = (string) $request->input('file_name', 'ad.mp4');
+        $link        = trim((string) $request->input('link', ''));
+
+        if ($uploadId === '' || !$request->hasFile('chunk')) {
+            return response()->json(['ok' => false, 'message' => 'بيانات القطعة غير صالحة.'], 422);
+        }
+
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov'])) {
+            return response()->json(['ok' => false, 'message' => 'صيغة الملف غير مدعومة.'], 422);
+        }
+
+        $chunkDir = storage_path('app/chunks');
+        if (!is_dir($chunkDir)) {
+            @mkdir($chunkDir, 0775, true);
+        }
+        $tempFile = $chunkDir . DIRECTORY_SEPARATOR . $uploadId . '.' . $ext;
+        $chunkData = file_get_contents($request->file('chunk')->getRealPath());
+        file_put_contents($tempFile, $chunkData, $chunkIndex === 0 ? 0 : FILE_APPEND);
+
+        if ($chunkIndex + 1 >= $totalChunks) {
+            $destDir = storage_path('app/public/table-animated-ads');
+            if (!is_dir($destDir)) {
+                @mkdir($destDir, 0775, true);
+            }
+            $finalName = \Illuminate\Support\Str::random(32) . '.' . $ext;
+            $destPath = $destDir . DIRECTORY_SEPARATOR . $finalName;
+            @rename($tempFile, $destPath);
+            if (!file_exists($destPath) && file_exists($tempFile)) {
+                @copy($tempFile, $destPath);
+                @unlink($tempFile);
+            }
+
+            $type = in_array($ext, ['mp4', 'webm', 'mov']) ? 'video' : 'image';
+            $ads = json_decode(\App\Models\Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+            $ads[] = [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'type' => $type,
+                'path' => 'table-animated-ads/' . $finalName,
+                'link' => $link,
+            ];
+
+            \App\Models\Setting::updateOrCreate(
+                ['key' => 'qr_animated_ads'],
+                ['value' => json_encode(array_values($ads), JSON_UNESCAPED_UNICODE)]
+            );
+
+            return response()->json(['ok' => true, 'done' => true]);
+        }
+
+        return response()->json(['ok' => true, 'done' => false]);
+    })->name('admin.table_qr.upload_animated_ads_chunk')->middleware('role:admin');
+    Route::post('/admin/table-qr/animated-ads', function (\Illuminate\Http\Request $request) {
+        $request->validate([
+            'files' => 'required|array|min:1',
+            'files.*' => 'file|mimes:jpg,jpeg,png,webp,gif,mp4,webm,mov|max:51200',
+            'link' => 'nullable|url|max:500',
+        ], [
+            'files.*.mimes' => 'الصيغ المدعومة: jpg, png, webp, gif, mp4, webm, mov',
+            'files.*.max' => 'حجم الملف يجب أن لا يتجاوز 50 ميجابايت.',
+            'link.url' => 'يرجى إدخال رابط صحيح يبدأ بـ https:// أو http://',
+        ]);
+
+        $ads = json_decode(\App\Models\Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+        $link = trim((string) $request->input('link', ''));
+
+        foreach ($request->file('files', []) as $file) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            $type = in_array($ext, ['mp4', 'webm', 'mov']) ? 'video' : 'image';
+            $path = $file->store('table-animated-ads', 'public');
+            $ads[] = [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'type' => $type,
+                'path' => $path,
+                'link' => $link,
+            ];
+        }
+
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'qr_animated_ads'],
+            ['value' => json_encode(array_values($ads), JSON_UNESCAPED_UNICODE)]
+        );
+
+        return back()->with('success', 'تم رفع الإعلان المتحرك بنجاح!');
+    })->name('admin.table_qr.upload_animated_ads')->middleware('role:admin');
     Route::get('/admin/guests', \App\Livewire\Admin\GuestsBoard::class)->name('admin.guests')->middleware('role:admin');
     Route::get('/guests', \App\Livewire\Admin\GuestsBoard::class)->name('guests.board')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
     Route::get('/invoice/guest-print-thermal', [\App\Http\Controllers\InvoiceController::class, 'guestPrintThermal'])->name('invoice.guestPrintThermal')->middleware('role:admin|reception_staff|greeting_staff|order_staff');

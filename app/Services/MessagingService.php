@@ -24,19 +24,58 @@ class MessagingService
             return ['success' => false, 'message' => 'نظام المراسلة غير مفعل.'];
         }
 
-        $type = $settings['messaging_type'] ?? 'sms'; // 'sms' or 'whatsapp'
+        $type = $settings['messaging_type'] ?? 'sms'; // 'sms', 'sms_saudi', or 'whatsapp'
         $apiUrl = $settings['messaging_api_url'] ?? '';
-        
-        if (empty($apiUrl)) {
-            return ['success' => false, 'message' => 'رابط الـ API غير مهيأ.'];
-        }
 
         // Clean phone number (remove leading zeros, spaces, etc.)
         $phone = preg_replace('/[^0-9]/', '', $phone);
-        
-        // Ensure Yemeni country code for local numbers if missing
-        if (strlen($phone) == 9 && (str_starts_with($phone, '7') || str_starts_with($phone, '7'))) {
+
+        // Normalize Saudi & Yemeni local numbers if country code is missing
+        if (strlen($phone) === 10 && str_starts_with($phone, '05')) {
+            $phone = '966' . substr($phone, 1);
+        } elseif (strlen($phone) === 9 && str_starts_with($phone, '5')) {
+            $phone = '966' . $phone;
+        } elseif (strlen($phone) === 9 && str_starts_with($phone, '7')) {
             $phone = '967' . $phone;
+        }
+
+        // Dedicated SMS-Saudi (https://sms.sms-saudi.com/) Gateway Support
+        if ($type === 'sms_saudi') {
+            $username = trim($settings['sms_saudi_username'] ?? '');
+            $password = trim($settings['sms_saudi_password'] ?? '');
+            $sender   = trim($settings['sms_saudi_sender'] ?? '');
+            $endpoint = trim($settings['sms_saudi_endpoint'] ?? '') ?: 'https://sms.sms-saudi.com/api/sendsms.aspx';
+
+            if ($username === '' || $password === '' || $sender === '') {
+                return ['success' => false, 'message' => 'يرجى إكمال بيانات منصة SMS-Saudi (اسم المستخدم، كلمة المرور، اسم المرسل) في الإعدادات.'];
+            }
+
+            try {
+                $response = Http::timeout(15)->get($endpoint, [
+                    'username' => $username,
+                    'password' => $password,
+                    'sender'   => $sender,
+                    'numbers'  => $phone,
+                    'mobile'   => $phone,
+                    'message'  => $message,
+                    'unicode'  => 'E',
+                ]);
+
+                $body = trim($response->body());
+                if ($response->successful() && !preg_match('/(error|invalid|fail|wrong|insufficient)/i', $body)) {
+                    return ['success' => true, 'message' => 'تم إرسال الرسالة النصية عبر SMS-Saudi بنجاح.'];
+                }
+
+                Log::error('SMS-Saudi API Error: ' . $body);
+                return ['success' => false, 'message' => 'فشل الإرسال من SMS-Saudi: ' . ($body ?: 'خطأ من مزود الخدمة')];
+            } catch (\Exception $e) {
+                Log::error('SMS-Saudi Exception: ' . $e->getMessage());
+                return ['success' => false, 'message' => 'فشل الاتصال بمنصة SMS-Saudi: ' . $e->getMessage()];
+            }
+        }
+
+        if (empty($apiUrl)) {
+            return ['success' => false, 'message' => 'رابط الـ API غير مهيأ.'];
         }
 
         // Replace placeholders in URL if the user provides a GET URL with placeholders

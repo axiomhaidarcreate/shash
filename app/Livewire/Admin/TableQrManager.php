@@ -21,6 +21,9 @@ class TableQrManager extends Component
     public $upcomingEventTitle = '';
     public $upcomingEventDate = '';
     public $upcomingEventImage = null;
+    public $animatedAdUploads = [];
+    public $animatedAdLink = '';
+    public $animatedAdLinks = [];
 
     public function generateAllMissing()
     {
@@ -158,6 +161,83 @@ class TableQrManager extends Component
         $this->dispatch('notify', ['message' => 'تم حذف الحفلة من القائمة.', 'type' => 'info']);
     }
 
+    public function updatedAnimatedAdUploads()
+    {
+        $this->validate([
+            'animatedAdUploads.*' => 'file|mimes:jpg,jpeg,png,webp,gif,mp4,webm,mov|max:30720',
+            'animatedAdLink' => 'nullable|url|max:500',
+        ]);
+
+        $ads = json_decode(Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+        $link = trim((string)$this->animatedAdLink);
+
+        foreach ($this->animatedAdUploads as $file) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            $type = in_array($ext, ['mp4', 'webm', 'mov']) ? 'video' : 'image';
+            $path = $file->store('table-animated-ads', 'public');
+            $ads[] = [
+                'id' => (string) Str::uuid(),
+                'type' => $type,
+                'path' => $path,
+                'link' => $link,
+            ];
+        }
+
+        Setting::updateOrCreate(
+            ['key' => 'qr_animated_ads'],
+            ['value' => json_encode(array_values($ads), JSON_UNESCAPED_UNICODE)]
+        );
+
+        $this->animatedAdUploads = [];
+        $this->animatedAdLink = '';
+        $this->dispatch('notify', ['message' => 'تم رفع الإعلان المتحرك بنجاح!', 'type' => 'success']);
+    }
+
+    public function updateAnimatedAdLink($id)
+    {
+        $newLink = trim((string)($this->animatedAdLinks[$id] ?? ''));
+        if ($newLink !== '' && !filter_var($newLink, FILTER_VALIDATE_URL)) {
+            $this->dispatch('notify', ['message' => 'يرجى إدخال رابط صحيح يبدأ بـ https:// أو http://', 'type' => 'warning']);
+            return;
+        }
+
+        $ads = json_decode(Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+        foreach ($ads as &$ad) {
+            if (($ad['id'] ?? '') === $id) {
+                $ad['link'] = $newLink;
+                break;
+            }
+        }
+        unset($ad);
+
+        Setting::updateOrCreate(
+            ['key' => 'qr_animated_ads'],
+            ['value' => json_encode(array_values($ads), JSON_UNESCAPED_UNICODE)]
+        );
+        $this->dispatch('notify', ['message' => 'تم تحديث رابط الإعلان بنجاح!', 'type' => 'success']);
+    }
+
+    public function removeAnimatedAd($id)
+    {
+        $ads = json_decode(Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+        $filtered = [];
+        foreach ($ads as $ad) {
+            if (($ad['id'] ?? '') === $id) {
+                if (!empty($ad['path'])) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($ad['path']);
+                }
+                continue;
+            }
+            $filtered[] = $ad;
+        }
+
+        Setting::updateOrCreate(
+            ['key' => 'qr_animated_ads'],
+            ['value' => json_encode(array_values($filtered), JSON_UNESCAPED_UNICODE)]
+        );
+        $this->dispatch('notify', ['message' => 'تم حذف الإعلان المتحرك.', 'type' => 'info']);
+    }
+
     public function render()
     {
         $q = Table::withCount('chairs')->orderBy('sort_order')->orderBy('number');
@@ -178,6 +258,13 @@ class TableQrManager extends Component
         $sections = Table::whereNotNull('section')->where('section', '!=', '')->distinct()->pluck('section');
         $globalAdImage = Setting::where('key', 'qr_global_ad_image')->value('value');
         $upcomingEvents = json_decode(Setting::where('key', 'qr_upcoming_events')->value('value') ?? '[]', true) ?: [];
+        $animatedAds = json_decode(Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
+        foreach ($animatedAds as $ad) {
+            $id = $ad['id'] ?? '';
+            if ($id !== '' && !array_key_exists($id, $this->animatedAdLinks)) {
+                $this->animatedAdLinks[$id] = $ad['link'] ?? '';
+            }
+        }
         usort($upcomingEvents, function ($a, $b) {
             $da = $a['date'] ?: '9999-12-31';
             $db = $b['date'] ?: '9999-12-31';
@@ -189,6 +276,7 @@ class TableQrManager extends Component
             'sections' => $sections,
             'globalAdImage' => $globalAdImage,
             'upcomingEvents' => $upcomingEvents,
+            'animatedAds' => $animatedAds,
         ])->layout('components.layouts.admin', ['title' => 'باركود الطاولات (QR)']);
     }
 }

@@ -152,6 +152,113 @@
                 </div>
             @endif
         </div>
+
+        {{-- Animated Ads (Images & Videos Slider) below "Write Your Name" --}}
+        <div style="margin-top: 1rem; padding: 12px 14px; border-radius: 12px; background: rgba(33,150,243,0.08); border: 1px dashed rgba(33,150,243,0.45);">
+            @if(session('success'))
+                <div style="background: rgba(76,175,80,0.18); border: 1px solid rgba(76,175,80,0.5); color: #81c784; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 700;">
+                    {{ session('success') }}
+                </div>
+            @endif
+            @if($errors->any())
+                <div style="background: rgba(244,67,54,0.18); border: 1px solid rgba(244,67,54,0.5); color: #ef5350; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 700;">
+                    {{ $errors->first() }}
+                </div>
+            @endif
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+                <div>
+                    <div style="font-weight: 800; color: #64b5f6; font-size: 0.95rem;">
+                        <i class="fa-solid fa-film"></i> الإعلانات المتحركة (صور وفيديو) — تظهر للعميل أسفل «اكتب اسمك»
+                    </div>
+                    <div id="chunkUploadStatus" style="font-size: 0.75rem; color: #90caf9;">يدعم الصور والفيديو (MP4 / WebM / MOV) بأي حجم عبر الرفع المجزأ</div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; justify-content: flex-end;">
+                    <input type="url" id="animatedAdLinkInput" dir="ltr" class="form-control" placeholder="https://instagram.com/... (رابط عند الضغط - اختياري)" style="max-width: 280px; font-size: 0.82rem;">
+                    <input type="file" id="animatedAdFilesInput" multiple accept="image/*,video/mp4,video/webm,video/quicktime" class="form-control" style="max-width: 240px; font-size: 0.8rem; padding: 6px;">
+                    <button type="button" onclick="uploadAnimatedAdsChunked()" id="animatedAdUploadBtn" class="btn btn-sm" style="background: linear-gradient(135deg, #2196F3, #1565C0); color: #fff; font-weight: 800; white-space: nowrap;">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> رفع الإعلان
+                    </button>
+                </div>
+            </div>
+            <script>
+                async function uploadAnimatedAdsChunked() {
+                    const input = document.getElementById('animatedAdFilesInput');
+                    const linkInput = document.getElementById('animatedAdLinkInput');
+                    const statusEl = document.getElementById('chunkUploadStatus');
+                    const btn = document.getElementById('animatedAdUploadBtn');
+                    if (!input || !input.files || input.files.length === 0) {
+                        alert('يرجى اختيار صورة أو فيديو أولاً.');
+                        return;
+                    }
+
+                    btn.disabled = true;
+                    const chunkSize = 1024 * 1024; // 1MB per chunk (bypasses 2MB PHP limits)
+                    const csrf = '{{ csrf_token() }}';
+                    const url = '{{ route('admin.table_qr.upload_animated_ads_chunk') }}';
+                    const linkVal = linkInput ? linkInput.value.trim() : '';
+
+                    try {
+                        for (let f = 0; f < input.files.length; f++) {
+                            const file = input.files[f];
+                            const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+                            const uploadId = Date.now() + '_' + f + '_' + Math.random().toString(36).slice(2, 8);
+
+                            for (let c = 0; c < totalChunks; c++) {
+                                const start = c * chunkSize;
+                                const end = Math.min(file.size, start + chunkSize);
+                                const blob = file.slice(start, end);
+
+                                const fd = new FormData();
+                                fd.append('_token', csrf);
+                                fd.append('upload_id', uploadId);
+                                fd.append('chunk_index', c);
+                                fd.append('total_chunks', totalChunks);
+                                fd.append('file_name', file.name);
+                                fd.append('link', linkVal);
+                                fd.append('chunk', blob, file.name);
+
+                                const pct = Math.round(((c + 1) / totalChunks) * 100);
+                                statusEl.style.color = '#ffa726';
+                                statusEl.textContent = `جاري رفع (${file.name}): ${pct}%`;
+
+                                const resp = await fetch(url, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } });
+                                const data = await resp.json();
+                                if (!resp.ok || !data.ok) {
+                                    throw new Error(data.message || 'فشل رفع الملف');
+                                }
+                            }
+                        }
+
+                        statusEl.style.color = '#81c784';
+                        statusEl.textContent = 'تم رفع جميع الملفات بنجاح! جاري التحديث...';
+                        window.location.reload();
+                    } catch (err) {
+                        statusEl.style.color = '#ef5350';
+                        statusEl.textContent = 'خطأ: ' + (err.message || 'فشل الرفع');
+                        btn.disabled = false;
+                    }
+                }
+            </script>
+
+            @if(!empty($animatedAds))
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 12px;">
+                    @foreach($animatedAds as $ad)
+                        <div style="background: rgba(0,0,0,0.45); border: 1px solid rgba(33,150,243,0.35); border-radius: 10px; overflow: hidden; position: relative;">
+                            @if(($ad['type'] ?? 'image') === 'video')
+                                <video src="{{ route('file.serve', ['path' => $ad['path']]) }}" muted loop playsinline controls style="width: 100%; height: 105px; object-fit: cover; display: block;"></video>
+                            @else
+                                <img src="{{ route('file.serve', ['path' => $ad['path']]) }}" style="width: 100%; height: 105px; object-fit: cover; display: block;">
+                            @endif
+                            <div style="padding: 6px; display: flex; gap: 4px; align-items: center;">
+                                <input type="url" wire:model="animatedAdLinks.{{ $ad['id'] }}" dir="ltr" class="form-control" placeholder="https://..." style="font-size: 0.72rem; padding: 4px 6px; min-height: 30px;">
+                                <button type="button" wire:click="updateAnimatedAdLink('{{ $ad['id'] }}')" class="btn btn-sm" style="background: rgba(76,175,80,0.25); color: #81c784; border: 1px solid rgba(76,175,80,0.5); padding: 4px 8px; min-height: 30px; font-size: 0.72rem;" title="حفظ الرابط">حفظ</button>
+                            </div>
+                            <button type="button" wire:click="removeAnimatedAd('{{ $ad['id'] }}')" style="position: absolute; top: 5px; left: 5px; background: rgba(244,67,54,0.9); color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-weight: 900; line-height: 1;" title="حذف">&times;</button>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
     </div>
 
     {{-- QR Cards Grid --}}

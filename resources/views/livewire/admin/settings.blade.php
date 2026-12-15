@@ -138,24 +138,62 @@
         <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem;">إعدادات ربط النظام مع مزود خدمة الرسائل لإرسال التنبيهات واشتراكات العملاء. استخدم <code>@{{phone}}</code> و <code>@{{message}}</code> كمتغيرات في الرابط.</p>
         
         <div class="form-group" style="display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem;">
-            <input type="checkbox" wire:model="messaging_enabled" id="msgCheck" style="width: 20px; height: 20px; accent-color: var(--primary-color);">
+            <input type="checkbox" wire:model.live="messaging_enabled" id="msgCheck" style="width: 20px; height: 20px; accent-color: var(--primary-color);">
             <label for="msgCheck" style="cursor: pointer; font-weight: 600;">تفعيل إرسال الرسائل للعملاء</label>
         </div>
 
         @if($messaging_enabled)
         <div class="grid grid-cols-2">
             <div class="form-group">
-                <label class="form-label">نوع المراسلة</label>
-                <select wire:model="messaging_type" class="form-control">
+                <label class="form-label">نوع المراسلة / المزود</label>
+                <select wire:model.live="messaging_type" class="form-control">
                     <option value="whatsapp">واتساب (WhatsApp)</option>
-                    <option value="sms">رسائل نصية قصيرة (SMS)</option>
+                    <option value="sms_saudi">منصة SMS-Saudi (sms.sms-saudi.com)</option>
+                    <option value="sms">رسائل نصية قصيرة (رابط API مخصص)</option>
                 </select>
             </div>
-            <div class="form-group" style="grid-column: span 2;">
-                <label class="form-label">رابط الـ API (مع المتغيرات)</label>
-                <textarea wire:model="messaging_api_url" class="form-control" rows="2" placeholder="مثال: https://api.whatsapp.com/send?phone={{'@'}}phone&text={{'@'}}message" dir="ltr"></textarea>
-                <small style="color: var(--text-secondary); display: block; margin-top: 5px;">مثال Jawaly: <code>https://api.jawaly.net/api/v1/sendsms?user=X&pass=Y&to={{'@'}}phone&message={{'@'}}message</code></small>
-            </div>
+
+            @if($messaging_type === 'sms_saudi')
+                <div class="form-group">
+                    <label class="form-label">اسم المرسل (Sender ID)</label>
+                    <input type="text" wire:model="sms_saudi_sender" class="form-control" placeholder="مثال: MarsLounge" dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">اسم المستخدم في SMS-Saudi</label>
+                    <input type="text" wire:model="sms_saudi_username" class="form-control" placeholder="اسم المستخدم" dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">كلمة المرور / API Key</label>
+                    <input type="password" wire:model="sms_saudi_password" class="form-control" placeholder="كلمة المرور" dir="ltr">
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label">رابط الإرسال (Endpoint URL)</label>
+                    <input type="url" wire:model="sms_saudi_endpoint" class="form-control" placeholder="https://sms.sms-saudi.com/api/sendsms.aspx" dir="ltr">
+                    <small style="color: var(--text-secondary); display: block; margin-top: 5px;">
+                        انسخ رابط الـ API من لوحة حسابك في <code>sms.sms-saudi.com</code> (الافتراضي: <code>https://sms.sms-saudi.com/api/sendsms.aspx</code>).
+                    </small>
+                </div>
+                <div class="form-group" style="grid-column: span 2; background: rgba(33,150,243,0.06); border: 1px dashed rgba(33,150,243,0.4); border-radius: 10px; padding: 12px;">
+                    <label class="form-label" style="color: #64b5f6;"><i class="fa-solid fa-vial"></i> تجربة إرسال رسالة SMS الآن</label>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <input type="text" wire:model="sms_test_phone" class="form-control" placeholder="05XXXXXXXX" dir="ltr" style="max-width: 220px;">
+                        <button type="button" wire:click="sendTestSms" class="btn btn-sm" style="background: #2196F3; color: #fff; font-weight: 800;">
+                            <i class="fa-solid fa-paper-plane"></i> حفظ وإرسال تجربة
+                        </button>
+                    </div>
+                    @if($sms_test_result)
+                        <div style="margin-top: 8px; font-size: 0.85rem; font-weight: bold; color: {{ $sms_test_result['success'] ? '#66bb6a' : '#ef5350' }};">
+                            {{ $sms_test_result['message'] }}
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label">رابط الـ API (مع المتغيرات)</label>
+                    <textarea wire:model="messaging_api_url" class="form-control" rows="2" placeholder="مثال: https://api.whatsapp.com/send?phone={{'@'}}phone&text={{'@'}}message" dir="ltr"></textarea>
+                    <small style="color: var(--text-secondary); display: block; margin-top: 5px;">مثال Jawaly: <code>https://api.jawaly.net/api/v1/sendsms?user=X&pass=Y&to={{'@'}}phone&message={{'@'}}message</code></small>
+                </div>
+            @endif
         </div>
 
         <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">

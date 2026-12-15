@@ -43,6 +43,12 @@ class Settings extends Component
     public $messaging_enabled = false;
     public $messaging_type = 'whatsapp';
     public $messaging_api_url = '';
+    public $sms_saudi_username = '';
+    public $sms_saudi_password = '';
+    public $sms_saudi_sender = '';
+    public $sms_saudi_endpoint = 'https://sms.sms-saudi.com/api/sendsms.aspx';
+    public $sms_test_phone = '';
+    public $sms_test_result = null;
 
     public $whatsapp_welcome_template = '';
     public $whatsapp_points_updated_template = '';
@@ -66,6 +72,10 @@ class Settings extends Component
         $this->messaging_enabled = ($settings['messaging_enabled'] ?? '0') == '1';
         $this->messaging_type = $settings['messaging_type'] ?? 'whatsapp';
         $this->messaging_api_url = $settings['messaging_api_url'] ?? '';
+        $this->sms_saudi_username = $settings['sms_saudi_username'] ?? '';
+        $this->sms_saudi_password = $settings['sms_saudi_password'] ?? '';
+        $this->sms_saudi_sender = $settings['sms_saudi_sender'] ?? '';
+        $this->sms_saudi_endpoint = $settings['sms_saudi_endpoint'] ?? 'https://sms.sms-saudi.com/api/sendsms.aspx';
 
         $this->whatsapp_welcome_template = $settings['whatsapp_welcome_template'] ?? '';
         $this->whatsapp_points_updated_template = $settings['whatsapp_points_updated_template'] ?? '';
@@ -363,6 +373,10 @@ class Settings extends Component
             'messaging_enabled' => $this->messaging_enabled ? '1' : '0',
             'messaging_type' => $this->messaging_type,
             'messaging_api_url' => $this->messaging_api_url,
+            'sms_saudi_username' => $this->sms_saudi_username,
+            'sms_saudi_password' => $this->sms_saudi_password,
+            'sms_saudi_sender' => $this->sms_saudi_sender,
+            'sms_saudi_endpoint' => $this->sms_saudi_endpoint,
             'whatsapp_welcome_template' => $this->whatsapp_welcome_template,
             'whatsapp_points_updated_template' => $this->whatsapp_points_updated_template,
             'whatsapp_reward_reached_template' => $this->whatsapp_reward_reached_template,
@@ -373,6 +387,19 @@ class Settings extends Component
         }
 
         session()->flash('success', 'تم حفظ الإعدادات العامة بنجاح.');
+    }
+
+    public function sendTestSms()
+    {
+        $this->saveGeneralSettings();
+        if (empty(trim($this->sms_test_phone))) {
+            $this->sms_test_result = ['success' => false, 'message' => 'يرجى كتابة رقم جوال للتجربة (مثال: 05XXXXXXXX).'];
+            return;
+        }
+        $this->sms_test_result = \App\Services\MessagingService::send(
+            $this->sms_test_phone,
+            'رسالة تجريبية من نظام ' . ($this->loungeName ?: 'مارس لاونج')
+        );
     }
 
     public function startShiftManual(ShiftService $shiftService)

@@ -78,6 +78,7 @@ class CustomersManager extends Component
     public $custom_message_customers = []; // Array of selected customer IDs
     public $available_customers_for_custom_message = [];
     public $selectAllCustomers = false;
+    public $custom_send_sms = true;
 
     // Broadcast Messaging State
     public $isBroadcastModalOpen = false;
@@ -87,6 +88,7 @@ class CustomersManager extends Component
     public $broadcast_title = '';
     public $broadcast_content = '';
     public $broadcast_attachment = null;
+    public $broadcast_send_sms = true;
     public $market_event_id = null;
     public $market_event_title = '';
 
@@ -337,6 +339,9 @@ class CustomersManager extends Component
         }
 
         $count = 0;
+        $smsSent = 0;
+        $smsFailed = 0;
+        $smsLastErr = '';
         $fcmTokens = [];
         foreach ($this->custom_message_customers as $customerId) {
             CustomerNotification::create([
@@ -352,6 +357,15 @@ class CustomersManager extends Component
             if ($customer && !empty($customer->fcm_token)) {
                 $fcmTokens[] = $customer->fcm_token;
             }
+            if ($this->custom_send_sms && $customer && !empty($customer->phone)) {
+                $res = \App\Services\MessagingService::send($customer->phone, $this->active_template_content);
+                if (!empty($res['success'])) {
+                    $smsSent++;
+                } else {
+                    $smsFailed++;
+                    $smsLastErr = $res['message'] ?? '';
+                }
+            }
             
             $count++;
         }
@@ -366,7 +380,11 @@ class CustomersManager extends Component
         }
 
         $this->isCustomMessageModalOpen = false;
-        $this->dispatch('notify', ['message' => "تم إرسال الرسالة بنجاح إلى {$count} عميل", 'type' => 'success']);
+        $msg = "تم إرسال الإشعار إلى {$count} عميل";
+        if ($this->custom_send_sms) {
+            $msg .= " | SMS: تم إرسال {$smsSent}" . ($smsFailed > 0 ? " (فشل {$smsFailed}: {$smsLastErr})" : '');
+        }
+        $this->dispatch('notify', ['message' => $msg, 'type' => $smsFailed > 0 && $smsSent === 0 ? 'warning' : 'success']);
     }
 
     // Broadcast Messaging Functions
@@ -433,6 +451,9 @@ class CustomersManager extends Component
         }
 
         $count = 0;
+        $smsSent = 0;
+        $smsFailed = 0;
+        $smsLastErr = '';
         $fcmTokens = [];
         
         $notifType = $this->market_event_id ? 'event' : 'general';
@@ -454,6 +475,15 @@ class CustomersManager extends Component
             if (!empty($customer->fcm_token)) {
                 $fcmTokens[] = $customer->fcm_token;
             }
+            if ($this->broadcast_send_sms && !empty($customer->phone)) {
+                $res = \App\Services\MessagingService::send($customer->phone, $this->broadcast_content);
+                if (!empty($res['success'])) {
+                    $smsSent++;
+                } else {
+                    $smsFailed++;
+                    $smsLastErr = $res['message'] ?? '';
+                }
+            }
             
             $count++;
         }
@@ -468,7 +498,11 @@ class CustomersManager extends Component
         }
 
         $this->isBroadcastModalOpen = false;
-        $this->dispatch('notify', ['message' => "تم إرسال الرسالة الجماعية بنجاح إلى {$count} عميل", 'type' => 'success']);
+        $msg = "تم إرسال الرسالة الجماعية إلى {$count} عميل";
+        if ($this->broadcast_send_sms) {
+            $msg .= " | SMS: تم إرسال {$smsSent}" . ($smsFailed > 0 ? " (فشل {$smsFailed}: {$smsLastErr})" : '');
+        }
+        $this->dispatch('notify', ['message' => $msg, 'type' => $smsFailed > 0 && $smsSent === 0 ? 'warning' : 'success']);
     }
 
     // Scheduled Messaging Functions

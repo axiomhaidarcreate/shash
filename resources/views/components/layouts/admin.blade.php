@@ -349,6 +349,14 @@
 
         <nav class="sidebar-nav">
             @role('admin')
+            <div style="padding: 0 0.4rem 0.75rem 0.4rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color);">
+                <form action="{{ route('admin.system_shutdown') }}" method="POST" onsubmit="return confirm('هل أنت متأكد من إقفال النظام بالكامل؟ سيتم إقفال حساب المدير وجميع الحسابات ولن يفتح إلا من حساب التحكم الأعلى.');">
+                    @csrf
+                    <button type="submit" class="btn btn-danger" style="width: 100%; padding: 0.6rem 0.9rem; font-size: 0.88rem; font-weight: 800; border-radius: 10px; box-shadow: 0 4px 14px rgba(244,67,54,0.3);">
+                        <i class="fa-solid fa-power-off"></i> إقفال النظام كلياً
+                    </button>
+                </form>
+            </div>
             <div class="sidebar-section">
                 <div class="sidebar-section-title">الرئيسية</div>
                 <a href="{{ route('admin') }}" class="sidebar-link {{ request()->routeIs('admin') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">

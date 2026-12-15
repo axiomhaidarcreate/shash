@@ -460,6 +460,7 @@ class TableSelfOrder extends Component
         $adImage = $table->ad_image ?: \App\Models\Setting::where('key', 'qr_global_ad_image')->value('value');
         $categoryImages = Category::whereNotNull('image')->pluck('image', 'name')->toArray();
         $upcomingEvents = $this->getSortedUpcomingEvents();
+        $animatedAds = json_decode(\App\Models\Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
 
         if ($this->upcomingIndex >= count($upcomingEvents)) {
             $this->upcomingIndex = 0;
@@ -477,6 +478,7 @@ class TableSelfOrder extends Component
             'categoryImages' => $categoryImages,
             'upcomingEvents' => $upcomingEvents,
             'currentUpcomingEvent' => $currentUpcomingEvent,
+            'animatedAds' => $animatedAds,
         ])->layout('components.layouts.event', ['title' => 'طلب ذاتي - طاولة ' . $table->number]);
     }
 }
