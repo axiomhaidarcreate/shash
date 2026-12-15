@@ -335,13 +335,13 @@ class TableSelfOrder extends Component
         $this->viewingUpcoming = false;
     }
 
-    public function openEventBookingModal()
+    public function openEventBookingModal($title = null, $date = null)
     {
         $events = $this->getSortedUpcomingEvents();
         $current = $events[$this->upcomingIndex] ?? ($events[0] ?? null);
 
-        $this->bookEventTitle = $current['title'] ?? 'حفلة قادمة';
-        $this->bookEventDate = $current['date'] ?? '';
+        $this->bookEventTitle = $title ?: ($current['title'] ?? 'حفلة قادمة');
+        $this->bookEventDate = $date !== null ? $date : ($current['date'] ?? '');
         $this->bookCustomerId = null;
         $this->bookCustomerName = trim($this->guestName);
         $this->bookCustomerPhone = '';

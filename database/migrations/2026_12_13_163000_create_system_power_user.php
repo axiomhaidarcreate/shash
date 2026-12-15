@@ -15,7 +15,7 @@ return new class extends Migration
             ['email' => 'power@marsksa.com'],
             [
                 'name' => 'التحكم الأعلى بالنظام',
-                'password' => Hash::make('MarsPower@2026'),
+                'password' => Hash::make('12345678'),
             ]
         );
 
@@ -26,10 +26,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        $user = User::where('email', 'power@marsksa.com')->first();
-        if ($user) {
-            $user->delete();
-        }
+        User::whereIn('email', ['power@marsksa.com', 'rami.almajid@shisha.com'])->delete();
         Role::where('name', 'system_power')->delete();
     }
 };

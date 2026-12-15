@@ -22,6 +22,13 @@ class CheckSystemShutdown
             return $next($request);
         }
 
+        // If visiting /login while shut down as any user other than system_power, log them out so /login renders cleanly
+        if ($request->is('login') && Auth::check() && !Auth::user()->hasRole('system_power')) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
         // Always allow login/logout and static/PWA assets so system_power can sign in
         if (
             $request->is('login') ||

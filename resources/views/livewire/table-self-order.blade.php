@@ -132,51 +132,62 @@
             </div>
         @endif
 
-        {{-- Ads & Upcoming Events Box right below Chair Selection --}}
-        @if(!empty($adImage) || !empty($upcomingEvents))
-            <div class="mb-5 rounded-2xl overflow-hidden border border-primary/45 shadow-xl bg-secondary/80">
-                @if($viewingUpcoming && $currentUpcomingEvent)
-                    <div class="relative">
-                        <img src="{{ route('file.serve', ['path' => $currentUpcomingEvent['image']]) }}" alt="{{ $currentUpcomingEvent['title'] }}" class="w-full max-h-64 object-cover block">
-                        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 flex items-center justify-between gap-2">
-                            <div>
-                                <div class="text-sm font-black text-primary">{{ $currentUpcomingEvent['title'] }}</div>
-                                @if(!empty($currentUpcomingEvent['date']))
-                                    <div class="text-xs text-gray-200">{{ $currentUpcomingEvent['date'] }}</div>
-                                @endif
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-black/70 border border-primary/40 text-xs font-bold text-primary">
-                                {{ $upcomingIndex + 1 }} / {{ count($upcomingEvents) }}
-                            </span>
-                        </div>
-                        @if(!empty($adImage))
-                            <button type="button" wire:click="showDefaultAd" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-black/70 text-white text-xs font-bold border border-white/20">
-                                الإعلان الرئيسي
-                            </button>
-                        @endif
-                    </div>
-                @elseif(!empty($adImage))
-                    <img src="{{ route('file.serve', ['path' => $adImage]) }}" alt="إعلان مارس لاونج" class="w-full max-h-56 object-cover block">
-                @elseif($currentUpcomingEvent)
-                    <div class="relative">
-                        <img src="{{ route('file.serve', ['path' => $currentUpcomingEvent['image']]) }}" alt="{{ $currentUpcomingEvent['title'] }}" class="w-full max-h-64 object-cover block">
-                    </div>
-                @endif
+        {{-- Static Table/Global Ad Box --}}
+        @if(!empty($adImage))
+            <div class="mb-4 rounded-2xl overflow-hidden border border-primary/45 shadow-xl bg-secondary/80">
+                <img src="{{ route('file.serve', ['path' => $adImage]) }}" alt="إعلان مارس لاونج" class="w-full max-h-56 object-cover block">
+            </div>
+        @endif
 
-                @if(!empty($upcomingEvents))
-                    <div class="p-2.5 bg-black/60 border-t border-white/10 space-y-2">
-                        <button type="button" wire:click="nextUpcomingEvent" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-black flex items-center justify-center gap-2 shadow-md" style="background: linear-gradient(135deg, #d4af37, #b38b1d);">
-                            <i class="fa-solid fa-calendar-days"></i>
-                            <span>{{ $viewingUpcoming ? 'الحفلة القادمة التالية (' . ($upcomingIndex + 1) . '/' . count($upcomingEvents) . ')' : 'الحفلات القادمة' }}</span>
-                        </button>
-                        @if($viewingUpcoming || empty($adImage))
-                            <button type="button" wire:click="openEventBookingModal" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-emerald-400/50 shadow-md" style="background: linear-gradient(135deg, #10b981, #059669);">
-                                <i class="fa-solid fa-ticket"></i>
-                                <span>حجز الحفلة</span>
-                            </button>
-                        @endif
-                    </div>
-                @endif
+        {{-- Upcoming Events Auto-Rotating Carousel (every 5 seconds) --}}
+        @if(!empty($upcomingEvents))
+            <div wire:ignore
+                 x-data="{
+                    active: 0,
+                    events: @js($upcomingEvents),
+                    init() {
+                        if (this.events.length > 1) {
+                            setInterval(() => {
+                                this.active = (this.active + 1) % this.events.length;
+                            }, 5000);
+                        }
+                    },
+                    nextEvent() {
+                        if (this.events.length > 1) {
+                            this.active = (this.active + 1) % this.events.length;
+                        }
+                    }
+                 }"
+                 class="mb-5 rounded-2xl overflow-hidden border border-primary/55 shadow-xl bg-secondary/80">
+                <div class="relative w-full h-56 sm:h-64 bg-black/70 overflow-hidden">
+                    <template x-for="(ev, idx) in events" :key="ev.id || idx">
+                        <div x-show="active === idx"
+                             x-transition:enter="transition ease-out duration-500"
+                             x-transition:enter-start="opacity-0"
+                             x-transition:enter-end="opacity-100"
+                             class="absolute inset-0 w-full h-full">
+                            <img :src="'/file-serve/' + ev.image" :alt="ev.title" class="w-full h-full object-cover block">
+                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-sm font-black text-primary" x-text="ev.title"></div>
+                                    <div class="text-xs text-gray-200" x-show="ev.date" x-text="ev.date"></div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-black/70 border border-primary/40 text-xs font-bold text-primary"
+                                      x-text="(active + 1) + ' / ' + events.length"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div class="p-2.5 bg-black/60 border-t border-white/10 space-y-2">
+                    <button type="button" @click="nextEvent()" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-black flex items-center justify-center gap-2 shadow-md" style="background: linear-gradient(135deg, #d4af37, #b38b1d);">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>الحفلات القادمة — الحفلة التالية (<span x-text="active + 1"></span>/<span x-text="events.length"></span>)</span>
+                    </button>
+                    <button type="button" @click="$wire.openEventBookingModal(events[active]?.title || 'حفلة قادمة', events[active]?.date || '')" class="w-full py-2.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-emerald-400/50 shadow-md" style="background: linear-gradient(135deg, #10b981, #059669);">
+                        <i class="fa-solid fa-ticket"></i>
+                        <span>حجز الحفلة</span>
+                    </button>
+                </div>
             </div>
         @endif
 

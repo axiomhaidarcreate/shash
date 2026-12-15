@@ -83,11 +83,14 @@ Route::middleware('auth')->group(function () {
     })->name('logout');
 
     Route::get('/system-power', \App\Livewire\SystemPowerBoard::class)->name('system.power')->middleware('role:system_power');
-    Route::post('/admin/system-shutdown', function () {
+    Route::post('/admin/system-shutdown', function (\Illuminate\Http\Request $request) {
         \App\Models\Setting::updateOrCreate(
             ['key' => 'system_shutdown'],
             ['value' => '1']
         );
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return redirect('/');
     })->name('admin.system_shutdown')->middleware('role:admin');
     Route::get('/admin', AdminDashboard::class)->name('admin')->middleware('role:admin');
