@@ -78,6 +78,7 @@
         html, body {
             overflow-x: hidden;
             width: 100%;
+            max-width: 100vw;
             position: relative;
         }
         html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -139,7 +140,7 @@
         .sidebar-user-info .role { font-size: 0.75rem; color: var(--primary-color); }
 
         /* ========= MAIN CONTENT ========= */
-        .main-content { margin-right: var(--sidebar-width); min-height: 100vh; min-height: 100dvh; padding: clamp(1rem, 3vw, 2rem); }
+        .main-content { margin-right: var(--sidebar-width); min-height: 100vh; min-height: 100dvh; padding: clamp(1rem, 3vw, 2rem); max-width: 100%; overflow-x: hidden; }
         .page-header { margin-bottom: clamp(1rem, 3vw, 2rem); }
         .page-header h1 { font-size: clamp(1.2rem, 4vw, 1.6rem); font-weight: 800; margin-bottom: 0.3rem; }
         .page-header p { color: var(--text-secondary); font-size: clamp(0.8rem, 2.5vw, 0.9rem); }
@@ -181,6 +182,7 @@
         .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
         .grid-cols-5 { grid-template-columns: repeat(5, 1fr); }
         .layout-grid, .layout-grid-reverse { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+        .layout-grid > *, .layout-grid-reverse > *, .grid > *, .card { min-width: 0; max-width: 100%; }
 
         @media (min-width: 1024px) {
             .layout-grid { grid-template-columns: 2fr 1fr; }

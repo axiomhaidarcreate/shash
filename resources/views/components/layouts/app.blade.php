@@ -73,6 +73,11 @@
             scroll-behavior: smooth;
         }
 
+        html, body {
+            overflow-x: hidden;
+            width: 100%;
+            max-width: 100vw;
+        }
         body {
             background-color: var(--bg-color);
             color: var(--text-primary);
@@ -80,7 +85,6 @@
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            overflow-x: hidden;
             -webkit-font-smoothing: antialiased;
             font-family: var(--font-family);
             font-size: clamp(14px, 2.5vw, 16px);
@@ -320,6 +324,10 @@
             display: grid;
             grid-template-columns: 1fr;
             gap: 1.5rem;
+        }
+        .layout-grid > *, .layout-grid-reverse > *, .grid > *, .card {
+            min-width: 0;
+            max-width: 100%;
         }
 
         /* ========= DATA TABLE ========= */
