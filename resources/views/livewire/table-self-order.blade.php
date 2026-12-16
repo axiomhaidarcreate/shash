@@ -84,7 +84,7 @@
                     }
                  }"
                  class="mb-4 rounded-2xl overflow-hidden border border-primary/50 shadow-xl bg-black/80 relative">
-                <div class="relative w-full h-44 sm:h-52 overflow-hidden">
+                <div class="relative w-full h-72 sm:h-96 overflow-hidden">
                     @foreach($animatedAds as $idx => $ad)
                         <div x-show="active === {{ $idx }}"
                              x-transition:enter="transition ease-out duration-500"

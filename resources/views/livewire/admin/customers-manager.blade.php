@@ -608,7 +608,7 @@
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" wire:model="broadcast_send_sms" id="broadcastSendSms">
                             <label class="form-check-label text-warning fw-bold" for="broadcastSendSms">
-                                <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً كرسالة نصية (SMS API) لجوالات العملاء
+                                <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً عبر الرسائل (واتساب ReWhats / SMS API) لجوالات العملاء
                             </label>
                         </div>
 
@@ -797,7 +797,7 @@
                             <div class="form-check mt-3">
                                 <input class="form-check-input" type="checkbox" wire:model="custom_send_sms" id="customSendSms">
                                 <label class="form-check-label text-warning fw-bold" for="customSendSms">
-                                    <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً كرسالة نصية (SMS API) لجوالات العملاء
+                                    <i class="fa-solid fa-comment-sms me-1"></i> إرسال أيضاً عبر الرسائل (واتساب ReWhats / SMS API) لجوالات العملاء
                                 </label>
                             </div>
 

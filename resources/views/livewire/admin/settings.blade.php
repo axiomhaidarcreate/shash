@@ -147,13 +147,41 @@
             <div class="form-group">
                 <label class="form-label">نوع المراسلة / المزود</label>
                 <select wire:model.live="messaging_type" class="form-control">
-                    <option value="whatsapp">واتساب (WhatsApp)</option>
+                    <option value="rewhats">واتساب ReWhats (rewhats.reit.sa REST API)</option>
                     <option value="sms_saudi">منصة SMS-Saudi (sms.sms-saudi.com)</option>
+                    <option value="whatsapp">واتساب (رابط API مخصص)</option>
                     <option value="sms">رسائل نصية قصيرة (رابط API مخصص)</option>
                 </select>
             </div>
 
-            @if($messaging_type === 'sms_saudi')
+            @if($messaging_type === 'rewhats')
+                <div class="form-group">
+                    <label class="form-label">مثيل / Instance ID</label>
+                    <input type="text" wire:model="rewhats_instance_id" class="form-control" placeholder="26082" dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">رابط الـ API (API URL)</label>
+                    <input type="url" wire:model="rewhats_api_url" class="form-control" placeholder="https://rewhats.reit.sa/api/sendMessage" dir="ltr">
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label">الرمز المميز / Access Token</label>
+                    <input type="text" wire:model="rewhats_access_token" class="form-control" placeholder="Access Token" dir="ltr">
+                </div>
+                <div class="form-group" style="grid-column: span 2; background: rgba(37,211,102,0.06); border: 1px dashed rgba(37,211,102,0.4); border-radius: 10px; padding: 12px;">
+                    <label class="form-label" style="color: #25D366;"><i class="fa-brands fa-whatsapp"></i> تجربة إرسال رسالة واتساب عبر ReWhats الآن</label>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <input type="text" wire:model="sms_test_phone" class="form-control" placeholder="05XXXXXXXX" dir="ltr" style="max-width: 220px;">
+                        <button type="button" wire:click="sendTestSms" class="btn btn-sm" style="background: #25D366; color: #000; font-weight: 800;">
+                            <i class="fa-solid fa-paper-plane"></i> حفظ وإرسال تجربة
+                        </button>
+                    </div>
+                    @if($sms_test_result)
+                        <div style="margin-top: 8px; font-size: 0.85rem; font-weight: bold; color: {{ $sms_test_result['success'] ? '#66bb6a' : '#ef5350' }};">
+                            {{ $sms_test_result['message'] }}
+                        </div>
+                    @endif
+                </div>
+            @elseif($messaging_type === 'sms_saudi')
                 <div class="form-group">
                     <label class="form-label">اسم المرسل (Sender ID)</label>
                     <input type="text" wire:model="sms_saudi_sender" class="form-control" placeholder="مثال: MarsLounge" dir="ltr">

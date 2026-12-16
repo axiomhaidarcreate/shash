@@ -39,6 +39,80 @@ class MessagingService
             $phone = '967' . $phone;
         }
 
+        // Dedicated ReWhats (https://rewhats.reit.sa) Support (REST API v1 & 4whats-style)
+        if ($type === 'rewhats') {
+            $rawBase = trim($settings['rewhats_base_url'] ?? '') ?: 'https://rewhats.reit.sa';
+            $parsed  = parse_url($rawBase);
+            $baseUrl = (!empty($parsed['scheme']) && !empty($parsed['host']))
+                ? ($parsed['scheme'] . '://' . $parsed['host'] . (!empty($parsed['port']) ? ':' . $parsed['port'] : ''))
+                : 'https://rewhats.reit.sa';
+            $apiKey  = trim($settings['rewhats_api_key'] ?? '');
+            $token   = trim($settings['rewhats_device_token'] ?? '') ?: 'YfwmUAoEE7XHQPhPfL2rQ6kpRnYoxZQS';
+
+            if ($apiKey !== '' && $token !== '') {
+                $contact = str_contains($phone, '@') ? $phone : ($phone . '@s.whatsapp.net');
+                try {
+                    $response = Http::timeout(15)
+                        ->withHeaders([
+                            'X-Api-Key'    => $apiKey,
+                            'Accept'       => 'application/json',
+                            'Content-Type' => 'application/json',
+                        ])
+                        ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                            'contact' => $contact,
+                            'message' => $message,
+                        ]);
+
+                    if ($response->successful()) {
+                        return ['success' => true, 'message' => 'تم إرسال رسالة الواتساب عبر ReWhats بنجاح.'];
+                    }
+
+                    $errBody = trim($response->body());
+                    Log::error('ReWhats API Error (' . $response->status() . '): ' . $errBody);
+                    $decoded = $response->json();
+                    $errMsg = is_array($decoded) ? ($decoded['message'] ?? $decoded['error'] ?? $errBody) : $errBody;
+                    return ['success' => false, 'message' => 'فشل الإرسال من ReWhats: ' . ($errMsg ?: 'HTTP ' . $response->status())];
+                } catch (\Exception $e) {
+                    Log::error('ReWhats Exception: ' . $e->getMessage());
+                    return ['success' => false, 'message' => 'فشل الاتصال بمنصة ReWhats: ' . $e->getMessage()];
+                }
+            }
+
+            $sendMessageUrl = trim($settings['rewhats_api_url'] ?? '');
+            if (!filter_var($sendMessageUrl, FILTER_VALIDATE_URL)) {
+                $sendMessageUrl = 'https://rewhats.reit.sa/api/sendMessage';
+            }
+            $instanceId  = trim($settings['rewhats_instance_id'] ?? '') ?: '26082';
+            $accessToken = trim($settings['rewhats_access_token'] ?? '');
+
+            if ($accessToken === '' || $instanceId === '') {
+                return ['success' => false, 'message' => 'يرجى إدخال بيانات الربط لمنصة ReWhats في الإعدادات.'];
+            }
+
+            try {
+                $response = Http::timeout(15)->get($sendMessageUrl, [
+                    'instanceid' => $instanceId,
+                    'token'      => $accessToken,
+                    'phone'      => $phone,
+                    'body'       => $message,
+                ]);
+
+                $body = trim($response->body());
+                $decoded = $response->json();
+                $isErr = is_array($decoded) && (isset($decoded['error']) || (($decoded['sent'] ?? null) === false) || (($decoded['success'] ?? null) === false));
+                if ($response->successful() && !$isErr) {
+                    return ['success' => true, 'message' => 'تم إرسال رسالة الواتساب عبر ReWhats بنجاح.'];
+                }
+
+                Log::error('ReWhats sendMessage Error (' . $response->status() . '): ' . $body);
+                $errMsg = is_array($decoded) ? ($decoded['message'] ?? $decoded['error'] ?? $body) : $body;
+                return ['success' => false, 'message' => 'فشل الإرسال من ReWhats: ' . ($errMsg ?: 'HTTP ' . $response->status())];
+            } catch (\Exception $e) {
+                Log::error('ReWhats Exception: ' . $e->getMessage());
+                return ['success' => false, 'message' => 'فشل الاتصال بمنصة ReWhats: ' . $e->getMessage()];
+            }
+        }
+
         // Dedicated SMS-Saudi (https://sms.sms-saudi.com/) Gateway Support
         if ($type === 'sms_saudi') {
             $username = trim($settings['sms_saudi_username'] ?? '');

@@ -47,6 +47,12 @@ class Settings extends Component
     public $sms_saudi_password = '';
     public $sms_saudi_sender = '';
     public $sms_saudi_endpoint = 'https://sms.sms-saudi.com/api/sendsms.aspx';
+    public $rewhats_base_url = 'https://rewhats.reit.sa';
+    public $rewhats_device_token = 'YfwmUAoEE7XHQPhPfL2rQ6kpRnYoxZQS';
+    public $rewhats_api_key = '';
+    public $rewhats_api_url = 'https://rewhats.reit.sa/api/sendMessage';
+    public $rewhats_instance_id = '26082';
+    public $rewhats_access_token = 'PpOdRlVgPeK9tifP6BQSEofWNbLArCsy2c4N6AHHsmbLG6WsUCyaGvhs8XhxsrD4htcPnK1Bzvk34UPX';
     public $sms_test_phone = '';
     public $sms_test_result = null;
 
@@ -76,6 +82,14 @@ class Settings extends Component
         $this->sms_saudi_password = $settings['sms_saudi_password'] ?? '';
         $this->sms_saudi_sender = $settings['sms_saudi_sender'] ?? '';
         $this->sms_saudi_endpoint = $settings['sms_saudi_endpoint'] ?? 'https://sms.sms-saudi.com/api/sendsms.aspx';
+        $this->rewhats_base_url = $settings['rewhats_base_url'] ?? 'https://rewhats.reit.sa';
+        $this->rewhats_device_token = $settings['rewhats_device_token'] ?? 'YfwmUAoEE7XHQPhPfL2rQ6kpRnYoxZQS';
+        $this->rewhats_api_key = $settings['rewhats_api_key'] ?? '';
+        $this->rewhats_api_url = filter_var($settings['rewhats_api_url'] ?? '', FILTER_VALIDATE_URL)
+            ? $settings['rewhats_api_url']
+            : 'https://rewhats.reit.sa/api/sendMessage';
+        $this->rewhats_instance_id = $settings['rewhats_instance_id'] ?? '26082';
+        $this->rewhats_access_token = $settings['rewhats_access_token'] ?? 'PpOdRlVgPeK9tifP6BQSEofWNbLArCsy2c4N6AHHsmbLG6WsUCyaGvhs8XhxsrD4htcPnK1Bzvk34UPX';
 
         $this->whatsapp_welcome_template = $settings['whatsapp_welcome_template'] ?? '';
         $this->whatsapp_points_updated_template = $settings['whatsapp_points_updated_template'] ?? '';
@@ -377,6 +391,14 @@ class Settings extends Component
             'sms_saudi_password' => $this->sms_saudi_password,
             'sms_saudi_sender' => $this->sms_saudi_sender,
             'sms_saudi_endpoint' => $this->sms_saudi_endpoint,
+            'rewhats_base_url' => $this->rewhats_base_url,
+            'rewhats_device_token' => $this->rewhats_device_token,
+            'rewhats_api_key' => $this->rewhats_api_key,
+            'rewhats_api_url' => filter_var($this->rewhats_api_url, FILTER_VALIDATE_URL)
+                ? $this->rewhats_api_url
+                : 'https://rewhats.reit.sa/api/sendMessage',
+            'rewhats_instance_id' => $this->rewhats_instance_id,
+            'rewhats_access_token' => $this->rewhats_access_token,
             'whatsapp_welcome_template' => $this->whatsapp_welcome_template,
             'whatsapp_points_updated_template' => $this->whatsapp_points_updated_template,
             'whatsapp_reward_reached_template' => $this->whatsapp_reward_reached_template,

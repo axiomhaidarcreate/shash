@@ -64,6 +64,17 @@
             color: #ffffff;
             font-family: 'Tajawal', sans-serif;
             overflow-x: hidden;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        button {
+            -webkit-appearance: none;
+            touch-action: manipulation;
+            max-width: 100%;
+        }
+        @media (max-width: 640px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
         }
 
         /* Glassmorphism utilities */

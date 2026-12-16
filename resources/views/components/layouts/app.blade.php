@@ -427,11 +427,23 @@
             
             .card { border-radius: var(--radius-sm); }
             
-            .btn { font-size: 0.9rem; padding: 0.65rem 0.8rem; }
-            .btn-sm { padding: 0.4rem 0.6rem; font-size: 0.8rem; }
+            .btn { font-size: 0.86rem; padding: 0.55rem 0.8rem; min-height: 42px; line-height: 1.3; white-space: normal; text-align: center; gap: 6px; }
+            .btn-sm { padding: 0.4rem 0.65rem; font-size: 0.78rem; min-height: 36px; }
 
             .data-table th { padding: 8px 8px; font-size: 0.75rem; }
             .data-table td { padding: 8px 8px; font-size: 0.82rem; }
+        }
+
+        /* UNIVERSAL MOBILE BUTTON & FORM POLISH (iPhone & Android) */
+        button, .btn {
+            max-width: 100%;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+        @media (max-width: 640px) {
+            input.form-control, select.form-control, textarea.form-control {
+                font-size: 16px;
+            }
         }
 
         /* VERY SMALL MOBILE (max 360px) */

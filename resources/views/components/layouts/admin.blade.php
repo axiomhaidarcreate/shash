@@ -263,8 +263,35 @@
         /* SMALL MOBILE (≤480px) */
         @media (max-width: 480px) {
             .sidebar { width: min(280px, 85vw); }
-            .btn-sm { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+            .btn-sm { padding: 0.42rem 0.65rem; font-size: 0.8rem; min-height: 36px; }
             .grid { gap: 0.6rem; }
+        }
+
+        /* UNIVERSAL MOBILE BUTTON & FORM POLISH (iPhone & Android) */
+        button, .btn {
+            max-width: 100%;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+        @media (max-width: 640px) {
+            .btn {
+                padding: 0.55rem 0.85rem;
+                font-size: 0.85rem;
+                min-height: 42px;
+                line-height: 1.3;
+                white-space: normal;
+                text-align: center;
+                gap: 6px;
+            }
+            .btn-sm {
+                padding: 0.4rem 0.65rem;
+                font-size: 0.78rem;
+                min-height: 36px;
+            }
+            input.form-control, select.form-control, textarea.form-control {
+                font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
+            }
+            .page-header { margin-bottom: 1rem; }
         }
 
         /* LANDSCAPE PHONE */
