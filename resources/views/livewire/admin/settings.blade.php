@@ -156,16 +156,24 @@
 
             @if($messaging_type === 'rewhats')
                 <div class="form-group">
-                    <label class="form-label">مثيل / Instance ID</label>
+                    <label class="form-label">رابط المنصة (Base URL)</label>
+                    <input type="url" wire:model="rewhats_base_url" class="form-control" placeholder="https://rewhats.reit.sa" dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">رمز رقم الواتساب / الجهاز (Device Token)</label>
+                    <input type="text" wire:model="rewhats_device_token" class="form-control" placeholder="YfwmUAoEE7XHQPhPfL2rQ6kpRnYoxZQS" dir="ltr">
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label">مفتاح الإرسال (X-Api-Key)</label>
+                    <input type="text" wire:model="rewhats_api_key" class="form-control" placeholder="9aHZPq..." dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">مثيل / Instance ID (احتياطي)</label>
                     <input type="text" wire:model="rewhats_instance_id" class="form-control" placeholder="26082" dir="ltr">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">رابط الـ API (API URL)</label>
-                    <input type="url" wire:model="rewhats_api_url" class="form-control" placeholder="https://rewhats.reit.sa/api/sendMessage" dir="ltr">
-                </div>
-                <div class="form-group" style="grid-column: span 2;">
-                    <label class="form-label">الرمز المميز / Access Token</label>
-                    <input type="text" wire:model="rewhats_access_token" class="form-control" placeholder="Access Token" dir="ltr">
+                    <label class="form-label">الرمز المميز / Access Token (احتياطي)</label>
+                    <input type="text" wire:model="rewhats_access_token" class="form-control" placeholder="PpOdRl..." dir="ltr">
                 </div>
                 <div class="form-group" style="grid-column: span 2; background: rgba(37,211,102,0.06); border: 1px dashed rgba(37,211,102,0.4); border-radius: 10px; padding: 12px;">
                     <label class="form-label" style="color: #25D366;"><i class="fa-brands fa-whatsapp"></i> تجربة إرسال رسالة واتساب عبر ReWhats الآن</label>
