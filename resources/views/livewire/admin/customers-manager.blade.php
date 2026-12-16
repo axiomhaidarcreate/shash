@@ -9,7 +9,32 @@
             </h1>
             <p class="text-secondary m-0 mt-1">الربط المباشر مع تطبيق العملاء والفلترة المتطورة وإدارة الرسائل الجماعية والمجدولة</p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <style>
+            .customers-actions-bar {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            @media (max-width: 768px) {
+                .customers-actions-bar {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                    width: 100%;
+                }
+                .customers-actions-bar .btn {
+                    width: 100%;
+                    justify-content: center;
+                    font-size: 0.82rem;
+                    padding: 0.6rem 0.5rem;
+                    min-height: 44px;
+                }
+                .customers-actions-bar .btn-full-mobile {
+                    grid-column: 1 / -1;
+                }
+            }
+        </style>
+        <div class="customers-actions-bar">
             <button wire:click="openCustomerModal" class="btn btn-success">
                 <i class="fa-solid fa-user-plus me-1"></i> إضافة عميل جديد
             </button>
@@ -22,7 +47,7 @@
             <button wire:click="openBroadcastModal" class="btn btn-primary" style="background:var(--primary-color); border:none;">
                 <i class="fa-solid fa-paper-plane me-1"></i> إرسال رسالة جماعية
             </button>
-            <button wire:click="openScheduledModal" class="btn btn-warning" style="background:#ffc107; color:#111; border:none; font-weight:bold;">
+            <button wire:click="openScheduledModal" class="btn btn-warning btn-full-mobile" style="background:#ffc107; color:#111; border:none; font-weight:bold;">
                 <i class="fa-solid fa-clock me-1"></i> رسائل مجدولة
             </button>
         </div>

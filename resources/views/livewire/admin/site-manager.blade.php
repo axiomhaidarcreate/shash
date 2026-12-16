@@ -188,7 +188,7 @@
                 <p>لا توجد حفلات مضافة. اضغط لإضافة حفلة جديدة.</p>
             </div>
         @else
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 @foreach($events as $event)
                     <div style="background: var(--surface-color); border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; position: relative; opacity: {{ $event->is_active ? '1' : '0.6' }};">
                         @if($event->artist_image)
@@ -204,7 +204,7 @@
                                 <i class="fa-regular fa-calendar"></i> {{ $event->event_date }} 
                                 @if($event->event_time) | <i class="fa-regular fa-clock"></i> {{ $event->event_time }} @endif
                             </div>
-                            <div style="display: flex; gap: 5px; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; gap: 6px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
                                 <div>
                                     <button wire:click="toggleEventActive({{ $event->id }})" class="btn btn-sm btn-ghost" title="{{ $event->is_active ? 'إخفاء' : 'إظهار' }}">
                                         <i class="fa-solid {{ $event->is_active ? 'fa-eye' : 'fa-eye-slash' }}" style="color: {{ $event->is_active ? 'var(--success-color)' : 'var(--danger-color)' }};"></i>
