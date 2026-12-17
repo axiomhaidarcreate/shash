@@ -39,6 +39,11 @@ class TableSelfOrder extends Component
     public $guestApprovalName = '';
     public $ticketError = '';
 
+    // Waiter / Service Call Modal
+    public $showCallModal = false;
+    public $callMessage = '';
+    public $callSuccessMsg = '';
+
     // Upcoming Events Carousel & Booking Modal
     public $viewingUpcoming = false;
     public $upcomingIndex = 0;
@@ -407,6 +412,40 @@ class TableSelfOrder extends Component
         $this->cart = [];
         $this->showTicketPrompt = false;
         $this->orderSubmitted = true;
+    }
+
+    public function openCallModal()
+    {
+        $this->showTicketPrompt = false;
+        $this->callMessage = '';
+        $this->callSuccessMsg = '';
+        $this->resetErrorBag('callMessage');
+        $this->showCallModal = true;
+    }
+
+    public function submitTableCall()
+    {
+        $this->validate([
+            'callMessage' => 'required|string|max:500',
+        ], [
+            'callMessage.required' => 'يرجى كتابة طلب النداء أو اختيار أحد الخيارات السريعة.',
+        ]);
+
+        $table = Table::findOrFail($this->tableId);
+        $chair = $this->selectedChairId ? Chair::find($this->selectedChairId) : null;
+
+        \App\Models\TableCall::create([
+            'table_id' => $table->id,
+            'chair_id' => $chair?->id,
+            'table_number' => $table->number,
+            'chair_number' => $chair?->number,
+            'guest_name' => trim($this->guestName) ?: null,
+            'message' => trim($this->callMessage),
+            'status' => 'pending',
+        ]);
+
+        $this->callMessage = '';
+        $this->callSuccessMsg = "تم إرسال ندائكم لطاولة ({$table->number}) إلى الويتر والاستقبال والإدارة بنجاح!";
     }
 
     public function submitWithoutTicket()

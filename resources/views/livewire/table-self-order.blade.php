@@ -43,9 +43,17 @@
         {{-- Chair & Guest Info Card --}}
         <div class="bg-secondary/85 border border-white/10 rounded-2xl p-4 mb-5">
             <div class="mb-3">
-                <label class="block text-sm font-bold text-primary mb-2">
-                    <i class="fa-solid fa-chair ml-1"></i> اختر رقم كرسيك على طاولة {{ $table->number }}:
-                </label>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <label class="block text-sm font-bold text-primary m-0">
+                        <i class="fa-solid fa-chair ml-1"></i> اختر رقم كرسيك على طاولة {{ $table->number }}:
+                    </label>
+                    <button type="button" wire:click="openCallModal"
+                            class="px-3.5 py-1.5 rounded-xl font-black text-xs text-white flex items-center gap-1.5 shadow-md shrink-0"
+                            style="background: linear-gradient(135deg, #ef4444, #b91c1c); border: 1px solid rgba(255,255,255,0.2);">
+                        <i class="fa-solid fa-bell fa-shake"></i>
+                        <span>نداء</span>
+                    </button>
+                </div>
                 <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     <button type="button"
                             wire:click="$set('selectedChairId', '')"
@@ -356,13 +364,19 @@
                                         class="w-full py-3.5 px-4 rounded-xl font-black text-sm text-black flex items-center justify-center gap-2 shadow-lg"
                                         style="background: linear-gradient(135deg, #d4af37, #b38b1d);">
                                     <i class="fa-solid fa-crown text-base"></i>
-                                    <span>هل أنت مشترك؟</span>
+                                    <span>دخول المشتركين</span>
                                 </button>
                                 <button type="button" wire:click="$set('hasTicketChoice', 'guest'); $set('ticketError', '')"
                                         class="w-full py-3.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-emerald-400/50 shadow-lg"
                                         style="background: linear-gradient(135deg, #10b981, #059669);">
                                     <i class="fa-solid fa-user-check text-base"></i>
-                                    <span>هل أنت ضيف؟</span>
+                                    <span>دخول الضيوف</span>
+                                </button>
+                                <button type="button" wire:click="openCallModal"
+                                        class="w-full py-3.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-red-400/50 shadow-lg"
+                                        style="background: linear-gradient(135deg, #ef4444, #b91c1c);">
+                                    <i class="fa-solid fa-bell text-base"></i>
+                                    <span>نداء</span>
                                 </button>
                             </div>
                             <button type="button" wire:click="$set('hasTicketChoice', null)" class="w-full mt-2 py-2 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">
@@ -408,6 +422,51 @@
                 </div>
             </div>
         @endif
+        {{-- Service Call (نداء) Modal --}}
+        @if($showCallModal)
+            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
+                <div class="bg-[#18181c] border border-red-500/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right">
+                    <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                        <h3 class="text-lg font-black text-red-400 m-0">
+                            <i class="fa-solid fa-bell ml-1"></i> نداء خدمة — طاولة {{ $table->number }}
+                        </h3>
+                        <button type="button" wire:click="$set('showCallModal', false)" class="text-gray-400 text-2xl leading-none">&times;</button>
+                    </div>
+
+                    @if($callSuccessMsg)
+                        <div class="text-center py-4 space-y-4">
+                            <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 text-2xl">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                            <p class="text-sm font-bold text-emerald-300">{{ $callSuccessMsg }}</p>
+                            <button type="button" wire:click="$set('showCallModal', false)" class="w-full py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                إغلاق
+                            </button>
+                        </div>
+                    @else
+                        <div class="space-y-3">
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" wire:click="$set('callMessage', 'نرجو إرسال ويتر للطاولة')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-gray-200 border border-white/15">طلب ويتر</button>
+                                <button type="button" wire:click="$set('callMessage', 'نرجو إحضار فحم إضافي')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-gray-200 border border-white/15">فحم إضافي</button>
+                                <button type="button" wire:click="$set('callMessage', 'نرجو إحضار الفاتورة')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs font-bold text-gray-200 border border-white/15">طلب الفاتورة</button>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-300 mb-1">اكتب طلبك أو سبب النداء *</label>
+                                <textarea wire:model="callMessage" rows="3" placeholder="مثال: نحتاج ويتر، فحم، ماء..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-400"></textarea>
+                                @error('callMessage') <span class="text-xs text-red-400 font-bold">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('showCallModal', false)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">إلغاء</button>
+                                <button type="button" wire:click="submitTableCall" class="flex-1 py-2.5 rounded-xl text-white font-black text-sm" style="background: linear-gradient(135deg, #ef4444, #b91c1c);">
+                                    <i class="fa-solid fa-paper-plane ml-1"></i> إرسال النداء الآن
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         {{-- Event Booking Modal --}}
         @if($showEventBookingModal)
             <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[110] flex items-center justify-center p-4">

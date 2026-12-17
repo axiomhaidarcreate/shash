@@ -541,6 +541,11 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <main>
+        @auth
+            @if(auth()->user()->hasAnyRole(['admin', 'order_staff', 'reception_staff']))
+                @livewire('table-call-alert-banner')
+            @endif
+        @endauth
         {{ $slot }}
     </main>
 

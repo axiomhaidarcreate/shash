@@ -573,6 +573,9 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <div class="main-content">
+        @hasanyrole('admin|order_staff|reception_staff')
+            @livewire('table-call-alert-banner')
+        @endhasanyrole
         @if(request()->routeIs('admin'))
             @livewire('admin.reminder-notification')
         @endif
