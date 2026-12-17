@@ -22,6 +22,9 @@
             <button onclick="document.getElementById('addResignationModal').classList.remove('hidden')" class="btn btn-danger">
                 <i class="fa-solid fa-user-minus"></i> استقالة
             </button>
+            <button onclick="openEmployeeMessageModal('all')" class="btn" style="background: rgba(37, 211, 102, 0.15); color: #25D366; border: 1px solid rgba(37, 211, 102, 0.4);">
+                <i class="fa-brands fa-whatsapp"></i> مراسلة الموظفين
+            </button>
             <a href="{{ route('hr.employees.create') }}" class="btn">
                 <i class="fa-solid fa-user-plus"></i> إضافة موظف
             </a>
@@ -190,6 +193,13 @@
                         </td>
                         <td style="text-align: center; white-space: nowrap;">
                             <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                                <!-- Message Button -->
+                                @if(!empty($employee->phone))
+                                <button type="button" onclick="openEmployeeMessageModal('single', {{ $employee->id }}, @js($employee->full_name_ar), @js($employee->phone))" class="btn btn-sm" title="إرسال رسالة ({{ $employee->phone }})" style="background: #25D366; color: #000; border: none; padding: 0.35rem 0.7rem; font-size: 0.82rem; min-height: unset; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 800;">
+                                    <i class="fa-brands fa-whatsapp"></i> رسالة
+                                </button>
+                                @endif
+
                                 <!-- Edit Button -->
                                 <a href="{{ route('hr.employees.edit', $employee) }}" class="btn btn-sm" title="تعديل" style="background: #2196F3; color: #fff; border: none; padding: 0.35rem 0.75rem; font-size: 0.82rem; min-height: unset; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 5px; text-decoration: none;">
                                     <i class="fa-solid fa-pen-to-square"></i> تعديل
@@ -353,6 +363,80 @@
             </div>
         </div>
     </div>
+
+    <!-- Send Message to Employees Modal -->
+    <div id="employeeMessageModal" class="fixed inset-0 z-50 hidden">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="document.getElementById('employeeMessageModal').classList.add('hidden')"></div>
+        <div class="fixed inset-0 overflow-y-auto">
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="card relative w-full max-w-lg shadow-2xl p-6" style="border-top: 3px solid #25D366;">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold" style="color: #25D366;">
+                            <i class="fa-brands fa-whatsapp"></i> <span id="empMsgModalTitle">مراسلة الموظفين</span>
+                        </h3>
+                        <button type="button" onclick="document.getElementById('employeeMessageModal').classList.add('hidden')" class="text-slate-400 text-2xl leading-none">&times;</button>
+                    </div>
+
+                    <form action="{{ route('hr.employees.sendMessage') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="target_type" id="empMsgTargetType" value="all">
+                        <input type="hidden" name="employee_id" id="empMsgEmployeeId" value="">
+
+                        <div class="mb-3" id="empMsgRecipientBox" style="padding: 8px 12px; border-radius: 8px; background: rgba(37,211,102,0.08); border: 1px solid rgba(37,211,102,0.3); font-size: 0.85rem;">
+                            الإرسال إلى: <strong id="empMsgRecipientLabel">جميع الموظفين النشطين</strong>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">قوالب سريعة</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                <button type="button" onclick="setEmpMsgTemplate('deduction')" class="btn btn-sm btn-outline" style="border-color: #ef5350; color: #ef5350;">إشعار خصمية</button>
+                                <button type="button" onclick="setEmpMsgTemplate('notice')" class="btn btn-sm btn-outline" style="border-color: #ffa726; color: #ffa726;">تنبيه إداري</button>
+                                <button type="button" onclick="setEmpMsgTemplate('meeting')" class="btn btn-sm btn-outline" style="border-color: #64b5f6; color: #64b5f6;">موعد اجتماع</button>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">نص الرسالة (يمكنك استخدام <code>{name}</code> لاسم الموظف)</label>
+                            <textarea name="message" id="empMsgTextarea" rows="4" required class="form-control" placeholder="اكتب نص الرسالة هنا..."></textarea>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button type="submit" class="btn flex-1" style="background: #25D366; color: #000; font-weight: 800;">
+                                <i class="fa-solid fa-paper-plane"></i> إرسال الرسالة الآن
+                            </button>
+                            <button type="button" onclick="document.getElementById('employeeMessageModal').classList.add('hidden')" class="btn btn-outline">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openEmployeeMessageModal(type, empId = '', empName = '', empPhone = '') {
+            document.getElementById('empMsgTargetType').value = type;
+            document.getElementById('empMsgEmployeeId').value = empId || '';
+            if (type === 'single') {
+                document.getElementById('empMsgModalTitle').textContent = 'إرسال رسالة إلى: ' + empName;
+                document.getElementById('empMsgRecipientLabel').textContent = empName + ' (' + empPhone + ')';
+            } else {
+                document.getElementById('empMsgModalTitle').textContent = 'مراسلة جميع الموظفين';
+                document.getElementById('empMsgRecipientLabel').textContent = 'جميع الموظفين النشطين المسجل لهم رقم جوال';
+            }
+            document.getElementById('employeeMessageModal').classList.remove('hidden');
+        }
+
+        function setEmpMsgTemplate(kind) {
+            const box = document.getElementById('empMsgTextarea');
+            if (kind === 'deduction') {
+                box.value = 'مرحباً {name}، نود إشعارك بتسجيل خصمية إدارية على راتبك. يرجى مراجعة الإدارة لمزيد من التفاصيل.';
+            } else if (kind === 'notice') {
+                box.value = 'مرحباً {name}، تنبيه إداري: يرجى الالتزام بمواعيد الحضور والانصراف والتعليمات المعتمدة.';
+            } else if (kind === 'meeting') {
+                box.value = 'مرحباً {name}، يرجى الحضور للاجتماع الإداري اليوم في الموعد المحدد.';
+            }
+        }
+    </script>
 
 </x-layouts.admin>
 

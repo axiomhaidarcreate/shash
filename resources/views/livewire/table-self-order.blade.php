@@ -84,23 +84,23 @@
                     }
                  }"
                  class="mb-4 rounded-2xl overflow-hidden border border-primary/50 shadow-xl bg-black/80 relative">
-                <div class="relative w-full h-72 sm:h-96 overflow-hidden">
+                <div class="relative w-full h-52 sm:h-64 overflow-hidden bg-black">
                     @foreach($animatedAds as $idx => $ad)
                         <div x-show="active === {{ $idx }}"
                              x-transition:enter="transition ease-out duration-500"
                              x-transition:enter-start="opacity-0 scale-95"
                              x-transition:enter-end="opacity-100 scale-100"
-                             class="absolute inset-0 w-full h-full">
+                             class="absolute inset-0 w-full h-full flex items-center justify-center bg-black">
                             @if(!empty($ad['link']))
-                                <a href="{{ $ad['link'] }}" target="_blank" rel="noopener noreferrer" class="block w-full h-full relative group">
+                                <a href="{{ $ad['link'] }}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full h-full relative group">
                                     @if(($ad['type'] ?? 'image') === 'video')
                                         <video src="{{ route('file.serve', ['path' => $ad['path']]) }}"
                                                autoplay muted loop playsinline
-                                               class="w-full h-full object-cover"></video>
+                                               class="w-full h-full object-contain"></video>
                                     @else
                                         <img src="{{ route('file.serve', ['path' => $ad['path']]) }}"
                                              alt="إعلان متحرك"
-                                             class="w-full h-full object-cover">
+                                             class="w-full h-full object-contain">
                                     @endif
                                     <span class="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/70 border border-primary/50 text-[11px] font-bold text-primary flex items-center gap-1">
                                         <i class="fa-solid fa-arrow-up-right-from-square"></i> اضغط للفتح
@@ -110,11 +110,11 @@
                                 @if(($ad['type'] ?? 'image') === 'video')
                                     <video src="{{ route('file.serve', ['path' => $ad['path']]) }}"
                                            autoplay muted loop playsinline
-                                           class="w-full h-full object-cover"></video>
+                                           class="w-full h-full object-contain"></video>
                                 @else
                                     <img src="{{ route('file.serve', ['path' => $ad['path']]) }}"
                                          alt="إعلان متحرك"
-                                         class="w-full h-full object-cover">
+                                         class="w-full h-full object-contain">
                                 @endif
                             @endif
                         </div>
@@ -348,20 +348,59 @@
                                 </button>
                             </div>
                         </div>
-                    @else
-                        <div class="space-y-4 text-center py-2">
-                            <div class="w-14 h-14 mx-auto rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center">
-                                <i class="fa-solid fa-bell-concierge text-2xl text-amber-400"></i>
-                            </div>
-                            <div class="text-sm font-bold text-amber-200 bg-amber-950/50 border border-amber-500/40 rounded-xl p-4 leading-relaxed">
-                                الرجاء طلب تذكرة دخول من الاستقبال أو اطلب الخدمة من الويتر
-                            </div>
-                            <div class="flex gap-2 pt-1">
-                                <button type="button" wire:click="$set('hasTicketChoice', null)" class="flex-1 py-2.5 rounded-xl bg-primary text-black text-sm font-black">
-                                    رجوع
+                    @elseif($hasTicketChoice === 'no')
+                        <div class="space-y-3 text-center py-1">
+                            <p class="text-sm text-gray-300 mb-3">اختر صفتك لإكمال الطلب:</p>
+                            <div class="grid grid-cols-1 gap-3">
+                                <button type="button" wire:click="$set('hasTicketChoice', 'subscriber'); $set('ticketError', '')"
+                                        class="w-full py-3.5 px-4 rounded-xl font-black text-sm text-black flex items-center justify-center gap-2 shadow-lg"
+                                        style="background: linear-gradient(135deg, #d4af37, #b38b1d);">
+                                    <i class="fa-solid fa-crown text-base"></i>
+                                    <span>هل أنت مشترك؟</span>
                                 </button>
-                                <button type="button" wire:click="$set('showTicketPrompt', false)" class="px-5 py-2.5 rounded-xl bg-white/10 text-gray-200 text-sm font-bold">
-                                    إغلاق
+                                <button type="button" wire:click="$set('hasTicketChoice', 'guest'); $set('ticketError', '')"
+                                        class="w-full py-3.5 px-4 rounded-xl font-black text-sm text-white flex items-center justify-center gap-2 border border-emerald-400/50 shadow-lg"
+                                        style="background: linear-gradient(135deg, #10b981, #059669);">
+                                    <i class="fa-solid fa-user-check text-base"></i>
+                                    <span>هل أنت ضيف؟</span>
+                                </button>
+                            </div>
+                            <button type="button" wire:click="$set('hasTicketChoice', null)" class="w-full mt-2 py-2 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">
+                                رجوع
+                            </button>
+                        </div>
+                    @elseif($hasTicketChoice === 'subscriber')
+                        <div class="space-y-3">
+                            <label class="block text-sm font-bold text-primary">أدخل رقم الاشتراك الخاص بك:</label>
+                            <input type="text" wire:model="subscriptionNumberInput" dir="ltr" placeholder="مثال: 123456" class="w-full bg-black/50 border border-primary/50 rounded-xl px-4 py-2.5 text-white text-center font-bold focus:outline-none">
+                            @if($ticketError)
+                                <div class="text-xs text-red-400 font-bold bg-red-950/60 border border-red-500/40 rounded-lg p-2">
+                                    {{ $ticketError }}
+                                </div>
+                            @endif
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('hasTicketChoice', 'no'); $set('ticketError', '')" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
+                                <button type="button" wire:click="submitWithSubscription" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                    تأكيد وإرسال بالاشتراك
+                                </button>
+                            </div>
+                        </div>
+                    @elseif($hasTicketChoice === 'guest')
+                        <div class="space-y-3">
+                            <label class="block text-sm font-bold text-emerald-300">اكتب اسمك (سيُرسل للمدير والاستقبال للموافقة):</label>
+                            <input type="text" wire:model="guestApprovalName" placeholder="اكتب اسمك الكامل..." class="w-full bg-black/50 border border-emerald-400/50 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-400">
+                            @if($ticketError)
+                                <div class="text-xs text-red-400 font-bold bg-red-950/60 border border-red-500/40 rounded-lg p-2">
+                                    {{ $ticketError }}
+                                </div>
+                            @endif
+                            <p class="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg p-2">
+                                سيصل طلبك للمدير والاستقبال، وبمجرد الموافقة سيتم تحضيره في المطبخ فوراً.
+                            </p>
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('hasTicketChoice', 'no'); $set('ticketError', '')" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
+                                <button type="button" wire:click="submitAsGuestForApproval" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white font-black text-sm">
+                                    إرسال للموافقة
                                 </button>
                             </div>
                         </div>

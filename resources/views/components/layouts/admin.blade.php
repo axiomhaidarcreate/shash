@@ -729,5 +729,6 @@
         initNotifications();
     </script>
     @include('components.pwa-prompt')
+    @include('components.system-shutdown-watcher')
 </body>
 </html>

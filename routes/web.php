@@ -11,6 +11,11 @@ use App\Livewire\DeliveryBoard;
 use App\Livewire\ReceptionBoard;
 use Illuminate\Support\Facades\Auth;
 
+Route::get('/system-status-ping', function () {
+    $isShutdown = \App\Models\Setting::where('key', 'system_shutdown')->value('value') === '1';
+    return response()->json(['shutdown' => $isShutdown]);
+})->name('system.status_ping');
+
 Route::get('/', function () {
     if (Auth::check()) {
         $user = Auth::user();
@@ -103,6 +108,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/dismissed', [\App\Http\Controllers\HR\EmployeeController::class, 'dismissed'])->name('dismissed');
             Route::get('/vacation', [\App\Http\Controllers\HR\EmployeeController::class, 'vacation'])->name('vacation');
             Route::get('/', [\App\Http\Controllers\HR\EmployeeController::class, 'index'])->name('index');
+            Route::post('/send-message', [\App\Http\Controllers\HR\EmployeeController::class, 'sendMessage'])->name('sendMessage');
             Route::get('/create', [\App\Http\Controllers\HR\EmployeeController::class, 'create'])->name('create');
             Route::post('/', [\App\Http\Controllers\HR\EmployeeController::class, 'store'])->name('store');
             Route::get('/{employee}/edit', [\App\Http\Controllers\HR\EmployeeController::class, 'edit'])->name('edit');

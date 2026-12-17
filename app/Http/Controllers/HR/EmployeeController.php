@@ -409,6 +409,56 @@ class EmployeeController extends Controller
         return view('hr.employees.print_contract', compact('employee', 'template', 'content'));
     }
 
+    public function sendMessage(Request $request)
+    {
+        $request->validate([
+            'target_type' => 'required|in:single,all',
+            'employee_id' => 'nullable|exists:employees,id',
+            'message'     => 'required|string|max:1500',
+        ]);
+
+        $msgText = trim($request->input('message'));
+        $employees = $request->input('target_type') === 'all'
+            ? Employee::where('is_active', true)->whereNotNull('phone')->where('phone', '!=', '')->get()
+            : Employee::where('id', $request->input('employee_id'))->get();
+
+        if ($employees->isEmpty()) {
+            return back()->with('info', 'لم يتم العثور على موظفين لديهم أرقام جوال مسجلة.');
+        }
+
+        $sent = 0;
+        $failed = 0;
+        $lastErr = '';
+
+        foreach ($employees as $emp) {
+            if (empty(trim((string)$emp->phone))) {
+                $failed++;
+                $lastErr = 'لا يوجد رقم جوال مسجل للموظف';
+                continue;
+            }
+            $personalMsg = str_replace(
+                ['{name}', '{code}'],
+                [$emp->full_name_ar ?: $emp->full_name, $emp->employee_code ?? ''],
+                $msgText
+            );
+            $res = \App\Services\MessagingService::send($emp->phone, $personalMsg);
+            if (!empty($res['success'])) {
+                $sent++;
+            } else {
+                $failed++;
+                $lastErr = $res['message'] ?? 'فشل الإرسال';
+            }
+        }
+
+        if ($sent > 0 && $failed === 0) {
+            return back()->with('success', "تم إرسال الرسالة بنجاح إلى {$sent} موظف.");
+        } elseif ($sent > 0) {
+            return back()->with('info', "تم إرسال {$sent} رسالة وفشل {$failed} ({$lastErr}).");
+        }
+
+        return back()->with('info', "تعذر الإرسال: {$lastErr}");
+    }
+
     private function clearEmployeeCache(): void
     {
         Cache::forget('employees_active_count');

@@ -33,8 +33,10 @@ class TableSelfOrder extends Component
 
     // Ticket Confirmation Popup
     public $showTicketPrompt = false;
-    public $hasTicketChoice = null; // null | 'yes' | 'no'
+    public $hasTicketChoice = null; // null | 'yes' | 'no' | 'subscriber' | 'guest'
     public $ticketBarcode = '';
+    public $subscriptionNumberInput = '';
+    public $guestApprovalName = '';
     public $ticketError = '';
 
     // Upcoming Events Carousel & Booking Modal
@@ -198,6 +200,8 @@ class TableSelfOrder extends Component
         }
         $this->hasTicketChoice = null;
         $this->ticketBarcode = '';
+        $this->subscriptionNumberInput = '';
+        $this->guestApprovalName = trim($this->guestName);
         $this->ticketError = '';
         $this->showTicketPrompt = true;
     }
@@ -277,11 +281,139 @@ class TableSelfOrder extends Component
         $this->orderSubmitted = true;
     }
 
+    public function submitWithSubscription()
+    {
+        $this->ticketError = '';
+        $subNum = trim($this->subscriptionNumberInput);
+        if ($subNum === '') {
+            $this->ticketError = 'يرجى إدخال رقم الاشتراك.';
+            return;
+        }
+
+        $customer = \App\Models\Customer::with('subscriptionPackage')
+            ->where('subscription_number', $subNum)
+            ->first();
+
+        if (!$customer) {
+            $this->ticketError = 'لم يتم العثور على مشترك بهذا الرقم.';
+            return;
+        }
+
+        if (!$customer->subscription_package_id || !$customer->subscription_end_date || $customer->subscription_end_date < now()->format('Y-m-d')) {
+            $this->ticketError = 'عذراً، اشتراكك منتهي أو غير مفعل حالياً.';
+            return;
+        }
+
+        $pkg = $customer->subscriptionPackage;
+        $today = now()->format('Y-m-d');
+        $usedToday = ($customer->last_subscription_usage_date === $today) ? (int)$customer->daily_subscription_usage_count : 0;
+        $dailyLimit = $pkg ? (int)($pkg->daily_limit ?? 1) : 1;
+
+        if ($dailyLimit > 0 && $usedToday >= $dailyLimit) {
+            $this->ticketError = "تم استهلاك الحد اليومي لاشتراكك اليوم ({$usedToday}/{$dailyLimit}).";
+            return;
+        }
+
+        $table = Table::findOrFail($this->tableId);
+        $batchId = (string) Str::uuid();
+        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+        $count = 0;
+
+        foreach ($this->cart as $item) {
+            $baseNote = trim((string)($item['notes'] ?? ''));
+            $fullNote = $baseNote ? ($baseNote . " | مشترك: {$subNum}") : "مشترك: {$subNum}";
+
+            Order::create([
+                'ticket_id' => null,
+                'customer_id' => $customer->id,
+                'table_id' => $table->id,
+                'chair_id' => $chairId,
+                'guest_name' => $customer->name,
+                'shisha_type' => $item['name'],
+                'quantity' => $item['quantity'],
+                'notes' => $fullNote,
+                'status' => 'pending',
+                'manager_approval_status' => 'approved',
+                'batch_id' => $batchId,
+                'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
+                'source' => 'qr_table',
+            ]);
+            $count++;
+        }
+
+        $customer->update([
+            'last_subscription_usage_date' => $today,
+            'daily_subscription_usage_count' => $usedToday + 1,
+        ]);
+
+        if ($chairId) {
+            Chair::where('id', $chairId)->update(['status' => 'occupied']);
+        }
+        if ($table->status === 'empty') {
+            $table->update(['status' => 'customer_seated']);
+        }
+
+        $this->submittedCount = $count;
+        $this->submittedMessage = "أهلاً بك {$customer->name}! تم إرسال ({$count} صنف) للمطبخ بنجاح عبر اشتراكك ({$subNum}).";
+        $this->cart = [];
+        $this->showTicketPrompt = false;
+        $this->orderSubmitted = true;
+    }
+
+    public function submitAsGuestForApproval()
+    {
+        $this->ticketError = '';
+        $name = trim($this->guestApprovalName ?: $this->guestName);
+        if ($name === '') {
+            $this->ticketError = 'يرجى كتابة اسمك لإرسال الطلب للموافقة.';
+            return;
+        }
+
+        $table = Table::findOrFail($this->tableId);
+        $batchId = (string) Str::uuid();
+        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+        $count = 0;
+
+        foreach ($this->cart as $item) {
+            $baseNote = trim((string)($item['notes'] ?? ''));
+            $fullNote = $baseNote ? ($baseNote . ' | ضيف - بانتظار الموافقة') : 'ضيف - بانتظار الموافقة';
+
+            Order::create([
+                'ticket_id' => null,
+                'table_id' => $table->id,
+                'chair_id' => $chairId,
+                'guest_name' => $name,
+                'shisha_type' => $item['name'],
+                'quantity' => $item['quantity'],
+                'notes' => $fullNote,
+                'status' => 'pending',
+                'manager_approval_status' => 'pending',
+                'batch_id' => $batchId,
+                'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
+                'source' => 'qr_table',
+            ]);
+            $count++;
+        }
+
+        if ($chairId) {
+            Chair::where('id', $chairId)->update(['status' => 'occupied']);
+        }
+        if ($table->status === 'empty') {
+            $table->update(['status' => 'customer_seated']);
+        }
+
+        $this->submittedCount = $count;
+        $this->submittedMessage = "تم إرسال طلبك ({$count} صنف) باسم «{$name}» إلى المدير والاستقبال للموافقة، وسيُجهز فور الاعتماد.";
+        $this->cart = [];
+        $this->showTicketPrompt = false;
+        $this->orderSubmitted = true;
+    }
+
     public function submitWithoutTicket()
     {
         $this->hasTicketChoice = 'no';
         $this->showTicketPrompt = true;
-        $this->ticketError = 'الرجاء طلب تذكرة دخول من الاستقبال أو اطلب الخدمة من الويتر.';
+        $this->ticketError = '';
         return;
     }
 

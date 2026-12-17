@@ -31,6 +31,7 @@ class CheckSystemShutdown
 
         // Always allow login/logout and static/PWA assets so system_power can sign in
         if (
+            $request->is('system-status-ping') ||
             $request->is('login') ||
             $request->is('logout') ||
             $request->is('manifest.json') ||
