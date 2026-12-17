@@ -419,6 +419,9 @@
                 <a href="{{ route('admin.guests') }}" class="sidebar-link {{ request()->routeIs('admin.guests') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-user-tie" style="color: var(--primary-color);"></i> الضيوف
                 </a>
+                <a href="{{ route('admin.table_calls') }}" class="sidebar-link {{ request()->routeIs('admin.table_calls') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-bell-concierge" style="color: #ef5350;"></i> متابعة النداءات
+                </a>
             </div>
             @endrole
 

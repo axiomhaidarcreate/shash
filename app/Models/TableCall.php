@@ -21,4 +21,14 @@ class TableCall extends Model
     protected $casts = [
         'handled_at' => 'datetime',
     ];
+
+    public function handledByUser()
+    {
+        return $this->belongsTo(User::class, 'handled_by');
+    }
+
+    public function table()
+    {
+        return $this->belongsTo(Table::class, 'table_id');
+    }
 }

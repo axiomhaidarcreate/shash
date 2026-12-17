@@ -76,6 +76,7 @@ Route::get('/event-booking/{id}/print', function ($id) {
 })->name('event-booking.print');
 Route::get('/event-order', \App\Livewire\EventSelfOrder::class)->name('event.self-order');
 Route::get('/table-order/{token}', \App\Livewire\TableSelfOrder::class)->name('table.self-order');
+Route::get('/calls-screen/{token}', \App\Livewire\TableCallsDisplay::class)->name('table_calls.display');
 
 Route::get('/login', Login::class)->name('login')->middleware('guest');
 
@@ -328,6 +329,7 @@ Route::middleware('auth')->group(function () {
         return back()->with('success', 'تم رفع الإعلان المتحرك بنجاح!');
     })->name('admin.table_qr.upload_animated_ads')->middleware('role:admin');
     Route::get('/admin/guests', \App\Livewire\Admin\GuestsBoard::class)->name('admin.guests')->middleware('role:admin');
+    Route::get('/admin/table-calls', \App\Livewire\Admin\TableCallsBoard::class)->name('admin.table_calls')->middleware('role:admin');
     Route::get('/guests', \App\Livewire\Admin\GuestsBoard::class)->name('guests.board')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
     Route::get('/invoice/guest-print-thermal', [\App\Http\Controllers\InvoiceController::class, 'guestPrintThermal'])->name('invoice.guestPrintThermal')->middleware('role:admin|reception_staff|greeting_staff|order_staff');
     Route::get('/tables-customers', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('tables_customers.board')->middleware('role:tables_customers_staff|admin|order_staff|reception_staff');
