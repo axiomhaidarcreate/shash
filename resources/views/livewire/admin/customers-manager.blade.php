@@ -630,6 +630,14 @@
                             </div>
                         @endif
 
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-info"><i class="fa-solid fa-image me-1"></i> إرفاق صورة مع الرسالة (اختياري — تصل للواتساب)</label>
+                            <input type="file" wire:model="broadcast_image_upload" accept="image/*" class="form-control">
+                            @if($broadcast_image_upload)
+                                <img src="{{ $broadcast_image_upload->temporaryUrl() }}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 10px; margin-top: 8px; border: 1px solid #d4af37;">
+                            @endif
+                        </div>
+
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" wire:model="broadcast_send_sms" id="broadcastSendSms">
                             <label class="form-check-label text-warning fw-bold" for="broadcastSendSms">
@@ -819,6 +827,14 @@
                                 @error('custom_message_customers') <span class="text-danger small">{{ $message }}</span> @enderror
                             </div>
                             
+                            <div class="mt-3">
+                                <label class="form-label fw-bold text-info"><i class="fa-solid fa-image me-1"></i> إرفاق صورة مع الرسالة (اختياري — تصل للواتساب)</label>
+                                <input type="file" wire:model="custom_image_upload" accept="image/*" class="form-control">
+                                @if($custom_image_upload)
+                                    <img src="{{ $custom_image_upload->temporaryUrl() }}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 10px; margin-top: 8px; border: 1px solid #d4af37;">
+                                @endif
+                            </div>
+
                             <div class="form-check mt-3">
                                 <input class="form-check-input" type="checkbox" wire:model="custom_send_sms" id="customSendSms">
                                 <label class="form-check-label text-warning fw-bold" for="customSendSms">

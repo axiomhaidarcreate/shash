@@ -43,30 +43,30 @@
         {{-- Chair & Guest Info Card --}}
         <div class="bg-secondary/85 border border-white/10 rounded-2xl p-4 mb-5">
             <div class="mb-3">
-                <div class="flex items-center justify-between gap-2 mb-2">
-                    <label class="block text-sm font-bold text-primary m-0">
-                        <i class="fa-solid fa-chair ml-1"></i> اختر رقم كرسيك على طاولة {{ $table->number }}:
-                    </label>
+                <label class="block text-sm font-bold text-primary mb-2">
+                    <i class="fa-solid fa-chair ml-1"></i> اختر رقم كرسيك على طاولة {{ $table->number }}:
+                </label>
+                <div class="flex items-stretch gap-2.5">
+                    <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <button type="button"
+                                wire:click="$set('selectedChairId', '')"
+                                class="py-2 px-2 rounded-xl text-xs font-bold border transition {{ $selectedChairId === '' ? 'bg-primary text-black border-primary' : 'bg-black/40 text-gray-300 border-white/10' }}">
+                            للطاولة كاملة
+                        </button>
+                        @foreach($table->chairs as $chair)
+                            <button type="button"
+                                    wire:click="$set('selectedChairId', '{{ $chair->id }}')"
+                                    class="py-2 px-2 rounded-xl text-xs font-bold border transition {{ (string)$selectedChairId === (string)$chair->id ? 'bg-primary text-black border-primary' : 'bg-black/40 text-gray-300 border-white/10' }}">
+                                كرسي {{ $chair->number }}
+                            </button>
+                        @endforeach
+                    </div>
                     <button type="button" wire:click="openCallModal"
-                            class="px-3.5 py-1.5 rounded-xl font-black text-xs text-white flex items-center gap-1.5 shadow-md shrink-0"
-                            style="background: linear-gradient(135deg, #ef4444, #b91c1c); border: 1px solid rgba(255,255,255,0.2);">
-                        <i class="fa-solid fa-bell fa-shake"></i>
+                            class="w-20 sm:w-24 rounded-2xl font-black text-sm text-white flex flex-col items-center justify-center gap-1.5 shadow-xl shrink-0 py-4 px-2"
+                            style="background: linear-gradient(180deg, #ef4444, #b91c1c); border: 1.5px solid rgba(255,255,255,0.25); min-height: 96px;">
+                        <i class="fa-solid fa-bell fa-shake text-xl"></i>
                         <span>نداء</span>
                     </button>
-                </div>
-                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                    <button type="button"
-                            wire:click="$set('selectedChairId', '')"
-                            class="py-2 px-2 rounded-xl text-xs font-bold border transition {{ $selectedChairId === '' ? 'bg-primary text-black border-primary' : 'bg-black/40 text-gray-300 border-white/10' }}">
-                        للطاولة كاملة
-                    </button>
-                    @foreach($table->chairs as $chair)
-                        <button type="button"
-                                wire:click="$set('selectedChairId', '{{ $chair->id }}')"
-                                class="py-2 px-2 rounded-xl text-xs font-bold border transition {{ (string)$selectedChairId === (string)$chair->id ? 'bg-primary text-black border-primary' : 'bg-black/40 text-gray-300 border-white/10' }}">
-                            كرسي {{ $chair->number }}
-                        </button>
-                    @endforeach
                 </div>
             </div>
 
@@ -385,13 +385,16 @@
                         </div>
                     @elseif($hasTicketChoice === 'subscriber')
                         <div class="space-y-3">
-                            <label class="block text-sm font-bold text-primary">أدخل رقم الاشتراك الخاص بك:</label>
-                            <input type="text" wire:model="subscriptionNumberInput" dir="ltr" placeholder="مثال: 123456" class="w-full bg-black/50 border border-primary/50 rounded-xl px-4 py-2.5 text-white text-center font-bold focus:outline-none">
+                            <label class="block text-sm font-bold text-primary">أدخل رقم جوالك المسجل في الاشتراك:</label>
+                            <input type="tel" wire:model="subscriptionPhoneInput" dir="ltr" placeholder="05XXXXXXXX" class="w-full bg-black/50 border border-primary/50 rounded-xl px-4 py-2.5 text-white text-center font-bold focus:outline-none">
                             @if($ticketError)
                                 <div class="text-xs text-red-400 font-bold bg-red-950/60 border border-red-500/40 rounded-lg p-2">
                                     {{ $ticketError }}
                                 </div>
                             @endif
+                            <p class="text-[11px] text-gray-400">
+                                سيتم التحقق من رقم جوالك وصلاحية باقتك وعدد الطلبات المسموح بها اليوم تلقائياً.
+                            </p>
                             <div class="flex gap-2 pt-2">
                                 <button type="button" wire:click="$set('hasTicketChoice', 'no'); $set('ticketError', '')" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع</button>
                                 <button type="button" wire:click="submitWithSubscription" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">

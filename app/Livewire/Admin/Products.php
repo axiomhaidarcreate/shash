@@ -293,6 +293,18 @@ class Products extends Component
         session()->flash('success', 'تم حذف المنتج.');
     }
 
+    public function toggleHideInQr($id)
+    {
+        $product = Product::find($id);
+        if ($product) {
+            $product->hide_in_qr = !$product->hide_in_qr;
+            $product->save();
+            session()->flash('success', $product->hide_in_qr
+                ? "تم إخفاء «{$product->name}» من شاشة طلبات العملاء (الباركود)."
+                : "تم إظهار «{$product->name}» في شاشة طلبات العملاء (الباركود).");
+        }
+    }
+
     // --- Dynamic Category Management ---
 
     public function addCategory()

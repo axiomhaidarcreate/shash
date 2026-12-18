@@ -411,6 +411,7 @@ class EmployeeController extends Controller
 
     public function sendMessage(Request $request)
     {
+        @set_time_limit(300);
         $request->validate([
             'target_type' => 'required|in:single,all',
             'employee_id' => 'nullable|exists:employees,id',

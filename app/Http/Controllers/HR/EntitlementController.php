@@ -312,9 +312,26 @@ class EntitlementController extends Controller
             $data['attachment'] = \App\Services\SupabaseStorageService::upload('attachments', $request->file('attachment'), 'entitlements');
         }
 
-        Entitlement::create($data);
+        $entitlement = Entitlement::create($data);
 
         $message = $request->type == 'deduction' ? 'تم إضافة الخصم بنجاح.' : 'تم إضافة الحافز بنجاح.';
+
+        if ($request->boolean('send_whatsapp')) {
+            $emp = Employee::find($request->employee_id);
+            if ($emp && !empty($emp->phone)) {
+                $empName = $emp->full_name_ar ?: $emp->full_name;
+                $label = $request->type == 'deduction' ? 'خصم إداري' : 'حافز مالي';
+                $waText = "مرحباً {$empName}، تم تسجيل {$label} ({$request->title}) بمبلغ " . number_format((float)$request->amount, 2) . " ر.س بتاريخ {$request->date}."
+                    . ($request->reason ? "\nالسبب: {$request->reason}" : '');
+                $waRes = \App\Services\MessagingService::send($emp->phone, $waText);
+                $message .= !empty($waRes['success'])
+                    ? ' وتم إرسال إشعار واتساب للموظف.'
+                    : ' (تنبيه واتساب: ' . ($waRes['message'] ?? 'تعذر الإرسال') . ')';
+            } else {
+                $message .= ' (لم يتم إرسال واتساب: لا يوجد رقم جوال مسجل للموظف).';
+            }
+        }
+
         return back()->with('success', $message);
     }
 

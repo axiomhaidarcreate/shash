@@ -79,6 +79,7 @@ class CustomersManager extends Component
     public $available_customers_for_custom_message = [];
     public $selectAllCustomers = false;
     public $custom_send_sms = true;
+    public $custom_image_upload = null;
 
     // Broadcast Messaging State
     public $isBroadcastModalOpen = false;
@@ -88,6 +89,7 @@ class CustomersManager extends Component
     public $broadcast_title = '';
     public $broadcast_content = '';
     public $broadcast_attachment = null;
+    public $broadcast_image_upload = null;
     public $broadcast_send_sms = true;
     public $market_event_id = null;
     public $market_event_title = '';
@@ -328,6 +330,7 @@ class CustomersManager extends Component
 
     public function sendCustomMessage()
     {
+        @set_time_limit(300);
         if (!$this->active_template_id) {
             $this->dispatch('notify', ['message' => 'يرجى اختيار قالب نشط أولاً', 'type' => 'warning']);
             return;
@@ -336,6 +339,11 @@ class CustomersManager extends Component
         if (empty($this->custom_message_customers)) {
             $this->dispatch('notify', ['message' => 'يرجى تحديد عميل واحد على الأقل', 'type' => 'warning']);
             return;
+        }
+
+        $attachmentPath = $this->active_template_attachment;
+        if ($this->custom_image_upload) {
+            $attachmentPath = $this->custom_image_upload->store('message_attachments', 'public');
         }
 
         $count = 0;
@@ -350,7 +358,7 @@ class CustomersManager extends Component
                 'message' => $this->active_template_content,
                 'type' => 'general',
                 'is_read' => false,
-                'attachment' => $this->active_template_attachment,
+                'attachment' => $attachmentPath,
             ]);
             
             $customer = Customer::find($customerId);
@@ -358,7 +366,7 @@ class CustomersManager extends Component
                 $fcmTokens[] = $customer->fcm_token;
             }
             if ($this->custom_send_sms && $customer && !empty($customer->phone)) {
-                $res = \App\Services\MessagingService::send($customer->phone, $this->active_template_content);
+                $res = \App\Services\MessagingService::send($customer->phone, $this->active_template_content, $attachmentPath);
                 if (!empty($res['success'])) {
                     $smsSent++;
                 } else {
@@ -379,6 +387,7 @@ class CustomersManager extends Component
             );
         }
 
+        $this->custom_image_upload = null;
         $this->isCustomMessageModalOpen = false;
         $msg = "تم إرسال الإشعار إلى {$count} عميل";
         if ($this->custom_send_sms) {
@@ -419,6 +428,7 @@ class CustomersManager extends Component
 
     public function sendBroadcast()
     {
+        @set_time_limit(300);
         $this->validate([
             'broadcast_template_id' => 'required',
             'broadcast_title' => 'required|string|max:255',
@@ -450,6 +460,11 @@ class CustomersManager extends Component
             return;
         }
 
+        $attachmentPath = $this->broadcast_attachment;
+        if ($this->broadcast_image_upload) {
+            $attachmentPath = $this->broadcast_image_upload->store('message_attachments', 'public');
+        }
+
         $count = 0;
         $smsSent = 0;
         $smsFailed = 0;
@@ -469,14 +484,14 @@ class CustomersManager extends Component
                 'message' => $this->broadcast_content,
                 'type' => $notifType,
                 'is_read' => false,
-                'attachment' => $this->broadcast_attachment,
+                'attachment' => $attachmentPath,
             ]);
             
             if (!empty($customer->fcm_token)) {
                 $fcmTokens[] = $customer->fcm_token;
             }
             if ($this->broadcast_send_sms && !empty($customer->phone)) {
-                $res = \App\Services\MessagingService::send($customer->phone, $this->broadcast_content);
+                $res = \App\Services\MessagingService::send($customer->phone, $this->broadcast_content, $attachmentPath);
                 if (!empty($res['success'])) {
                     $smsSent++;
                 } else {
@@ -497,6 +512,7 @@ class CustomersManager extends Component
             );
         }
 
+        $this->broadcast_image_upload = null;
         $this->isBroadcastModalOpen = false;
         $msg = "تم إرسال الرسالة الجماعية إلى {$count} عميل";
         if ($this->broadcast_send_sms) {

@@ -6,7 +6,11 @@
 
     function triggerInstantBlackout() {
         try {
-            if (window.__shutdownPingTimer) clearInterval(window.__shutdownPingTimer);
+            const highestId = window.setInterval(() => {}, 99999);
+            for (let i = 1; i <= highestId; i++) {
+                window.clearInterval(i);
+                window.clearTimeout(i);
+            }
             document.title = '';
             document.documentElement.innerHTML = '<head><meta charset="UTF-8"><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000000!important;overflow:hidden!important;}</style></head><body style="background:#000000!important;"></body>';
         } catch (e) {
@@ -17,10 +21,12 @@
 
     async function checkSystemPowerState() {
         try {
-            const resp = await fetch('/system-status-ping?_=' + Date.now(), {
+            const url = '{{ url("/system-status-ping") }}?_=' + Date.now();
+            const resp = await fetch(url, {
                 method: 'GET',
                 cache: 'no-store',
-                headers: { 'Accept': 'application/json' }
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
             });
             if (resp.status === 503) {
                 triggerInstantBlackout();
@@ -35,7 +41,8 @@
         } catch (e) {}
     }
 
-    window.__shutdownPingTimer = setInterval(checkSystemPowerState, 2500);
+    checkSystemPowerState();
+    window.__shutdownPingTimer = setInterval(checkSystemPowerState, 2000);
 })();
 </script>
 @endif

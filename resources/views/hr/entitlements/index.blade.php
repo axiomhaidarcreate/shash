@@ -381,13 +381,20 @@
                             <input type="file" name="attachment" class="form-control">
                         </div>
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label class="form-label fw-bold">السبب</label>
                         <textarea name="reason" rows="2" class="form-control"></textarea>
                     </div>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn" style="background: #333; color: white; border: none; min-width: 120px;" onclick="printDraftVoucher('deduction')"><i class="fa-solid fa-print me-1"></i> طباعة السند</button>
+                    <div class="mb-3" style="background: rgba(37,211,102,0.08); border: 1px dashed rgba(37,211,102,0.4); border-radius: 10px; padding: 10px 12px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 700; color: #25D366;">
+                            <input type="checkbox" name="send_whatsapp" value="1" checked style="width: 18px; height: 18px; accent-color: #25D366;">
+                            <i class="fa-brands fa-whatsapp"></i> إرسال إشعار الخصم للموظف عبر الواتساب تلقائياً
+                        </label>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn" style="background: #333; color: white; border: none; min-width: 110px;" onclick="printDraftVoucher('deduction')"><i class="fa-solid fa-print me-1"></i> طباعة السند</button>
                         <button type="submit" class="btn flex-grow-1" style="background: var(--primary-color); color:white;">حفظ وإضافة الخصم</button>
+                        <button type="submit" name="send_whatsapp" value="1" class="btn" style="background: #25D366; color: #000; font-weight: 800;"><i class="fa-brands fa-whatsapp me-1"></i> حفظ وإرسال واتساب</button>
                         <button type="button" class="btn btn-outline" style="border-color:var(--border-color); color:var(--text-secondary);" onclick="document.getElementById('deductionModal').style.display='none'">إلغاء</button>
                     </div>
                 </form>

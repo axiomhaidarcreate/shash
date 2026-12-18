@@ -389,7 +389,9 @@
                         <div class="mb-3">
                             <label class="form-label">قوالب سريعة</label>
                             <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                <button type="button" onclick="setEmpMsgTemplate('reminder')" class="btn btn-sm btn-outline" style="border-color: #d4af37; color: #d4af37;">تذكير</button>
                                 <button type="button" onclick="setEmpMsgTemplate('deduction')" class="btn btn-sm btn-outline" style="border-color: #ef5350; color: #ef5350;">إشعار خصمية</button>
+                                <button type="button" onclick="setEmpMsgTemplate('salary')" class="btn btn-sm btn-outline" style="border-color: #66bb6a; color: #66bb6a;">إشعار راتب</button>
                                 <button type="button" onclick="setEmpMsgTemplate('notice')" class="btn btn-sm btn-outline" style="border-color: #ffa726; color: #ffa726;">تنبيه إداري</button>
                                 <button type="button" onclick="setEmpMsgTemplate('meeting')" class="btn btn-sm btn-outline" style="border-color: #64b5f6; color: #64b5f6;">موعد اجتماع</button>
                             </div>
@@ -428,8 +430,12 @@
 
         function setEmpMsgTemplate(kind) {
             const box = document.getElementById('empMsgTextarea');
-            if (kind === 'deduction') {
+            if (kind === 'reminder') {
+                box.value = 'مرحباً {name}، تذكير إداري: نرجو متابعة المهام المطلوبة والالتزام بالتعليمات.';
+            } else if (kind === 'deduction') {
                 box.value = 'مرحباً {name}، نود إشعارك بتسجيل خصمية إدارية على راتبك. يرجى مراجعة الإدارة لمزيد من التفاصيل.';
+            } else if (kind === 'salary') {
+                box.value = 'مرحباً {name}، نود إشعارك بخصوص راتبك الشهري، يرجى مراجعة الإدارة أو كشف الحساب.';
             } else if (kind === 'notice') {
                 box.value = 'مرحباً {name}، تنبيه إداري: يرجى الالتزام بمواعيد الحضور والانصراف والتعليمات المعتمدة.';
             } else if (kind === 'meeting') {

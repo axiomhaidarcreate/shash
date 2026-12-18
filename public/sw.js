@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mars-lounge-v1';
+const CACHE_NAME = 'mars-lounge-v2';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -34,6 +34,11 @@ self.addEventListener('activate', (event) => {
 // Network first strategy
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const url = event.request.url;
+  if (url.includes('/system-status-ping') || url.includes('/livewire') || url.includes('/admin/system-shutdown')) {
+    return;
+  }
   
   if (!event.request.url.startsWith(self.location.origin) && 
       !event.request.url.includes('fonts.googleapis.com') &&

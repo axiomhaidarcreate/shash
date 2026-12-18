@@ -15,9 +15,14 @@ class MessagingService
      * @param string $message The message text to send
      * @return array ['success' => bool, 'message' => string]
      */
-    public static function send($phone, $message)
+    private static $cachedSettings = null;
+
+    public static function send($phone, $message, $imagePath = null)
     {
-        $settings = Setting::all()->pluck('value', 'key')->toArray();
+        if (self::$cachedSettings === null) {
+            self::$cachedSettings = Setting::all()->pluck('value', 'key')->toArray();
+        }
+        $settings = self::$cachedSettings;
         $isEnabled = ($settings['messaging_enabled'] ?? '0') == '1';
 
         if (!$isEnabled) {
@@ -39,6 +44,62 @@ class MessagingService
             $phone = '967' . $phone;
         }
 
+        // Resolve image attachment (if provided)
+        $imagePublicUrl = null;
+        $imageBase64 = null;
+        if (!empty($imagePath)) {
+            if (filter_var($imagePath, FILTER_VALIDATE_URL)) {
+                $imagePublicUrl = $imagePath;
+            } else {
+                $cleanRel = ltrim((string)$imagePath, '/');
+                $imagePublicUrl = url('/file-serve/' . $cleanRel);
+                $diskFile = storage_path('app/public/' . $cleanRel);
+                if (file_exists($diskFile)) {
+                    $imageBase64 = base64_encode(file_get_contents($diskFile));
+                }
+            }
+        }
+
+        // Dedicated UltraMsg (https://api.ultramsg.com) Support
+        if ($type === 'ultramsg') {
+            $instanceId = trim($settings['ultramsg_instance_id'] ?? '') ?: (string) env('WHATSAPP_INSTANCE_ID', '');
+            $token      = trim($settings['ultramsg_token'] ?? '') ?: (string) env('WHATSAPP_API_TOKEN', '');
+
+            if ($instanceId === '' || $token === '') {
+                return ['success' => false, 'message' => 'يرجى إدخال Instance ID و Token لمنصة UltraMsg في الإعدادات.'];
+            }
+
+            try {
+                if ($imageBase64 || $imagePublicUrl) {
+                    $response = Http::connectTimeout(5)->timeout(10)->asForm()->post("https://api.ultramsg.com/{$instanceId}/messages/image", [
+                        'token'   => $token,
+                        'to'      => '+' . ltrim($phone, '+'),
+                        'image'   => $imageBase64 ?: $imagePublicUrl,
+                        'caption' => $message,
+                    ]);
+                } else {
+                    $response = Http::connectTimeout(5)->timeout(8)->asForm()->post("https://api.ultramsg.com/{$instanceId}/messages/chat", [
+                        'token' => $token,
+                        'to'    => '+' . ltrim($phone, '+'),
+                        'body'  => $message,
+                    ]);
+                }
+
+                $decoded = $response->json();
+                $sentOk = $response->successful() && is_array($decoded) && (($decoded['sent'] ?? '') === 'true' || ($decoded['sent'] ?? false) === true || !empty($decoded['id']));
+                if ($sentOk) {
+                    return ['success' => true, 'message' => 'تم إرسال رسالة الواتساب عبر UltraMsg بنجاح.'];
+                }
+
+                $errMsg = is_array($decoded) ? ($decoded['error'] ?? $decoded['message'] ?? $response->body()) : $response->body();
+                Log::error('UltraMsg Error: ' . $errMsg);
+                return ['success' => false, 'message' => 'فشل الإرسال من UltraMsg: ' . ($errMsg ?: 'HTTP ' . $response->status())];
+            } catch (\Exception $e) {
+                Log::error('UltraMsg Exception: ' . $e->getMessage());
+                return ['success' => false, 'message' => 'فشل الاتصال بمنصة UltraMsg: ' . $e->getMessage()];
+            }
+        }
+
         // Dedicated ReWhats (https://rewhats.reit.sa) Support (REST API v1 & 4whats-style)
         if ($type === 'rewhats') {
             $rawBase = trim($settings['rewhats_base_url'] ?? '') ?: 'https://rewhats.reit.sa';
@@ -51,17 +112,22 @@ class MessagingService
 
             if ($apiKey !== '' && $token !== '') {
                 $contact = str_contains($phone, '@') ? $phone : ($phone . '@s.whatsapp.net');
+                $payload = [
+                    'contact' => $contact,
+                    'message' => $message,
+                ];
+                if ($imagePublicUrl) {
+                    $payload['media'] = $imagePublicUrl;
+                    $payload['image'] = $imagePublicUrl;
+                }
                 try {
-                    $response = Http::timeout(15)
+                    $response = Http::connectTimeout(5)->timeout(8)
                         ->withHeaders([
                             'X-Api-Key'    => $apiKey,
                             'Accept'       => 'application/json',
                             'Content-Type' => 'application/json',
                         ])
-                        ->post("{$baseUrl}/api/v1/send-message/{$token}", [
-                            'contact' => $contact,
-                            'message' => $message,
-                        ]);
+                        ->post("{$baseUrl}/api/v1/send-message/{$token}", $payload);
 
                     if ($response->successful()) {
                         return ['success' => true, 'message' => 'تم إرسال رسالة الواتساب عبر ReWhats بنجاح.'];
@@ -90,7 +156,7 @@ class MessagingService
             }
 
             try {
-                $response = Http::timeout(15)->get($sendMessageUrl, [
+                $response = Http::connectTimeout(5)->timeout(8)->get($sendMessageUrl, [
                     'instanceid' => $instanceId,
                     'token'      => $accessToken,
                     'phone'      => $phone,

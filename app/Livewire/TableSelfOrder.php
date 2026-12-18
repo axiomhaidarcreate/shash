@@ -35,7 +35,7 @@ class TableSelfOrder extends Component
     public $showTicketPrompt = false;
     public $hasTicketChoice = null; // null | 'yes' | 'no' | 'subscriber' | 'guest'
     public $ticketBarcode = '';
-    public $subscriptionNumberInput = '';
+    public $subscriptionPhoneInput = '';
     public $guestApprovalName = '';
     public $ticketError = '';
 
@@ -205,7 +205,7 @@ class TableSelfOrder extends Component
         }
         $this->hasTicketChoice = null;
         $this->ticketBarcode = '';
-        $this->subscriptionNumberInput = '';
+        $this->subscriptionPhoneInput = '';
         $this->guestApprovalName = trim($this->guestName);
         $this->ticketError = '';
         $this->showTicketPrompt = true;
@@ -289,18 +289,36 @@ class TableSelfOrder extends Component
     public function submitWithSubscription()
     {
         $this->ticketError = '';
-        $subNum = trim($this->subscriptionNumberInput);
-        if ($subNum === '') {
-            $this->ticketError = 'يرجى إدخال رقم الاشتراك.';
+        $rawPhone = preg_replace('/[^0-9]/', '', trim((string)$this->subscriptionPhoneInput));
+        if ($rawPhone === '') {
+            $this->ticketError = 'يرجى إدخال رقم الجوال المسجل في الاشتراك.';
             return;
         }
 
+        // Build candidate phone formats (05..., 9665..., 5..., 7..., 9677...)
+        $candidates = [$rawPhone, trim((string)$this->subscriptionPhoneInput)];
+        if (strlen($rawPhone) === 10 && str_starts_with($rawPhone, '05')) {
+            $candidates[] = '966' . substr($rawPhone, 1);
+            $candidates[] = substr($rawPhone, 1);
+        } elseif (strlen($rawPhone) === 12 && str_starts_with($rawPhone, '9665')) {
+            $candidates[] = '0' . substr($rawPhone, 3);
+            $candidates[] = substr($rawPhone, 3);
+        } elseif (strlen($rawPhone) === 9 && str_starts_with($rawPhone, '5')) {
+            $candidates[] = '0' . $rawPhone;
+            $candidates[] = '966' . $rawPhone;
+        } elseif (strlen($rawPhone) === 9 && str_starts_with($rawPhone, '7')) {
+            $candidates[] = '967' . $rawPhone;
+        } elseif (strlen($rawPhone) === 12 && str_starts_with($rawPhone, '9677')) {
+            $candidates[] = substr($rawPhone, 3);
+        }
+        $candidates = array_values(array_unique(array_filter($candidates)));
+
         $customer = \App\Models\Customer::with('subscriptionPackage')
-            ->where('subscription_number', $subNum)
+            ->whereIn('phone', $candidates)
             ->first();
 
         if (!$customer) {
-            $this->ticketError = 'لم يتم العثور على مشترك بهذا الرقم.';
+            $this->ticketError = 'لم يتم العثور على مشترك مسجل بهذا الرقم.';
             return;
         }
 
@@ -312,11 +330,19 @@ class TableSelfOrder extends Component
         $pkg = $customer->subscriptionPackage;
         $today = now()->format('Y-m-d');
         $usedToday = ($customer->last_subscription_usage_date === $today) ? (int)$customer->daily_subscription_usage_count : 0;
-        $dailyLimit = $pkg ? (int)($pkg->daily_limit ?? 1) : 1;
+        $dailyLimit = $pkg ? (int)($pkg->daily_order_limit ?? 1) : 1;
+        $totalCartQty = (int) collect($this->cart)->sum('quantity');
 
-        if ($dailyLimit > 0 && $usedToday >= $dailyLimit) {
-            $this->ticketError = "تم استهلاك الحد اليومي لاشتراكك اليوم ({$usedToday}/{$dailyLimit}).";
-            return;
+        if ($dailyLimit > 0) {
+            $remainingToday = max(0, $dailyLimit - $usedToday);
+            if ($remainingToday <= 0) {
+                $this->ticketError = "تم استهلاك كامل رصيدك اليومي ({$usedToday}/{$dailyLimit} طلبات اليوم).";
+                return;
+            }
+            if ($totalCartQty > $remainingToday) {
+                $this->ticketError = "عدد الطلبات المختارة ({$totalCartQty}) يتجاوز المتبقي من رصيدك اليوم ({$remainingToday} من أصل {$dailyLimit}). يرجى تقليل الكمية.";
+                return;
+            }
         }
 
         $table = Table::findOrFail($this->tableId);
@@ -326,7 +352,8 @@ class TableSelfOrder extends Component
 
         foreach ($this->cart as $item) {
             $baseNote = trim((string)($item['notes'] ?? ''));
-            $fullNote = $baseNote ? ($baseNote . " | مشترك: {$subNum}") : "مشترك: {$subNum}";
+            $subLabel = $customer->subscription_number ?: $customer->phone;
+            $fullNote = $baseNote ? ($baseNote . " | مشترك: {$subLabel}") : "مشترك: {$subLabel}";
 
             Order::create([
                 'ticket_id' => null,
@@ -348,7 +375,7 @@ class TableSelfOrder extends Component
 
         $customer->update([
             'last_subscription_usage_date' => $today,
-            'daily_subscription_usage_count' => $usedToday + 1,
+            'daily_subscription_usage_count' => $usedToday + $totalCartQty,
         ]);
 
         if ($chairId) {
@@ -358,8 +385,9 @@ class TableSelfOrder extends Component
             $table->update(['status' => 'customer_seated']);
         }
 
-        $this->submittedCount = $count;
-        $this->submittedMessage = "أهلاً بك {$customer->name}! تم إرسال ({$count} صنف) للمطبخ بنجاح عبر اشتراكك ({$subNum}).";
+        $newRemaining = $dailyLimit > 0 ? max(0, $dailyLimit - ($usedToday + $totalCartQty)) : 'غير محدود';
+        $this->submittedCount = $totalCartQty;
+        $this->submittedMessage = "أهلاً بك {$customer->name}! تم إرسال ({$totalCartQty}) طلب للمطبخ بنجاح عبر اشتراكك (المتبقي لك اليوم: {$newRemaining}).";
         $this->cart = [];
         $this->showTicketPrompt = false;
         $this->orderSubmitted = true;
@@ -603,13 +631,13 @@ class TableSelfOrder extends Component
 
         $visibleCategories = Category::where('is_visible', true)->orderBy('name')->pluck('name')->toArray();
 
-        $allActiveProducts = Product::where('is_active', true);
+        $allActiveProducts = Product::where('is_active', true)->where('hide_in_qr', false);
         if (!empty($visibleCategories)) {
             $allActiveProducts->whereIn('category', $visibleCategories);
         }
         $grouped = $allActiveProducts->orderBy('category')->orderBy('sort_order')->orderBy('name')->get()->groupBy('category');
 
-        $productsQuery = Product::where('is_active', true);
+        $productsQuery = Product::where('is_active', true)->where('hide_in_qr', false);
         if (!empty($visibleCategories)) {
             $productsQuery->whereIn('category', $visibleCategories);
         }

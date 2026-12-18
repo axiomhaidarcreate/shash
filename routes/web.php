@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Auth;
 
 Route::get('/system-status-ping', function () {
     $isShutdown = \App\Models\Setting::where('key', 'system_shutdown')->value('value') === '1';
-    return response()->json(['shutdown' => $isShutdown]);
+    return response()->json(['shutdown' => $isShutdown])
+        ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+        ->header('Pragma', 'no-cache');
 })->name('system.status_ping');
 
 Route::get('/', function () {

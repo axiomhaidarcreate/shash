@@ -327,6 +327,7 @@
                             <th style="text-align: center;">المتبقي</th>
                             <th style="text-align: center;">العدد المباع</th>
                             <th>المطبخ</th>
+                            <th style="text-align: center;">طلب العملاء (QR)</th>
                             <th style="width: 120px; text-align: center;">الإجراءات</th>
                         </tr>
                     </thead>
@@ -371,6 +372,14 @@
                             </td>
                             <td>
                                 <span class="badge" style="background: rgba(255,255,255,0.1);">{{ $product->target_kitchen }}</span>
+                            </td>
+                            <td style="text-align: center;">
+                                <button type="button" wire:click="toggleHideInQr({{ $product->id }})"
+                                        class="badge"
+                                        style="cursor: pointer; border: none; padding: 5px 10px; font-weight: 800; background: {{ $product->hide_in_qr ? 'rgba(244,67,54,0.18)' : 'rgba(76,175,80,0.18)' }}; color: {{ $product->hide_in_qr ? '#ef5350' : '#66bb6a' }};">
+                                    <i class="fa-solid {{ $product->hide_in_qr ? 'fa-eye-slash' : 'fa-eye' }}"></i>
+                                    {{ $product->hide_in_qr ? 'مخفي بالباركود' : 'ظاهر بالباركود' }}
+                                </button>
                             </td>
                             <td style="text-align: center;">
                                 <div style="display: flex; gap: 6px; white-space: nowrap; justify-content: center;">
