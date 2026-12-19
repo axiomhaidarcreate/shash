@@ -119,7 +119,36 @@ class LeaveRequestController extends Controller
                 ]);
             }
 
-            return back()->with('success', 'تم تحديث حالة الطلب بنجاح وتم إرسال إشعار للموظف.');
+            $waNote = '';
+            if ($employee && !empty(trim((string) $employee->phone))) {
+                $lt = mb_strtolower((string) ($leaveRequest->leave_type ?? ''));
+                $isWithdrawal = in_array($lt, ['withdrawal', 'سحب']) || str_contains($lt, 'سحب');
+                $isLoan = in_array($lt, ['advance', 'loan', 'قرض']) || str_contains($lt, 'قرض') || str_contains($lt, 'سلف');
+
+                if ($isWithdrawal || $isLoan) {
+                    $empName = $employee->full_name_ar ?: $employee->full_name;
+                    $typeLabel = $isWithdrawal ? 'سحب من الراتب' : 'سلفة / قرض';
+                    $statusLabel = $status === 'approved' ? 'تمت الموافقة والصرف' : 'تم الرفض';
+                    $amountVal = $leaveRequest->amount ?? 0;
+                    if (!$amountVal && preg_match('/بقيمة\s*([\d\.]+)/', (string) $leaveRequest->reason, $m)) {
+                        $amountVal = (float) $m[1];
+                    }
+
+                    $waText = "مرحباً {$empName}،\n"
+                        . "📌 إشعار {$typeLabel}\n"
+                        . "الحالة: {$statusLabel}\n"
+                        . ($amountVal > 0 ? "💵 المبلغ: " . number_format((float) $amountVal, 2) . " ر.س\n" : '')
+                        . ($leaveRequest->reason ? "📝 التفاصيل: {$leaveRequest->reason}\n" : '')
+                        . "📅 التاريخ: " . now()->format('Y-m-d');
+
+                    $waRes = \App\Services\MessagingService::send($employee->phone, $waText);
+                    $waNote = !empty($waRes['success'])
+                        ? ' وتم إرسال رسالة واتساب للموظف.'
+                        : ' (تعذر إرسال الواتساب: ' . ($waRes['message'] ?? 'خطأ') . ').';
+                }
+            }
+
+            return back()->with('success', 'تم تحديث حالة الطلب بنجاح وتم إرسال إشعار للموظف.' . $waNote);
         }
         return back()->with('error', 'حالة غير صالحة.');
     }

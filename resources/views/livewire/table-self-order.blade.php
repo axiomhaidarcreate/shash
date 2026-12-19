@@ -210,7 +210,7 @@
                 <div class="text-sm font-bold text-primary mb-3 flex items-center gap-2">
                     <i class="fa-solid fa-layer-group"></i> اختر التصنيف
                 </div>
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 10px;">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     @foreach($grouped as $cat => $items)
                         @php
                             $displayCatName = in_array($cat, ['معسل', 'الشيش', 'الشيشة']) ? 'الشيشة' : $cat;
@@ -241,14 +241,21 @@
                         @endphp
                         <button type="button"
                                 wire:click="selectCategory({{ json_encode($cat) }})"
-                                style="padding: 1.1rem 0.6rem; border-radius: 14px; font-weight: 800; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center; min-height: 112px; background: {{ $catBg }}; border: 1.5px solid {{ $catBorder }}; color: #fff; cursor: pointer; transition: transform 0.2s;">
-                            @if(!empty($categoryImages[$cat]))
-                                <img src="{{ route('file.serve', ['path' => $categoryImages[$cat]]) }}" alt="{{ $displayCatName }}" style="width: 62px; height: 62px; border-radius: 12px; object-fit: contain; background: rgba(255,255,255,0.06); padding: 3px;">
-                            @else
-                                <i class="{{ $catIcon }}" style="font-size: 1.55rem; color: {{ $catBorder }};"></i>
-                            @endif
-                            <span style="font-size: 0.92rem;">{{ $displayCatName }}</span>
-                            <span style="font-size: 0.72rem; color: #bbb;">{{ $items->count() }} صنف</span>
+                                style="padding: 0.85rem 1rem; border-radius: 16px; font-weight: 800; width: 100%; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; text-align: right; min-height: 102px; background: {{ $catBg }}; border: 1.5px solid {{ $catBorder }}; color: #fff; cursor: pointer; transition: transform 0.2s;">
+                            <div style="display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1;">
+                                @if(!empty($categoryImages[$cat]))
+                                    <img src="{{ route('file.serve', ['path' => $categoryImages[$cat]]) }}" alt="{{ $displayCatName }}" style="width: 82px; height: 82px; border-radius: 14px; object-fit: cover; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); flex-shrink: 0;">
+                                @else
+                                    <div style="width: 82px; height: 82px; border-radius: 14px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <i class="{{ $catIcon }}" style="font-size: 2rem; color: {{ $catBorder }};"></i>
+                                    </div>
+                                @endif
+                                <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                                    <span style="font-size: 1.08rem; font-weight: 900; line-height: 1.3; color: #fff;">{{ $displayCatName }}</span>
+                                    <span style="font-size: 0.8rem; color: #d4af37; font-weight: 700;">{{ $items->count() }} صنف</span>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-left" style="color: {{ $catBorder }}; font-size: 1rem; flex-shrink: 0;"></i>
                         </button>
                     @endforeach
                 </div>

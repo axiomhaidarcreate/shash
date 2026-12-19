@@ -195,7 +195,14 @@
                             <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
                                 <!-- Message Button -->
                                 @if(!empty($employee->phone))
-                                <button type="button" onclick="openEmployeeMessageModal('single', {{ $employee->id }}, @js($employee->full_name_ar), @js($employee->phone))" class="btn btn-sm" title="إرسال رسالة ({{ $employee->phone }})" style="background: #25D366; color: #000; border: none; padding: 0.35rem 0.7rem; font-size: 0.82rem; min-height: unset; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 800;">
+                                <button type="button"
+                                    class="btn btn-sm"
+                                    title="إرسال رسالة ({{ $employee->phone }})"
+                                    data-emp-id="{{ $employee->id }}"
+                                    data-emp-name="{{ e($employee->full_name_ar ?: $employee->full_name) }}"
+                                    data-emp-phone="{{ e($employee->phone) }}"
+                                    onclick="openEmployeeMessageModal('single', this.dataset.empId, this.dataset.empName, this.dataset.empPhone)"
+                                    style="background: #25D366; color: #000; border: none; padding: 0.35rem 0.7rem; font-size: 0.82rem; min-height: unset; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 800;">
                                     <i class="fa-brands fa-whatsapp"></i> رسالة
                                 </button>
                                 @endif
@@ -415,17 +422,27 @@
     </div>
 
     <script>
-        function openEmployeeMessageModal(type, empId = '', empName = '', empPhone = '') {
-            document.getElementById('empMsgTargetType').value = type;
-            document.getElementById('empMsgEmployeeId').value = empId || '';
+        function openEmployeeMessageModal(type, empId, empName, empPhone) {
+            empId = empId || '';
+            empName = empName || '';
+            empPhone = empPhone || '';
+            var targetInput = document.getElementById('empMsgTargetType');
+            var empInput = document.getElementById('empMsgEmployeeId');
+            var titleEl = document.getElementById('empMsgModalTitle');
+            var labelEl = document.getElementById('empMsgRecipientLabel');
+            var modalEl = document.getElementById('employeeMessageModal');
+            if (!modalEl) return;
+
+            if (targetInput) targetInput.value = type;
+            if (empInput) empInput.value = empId;
             if (type === 'single') {
-                document.getElementById('empMsgModalTitle').textContent = 'إرسال رسالة إلى: ' + empName;
-                document.getElementById('empMsgRecipientLabel').textContent = empName + ' (' + empPhone + ')';
+                if (titleEl) titleEl.textContent = 'إرسال رسالة إلى: ' + empName;
+                if (labelEl) labelEl.textContent = empName + ' (' + empPhone + ')';
             } else {
-                document.getElementById('empMsgModalTitle').textContent = 'مراسلة جميع الموظفين';
-                document.getElementById('empMsgRecipientLabel').textContent = 'جميع الموظفين النشطين المسجل لهم رقم جوال';
+                if (titleEl) titleEl.textContent = 'مراسلة جميع الموظفين';
+                if (labelEl) labelEl.textContent = 'جميع الموظفين النشطين المسجل لهم رقم جوال';
             }
-            document.getElementById('employeeMessageModal').classList.remove('hidden');
+            modalEl.classList.remove('hidden');
         }
 
         function setEmpMsgTemplate(kind) {

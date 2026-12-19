@@ -350,7 +350,13 @@ class PayrollController extends Controller
         self::syncPayrollToFirebase($payroll);
         self::zeroOutDeductions($payroll->employee_id);
 
-        return redirect()->back()->with('success', 'تم صرف الراتب وتغيير حالته إلى مدفوع بنجاح.');
+        $msg = 'تم صرف الراتب وتغيير حالته إلى مدفوع بنجاح.';
+        $waRes = self::sendPayrollWhatsApp($payroll);
+        if ($waRes) {
+            $msg .= $waRes;
+        }
+
+        return redirect()->back()->with('success', $msg);
     }
 
     public function confirmPayment(Payroll $payroll)
@@ -372,7 +378,43 @@ class PayrollController extends Controller
         self::syncPayrollToFirebase($payroll);
         self::zeroOutDeductions($payroll->employee_id);
 
-        return redirect()->back()->with('success', '✅ تم تأكيد صرف الراتب بنجاح بعد التحقق من التوقيع وبصمة الوجه.');
+        $msg = '✅ تم تأكيد صرف الراتب بنجاح بعد التحقق من التوقيع وبصمة الوجه.';
+        $waRes = self::sendPayrollWhatsApp($payroll);
+        if ($waRes) {
+            $msg .= $waRes;
+        }
+
+        return redirect()->back()->with('success', $msg);
+    }
+
+    protected static function sendPayrollWhatsApp(Payroll $payroll): string
+    {
+        try {
+            $emp = $payroll->employee ?? Employee::find($payroll->employee_id);
+            if (!$emp || empty(trim((string) $emp->phone))) {
+                return ' (تنبيه واتساب: لا يوجد رقم جوال مسجل للموظف).';
+            }
+
+            $empName = $emp->full_name_ar ?: $emp->full_name;
+            $month = $payroll->pay_period_month ?? now()->month;
+            $year = $payroll->pay_period_year ?? now()->year;
+            $net = number_format((float) ($payroll->net_salary ?? 0), 2);
+            $gross = number_format((float) ($payroll->base_salary ?? $emp->base_salary ?? 0), 2);
+
+            $text = "مرحباً {$empName}،\n"
+                . "✅ تم صرف راتبك لشهر {$month}/{$year}.\n"
+                . "💰 الراتب الأساسي: {$gross} ر.س\n"
+                . "💵 الصافي المصروف: {$net} ر.س\n"
+                . "📅 تاريخ الصرف: " . now()->format('Y-m-d');
+
+            $res = \App\Services\MessagingService::send($emp->phone, $text);
+            return !empty($res['success'])
+                ? ' وتم إرسال إشعار واتساب للموظف.'
+                : ' (تعذر إرسال الواتساب: ' . ($res['message'] ?? 'خطأ') . ').';
+        } catch (\Throwable $e) {
+            Log::warning('Payroll WhatsApp notification failed: ' . $e->getMessage());
+            return '';
+        }
     }
 
     protected static function zeroOutDeductions($employeeId): void
