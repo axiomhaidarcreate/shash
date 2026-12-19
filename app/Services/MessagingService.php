@@ -112,12 +112,16 @@ class MessagingService
 
             if ($apiKey !== '' && $token !== '') {
                 $contact = str_contains($phone, '@') ? $phone : ($phone . '@s.whatsapp.net');
+                $rewhatsMessage = $imagePublicUrl
+                    ? ($message . "\n\n🖼️ الصورة المرفقة:\n" . $imagePublicUrl)
+                    : $message;
                 $payload = [
                     'contact' => $contact,
-                    'message' => $message,
+                    'message' => $rewhatsMessage,
                 ];
                 if ($imagePublicUrl) {
                     $payload['media'] = $imagePublicUrl;
+                    $payload['media_url'] = $imagePublicUrl;
                     $payload['image'] = $imagePublicUrl;
                 }
                 try {

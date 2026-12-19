@@ -147,6 +147,7 @@
             <div class="form-group">
                 <label class="form-label">نوع المراسلة / المزود</label>
                 <select wire:model.live="messaging_type" class="form-control">
+                    <option value="ultramsg">واتساب UltraMsg (api.ultramsg.com)</option>
                     <option value="rewhats">واتساب ReWhats (rewhats.reit.sa REST API)</option>
                     <option value="sms_saudi">منصة SMS-Saudi (sms.sms-saudi.com)</option>
                     <option value="whatsapp">واتساب (رابط API مخصص)</option>
@@ -154,7 +155,48 @@
                 </select>
             </div>
 
-            @if($messaging_type === 'rewhats')
+            @if($messaging_type === 'ultramsg')
+                <div class="form-group">
+                    <label class="form-label">Instance ID (مثال: instance186683)</label>
+                    <input type="text" wire:model="ultramsg_instance_id" class="form-control" placeholder="instance186683" dir="ltr">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Token</label>
+                    <input type="text" wire:model="ultramsg_token" class="form-control" placeholder="Token" dir="ltr">
+                </div>
+                <div class="form-group" style="grid-column: span 2; background: rgba(37,211,102,0.06); border: 1px dashed rgba(37,211,102,0.4); border-radius: 10px; padding: 12px;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <span style="color: #25D366; font-weight: 800; font-size: 0.9rem;">
+                            <i class="fa-solid fa-qrcode"></i> ربط وفحص جلسة UltraMsg (QR Code & Status)
+                        </span>
+                        <button type="button" wire:click="fetchUltraMsgStatusAndQr" class="btn btn-sm" style="background: rgba(37,211,102,0.2); color: #25D366; border: 1px solid rgba(37,211,102,0.5); font-weight: 800;">
+                            <i class="fa-solid fa-rotate"></i> فحص الحالة / جلب QR
+                        </button>
+                    </div>
+                    @if($ultramsg_status)
+                        <div style="font-size: 0.85rem; font-weight: 800; color: #fff; margin-bottom: 8px;">{{ $ultramsg_status }}</div>
+                    @endif
+                    @if($ultramsg_qr_data)
+                        <div style="text-align: center; padding: 10px; background: #fff; border-radius: 10px; display: inline-block;">
+                            <img src="{{ $ultramsg_qr_data }}" alt="UltraMsg QR Code" style="width: 210px; height: 210px; display: block;">
+                        </div>
+                    @endif
+                    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
+                        <label class="form-label" style="color: #25D366;"><i class="fa-brands fa-whatsapp"></i> تجربة إرسال رسالة واتساب عبر UltraMsg الآن</label>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <input type="text" wire:model="sms_test_phone" class="form-control" placeholder="05XXXXXXXX" dir="ltr" style="max-width: 220px;">
+                            <button type="button" wire:click="sendTestSms" class="btn btn-sm" style="background: #25D366; color: #000; font-weight: 800;">
+                                <i class="fa-solid fa-paper-plane"></i> حفظ وإرسال تجربة
+                            </button>
+                        </div>
+                        @if($sms_test_result)
+                            <div style="margin-top: 8px; font-size: 0.85rem; font-weight: bold; color: {{ $sms_test_result['success'] ? '#66bb6a' : '#ef5350' }};">
+                                {{ $sms_test_result['message'] }}
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @elseif($messaging_type === 'rewhats')
                 <div class="form-group">
                     <label class="form-label">رابط المنصة (Base URL)</label>
                     <input type="url" wire:model="rewhats_base_url" class="form-control" placeholder="https://rewhats.reit.sa" dir="ltr">

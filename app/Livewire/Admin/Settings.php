@@ -53,6 +53,10 @@ class Settings extends Component
     public $rewhats_api_url = 'https://rewhats.reit.sa/api/sendMessage';
     public $rewhats_instance_id = '26082';
     public $rewhats_access_token = 'PpOdRlVgPeK9tifP6BQSEofWNbLArCsy2c4N6AHHsmbLG6WsUCyaGvhs8XhxsrD4htcPnK1Bzvk34UPX';
+    public $ultramsg_instance_id = '';
+    public $ultramsg_token = '';
+    public $ultramsg_status = null;
+    public $ultramsg_qr_data = null;
     public $sms_test_phone = '';
     public $sms_test_result = null;
 
@@ -90,6 +94,8 @@ class Settings extends Component
             : 'https://rewhats.reit.sa/api/sendMessage';
         $this->rewhats_instance_id = $settings['rewhats_instance_id'] ?? '26082';
         $this->rewhats_access_token = $settings['rewhats_access_token'] ?? 'PpOdRlVgPeK9tifP6BQSEofWNbLArCsy2c4N6AHHsmbLG6WsUCyaGvhs8XhxsrD4htcPnK1Bzvk34UPX';
+        $this->ultramsg_instance_id = $settings['ultramsg_instance_id'] ?? (string) env('WHATSAPP_INSTANCE_ID', '');
+        $this->ultramsg_token = $settings['ultramsg_token'] ?? (string) env('WHATSAPP_API_TOKEN', '');
 
         $this->whatsapp_welcome_template = $settings['whatsapp_welcome_template'] ?? '';
         $this->whatsapp_points_updated_template = $settings['whatsapp_points_updated_template'] ?? '';
@@ -399,6 +405,8 @@ class Settings extends Component
                 : 'https://rewhats.reit.sa/api/sendMessage',
             'rewhats_instance_id' => $this->rewhats_instance_id,
             'rewhats_access_token' => $this->rewhats_access_token,
+            'ultramsg_instance_id' => $this->ultramsg_instance_id,
+            'ultramsg_token' => $this->ultramsg_token,
             'whatsapp_welcome_template' => $this->whatsapp_welcome_template,
             'whatsapp_points_updated_template' => $this->whatsapp_points_updated_template,
             'whatsapp_reward_reached_template' => $this->whatsapp_reward_reached_template,
@@ -422,6 +430,48 @@ class Settings extends Component
             $this->sms_test_phone,
             'رسالة تجريبية من نظام ' . ($this->loungeName ?: 'مارس لاونج')
         );
+    }
+
+    public function fetchUltraMsgStatusAndQr()
+    {
+        $this->saveGeneralSettings();
+        $this->ultramsg_status = null;
+        $this->ultramsg_qr_data = null;
+
+        $instanceId = trim($this->ultramsg_instance_id);
+        $token = trim($this->ultramsg_token);
+        if ($instanceId === '' || $token === '') {
+            $this->ultramsg_status = 'يرجى إدخال Instance ID و Token أولاً.';
+            return;
+        }
+
+        try {
+            $statusResp = \Illuminate\Support\Facades\Http::timeout(12)->get("https://api.ultramsg.com/{$instanceId}/instance/status", [
+                'token' => $token,
+            ]);
+            $statusJson = $statusResp->json();
+            $accountStatus = $statusJson['status']['accountStatus']['status'] ?? ($statusJson['error'] ?? 'غير معروف');
+            $this->ultramsg_status = 'حالة الجلسة: ' . $accountStatus;
+
+            if ($accountStatus !== 'authenticated') {
+                $qrResp = \Illuminate\Support\Facades\Http::timeout(12)->get("https://api.ultramsg.com/{$instanceId}/instance/qrCode", [
+                    'token' => $token,
+                ]);
+                $contentType = (string) $qrResp->header('Content-Type');
+                if ($qrResp->successful()) {
+                    if (str_contains($contentType, 'image')) {
+                        $this->ultramsg_qr_data = 'data:' . $contentType . ';base64,' . base64_encode($qrResp->body());
+                    } else {
+                        $qrJson = $qrResp->json();
+                        if (!empty($qrJson['qrCode'])) {
+                            $this->ultramsg_qr_data = $qrJson['qrCode'];
+                        }
+                    }
+                }
+            }
+        } catch (\Exception $e) {
+            $this->ultramsg_status = 'خطأ في الاتصال بـ UltraMsg: ' . $e->getMessage();
+        }
     }
 
     public function startShiftManual(ShiftService $shiftService)
