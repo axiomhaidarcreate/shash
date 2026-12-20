@@ -82,6 +82,48 @@ Route::get('/calls-screen/{token}', \App\Livewire\TableCallsDisplay::class)->nam
 
 Route::get('/login', Login::class)->name('login')->middleware('guest');
 
+Route::get('/system-power', function () {
+    if (Auth::check() && Auth::user()->hasRole('system_power')) {
+        return app(\App\Livewire\SystemPowerBoard::class)->__invoke();
+    }
+    if (Auth::check()) {
+        Auth::logout();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
+    }
+    return view('system-power-login');
+})->name('system.power');
+
+Route::post('/system-power/login', function (\Illuminate\Http\Request $request) {
+    $credentials = $request->validate([
+        'email' => 'required|email',
+        'password' => 'required|string',
+    ]);
+
+    if (Auth::attempt($credentials, true)) {
+        $user = Auth::user();
+        if ($user && $user->hasRole('system_power')) {
+            $request->session()->regenerate();
+            return redirect()->route('system.power');
+        }
+        Auth::logout();
+    }
+
+    return back()->withInput($request->only('email'))
+        ->withErrors(['email' => 'بيانات الدخول غير صحيحة أو هذا الحساب لا يملك صلاحية التحكم الأعلى.']);
+})->name('system.power.login');
+
+Route::post('/system-power/toggle', function () {
+    abort_unless(Auth::check() && Auth::user()->hasRole('system_power'), 403);
+    $current = \App\Models\Setting::where('key', 'system_shutdown')->value('value') === '1';
+    $next = !$current;
+    \App\Models\Setting::updateOrCreate(['key' => 'system_shutdown'], ['value' => $next ? '1' : '0']);
+    return redirect()->route('system.power')->with('success', $next
+        ? 'تم إيقاف النظام بالكامل على جميع الحسابات بما فيها حساب المدير.'
+        : 'تم تشغيل النظام بالكامل — عادت جميع الحسابات والبيانات للعمل.'
+    );
+})->name('system.power.toggle');
+
 Route::middleware('auth')->group(function () {
     Route::post('/logout', function () {
         Auth::logout();
@@ -90,7 +132,6 @@ Route::middleware('auth')->group(function () {
         return redirect('/login');
     })->name('logout');
 
-    Route::get('/system-power', \App\Livewire\SystemPowerBoard::class)->name('system.power')->middleware('role:system_power');
     Route::post('/admin/system-shutdown', function (\Illuminate\Http\Request $request) {
         \App\Models\Setting::updateOrCreate(
             ['key' => 'system_shutdown'],
@@ -212,30 +253,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/products', \App\Livewire\Admin\Products::class)->name('admin.products')->middleware('role:admin');
     Route::get('/admin/employees', \App\Livewire\Admin\Employees::class)->name('admin.employees')->middleware('role:admin');
     Route::get('/admin/settings', \App\Livewire\Admin\Settings::class)->name('admin.settings')->middleware('role:admin');
-    Route::get('/admin/run-update', function () {
-        $output = [];
-        try {
-            if (function_exists('shell_exec')) {
-                $baseDir = base_path();
-                $gitPull = @shell_exec("cd \"{$baseDir}\" && git pull origin main 2>&1");
-                if ($gitPull) {
-                    $output[] = "=== Git Pull ===\n" . trim($gitPull);
-                }
-            }
-            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
-            $output[] = "=== Migrations ===\n" . (trim(\Illuminate\Support\Facades\Artisan::output()) ?: 'قاعدة البيانات محدثة بالكامل.');
-
-            \Illuminate\Support\Facades\Artisan::call('view:clear');
-            \Illuminate\Support\Facades\Artisan::call('cache:clear');
-            \Illuminate\Support\Facades\Artisan::call('config:clear');
-            \Illuminate\Support\Facades\Artisan::call('route:clear');
-            $output[] = "=== Cache ===\nتم مسح الكاش والواجهات والمسارات بنجاح.";
-
-            return response('<html lang="ar" dir="rtl"><body style="background:#0d0d0d;color:#66bb6a;font-family:Tajawal,sans-serif;padding:24px;"><h2>✅ تم تحديث النظام بنجاح</h2><pre dir="ltr" style="background:#18181c;color:#f0f0f0;padding:16px;border-radius:12px;border:1px solid #333;white-space:pre-wrap;">' . e(implode("\n\n", $output)) . '</pre></body></html>');
-        } catch (\Throwable $e) {
-            return response('<html lang="ar" dir="rtl"><body style="background:#0d0d0d;color:#ef5350;font-family:Tajawal,sans-serif;padding:24px;"><h2>❌ حدث خطأ أثناء التحديث</h2><pre dir="ltr" style="background:#18181c;color:#f0f0f0;padding:16px;border-radius:12px;border:1px solid #333;white-space:pre-wrap;">' . e($e->getMessage()) . '</pre></body></html>', 500);
-        }
-    })->name('admin.run_update')->middleware('role:admin|system_power');
     Route::get('/admin/site', \App\Livewire\Admin\SiteManager::class)->name('admin.site')->middleware('role:admin');
     Route::get('/admin/inventory', \App\Livewire\Admin\Inventory::class)->name('admin.inventory')->middleware('role:admin|inventory_staff');
     Route::get('/admin/physical-inventory', \App\Livewire\Admin\PhysicalInventoryManager::class)->name('admin.physical_inventory')->middleware('role:admin|inventory_staff');

@@ -22,20 +22,9 @@ class CheckSystemShutdown
             return $next($request);
         }
 
-        // If visiting /system-power while shut down:
-        // - if already signed in as system_power -> allow access
-        // - if signed in as any other role -> log out so login page opens cleanly
-        // - if guest -> redirect to /login
-        if ($request->is('system-power')) {
-            if (Auth::check() && Auth::user()->hasRole('system_power')) {
-                return $next($request);
-            }
-            if (Auth::check()) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-            }
-            return redirect()->route('login');
+        // Always allow /system-power and /system-power/* so the controller can render login or power board directly
+        if ($request->is('system-power') || $request->is('system-power/*')) {
+            return $next($request);
         }
 
         // If visiting /login while shut down as any user other than system_power, log them out so /login renders cleanly

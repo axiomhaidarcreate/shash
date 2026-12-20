@@ -21,24 +21,22 @@
             </div>
         @endif
 
-        <div>
+        <form action="{{ route('system.power.toggle') }}" method="POST" @if(!$systemShutdown) onsubmit="return confirm('هل أنت متأكد من إيقاف النظام كلياً على الجميع بما فيهم المدير؟');" @endif>
+            @csrf
             @if($systemShutdown)
-                <button type="button"
-                        wire:click="toggleSystemShutdown"
+                <button type="submit"
                         class="w-full py-3.5 rounded-2xl font-black text-base text-white shadow-lg cursor-pointer"
                         style="background: linear-gradient(135deg, #10b981, #059669);">
                     <i class="fa-solid fa-play ml-1"></i> تشغيل النظام الآن
                 </button>
             @else
-                <button type="button"
-                        wire:click="toggleSystemShutdown"
-                        wire:confirm="هل أنت متأكد من إيقاف النظام كلياً على الجميع بما فيهم المدير؟"
+                <button type="submit"
                         class="w-full py-3.5 rounded-2xl font-black text-base text-white shadow-lg cursor-pointer"
                         style="background: linear-gradient(135deg, #ef4444, #b91c1c);">
                     <i class="fa-solid fa-power-off ml-1"></i> إيقاف النظام كلياً
                 </button>
             @endif
-        </div>
+        </form>
 
         <form action="{{ route('logout') }}" method="POST" class="pt-2 border-t border-white/10">
             @csrf
