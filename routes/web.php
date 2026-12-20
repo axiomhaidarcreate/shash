@@ -212,6 +212,30 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/products', \App\Livewire\Admin\Products::class)->name('admin.products')->middleware('role:admin');
     Route::get('/admin/employees', \App\Livewire\Admin\Employees::class)->name('admin.employees')->middleware('role:admin');
     Route::get('/admin/settings', \App\Livewire\Admin\Settings::class)->name('admin.settings')->middleware('role:admin');
+    Route::get('/admin/run-update', function () {
+        $output = [];
+        try {
+            if (function_exists('shell_exec')) {
+                $baseDir = base_path();
+                $gitPull = @shell_exec("cd \"{$baseDir}\" && git pull origin main 2>&1");
+                if ($gitPull) {
+                    $output[] = "=== Git Pull ===\n" . trim($gitPull);
+                }
+            }
+            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+            $output[] = "=== Migrations ===\n" . (trim(\Illuminate\Support\Facades\Artisan::output()) ?: 'قاعدة البيانات محدثة بالكامل.');
+
+            \Illuminate\Support\Facades\Artisan::call('view:clear');
+            \Illuminate\Support\Facades\Artisan::call('cache:clear');
+            \Illuminate\Support\Facades\Artisan::call('config:clear');
+            \Illuminate\Support\Facades\Artisan::call('route:clear');
+            $output[] = "=== Cache ===\nتم مسح الكاش والواجهات والمسارات بنجاح.";
+
+            return response('<html lang="ar" dir="rtl"><body style="background:#0d0d0d;color:#66bb6a;font-family:Tajawal,sans-serif;padding:24px;"><h2>✅ تم تحديث النظام بنجاح</h2><pre dir="ltr" style="background:#18181c;color:#f0f0f0;padding:16px;border-radius:12px;border:1px solid #333;white-space:pre-wrap;">' . e(implode("\n\n", $output)) . '</pre></body></html>');
+        } catch (\Throwable $e) {
+            return response('<html lang="ar" dir="rtl"><body style="background:#0d0d0d;color:#ef5350;font-family:Tajawal,sans-serif;padding:24px;"><h2>❌ حدث خطأ أثناء التحديث</h2><pre dir="ltr" style="background:#18181c;color:#f0f0f0;padding:16px;border-radius:12px;border:1px solid #333;white-space:pre-wrap;">' . e($e->getMessage()) . '</pre></body></html>', 500);
+        }
+    })->name('admin.run_update')->middleware('role:admin|system_power');
     Route::get('/admin/site', \App\Livewire\Admin\SiteManager::class)->name('admin.site')->middleware('role:admin');
     Route::get('/admin/inventory', \App\Livewire\Admin\Inventory::class)->name('admin.inventory')->middleware('role:admin|inventory_staff');
     Route::get('/admin/physical-inventory', \App\Livewire\Admin\PhysicalInventoryManager::class)->name('admin.physical_inventory')->middleware('role:admin|inventory_staff');
