@@ -177,6 +177,22 @@
             </div>
             <i class="fa-solid fa-gift" style="font-size: 1.5rem; color: #ffa726;"></i>
         </div>
+        @if(auth()->user()->hasRole('admin'))
+        <div class="gb-stat-card" style="border-color: rgba(76,175,80,0.35);">
+            <div>
+                <div style="color: #888; font-size: 0.8rem;">مجموع مبلغ الطلبات</div>
+                <div style="font-size: 1.35rem; font-weight: 900; color: #81c784;" dir="ltr">{{ number_format($totalOrdersAmount, 2) }} <span style="font-size: 0.8rem;">ر.س</span></div>
+            </div>
+            <i class="fa-solid fa-money-bill-wave" style="font-size: 1.5rem; color: #81c784;"></i>
+        </div>
+        <div class="gb-stat-card" style="border-color: rgba(255,152,0,0.35);">
+            <div>
+                <div style="color: #888; font-size: 0.8rem;">مجموع مبلغ التحايا</div>
+                <div style="font-size: 1.35rem; font-weight: 900; color: #ffb74d;" dir="ltr">{{ number_format($totalGreetingsAmount, 2) }} <span style="font-size: 0.8rem;">ر.س</span></div>
+            </div>
+            <i class="fa-solid fa-coins" style="font-size: 1.5rem; color: #ffb74d;"></i>
+        </div>
+        @endif
     </div>
 
     {{-- TOP FILTERS BAR --}}

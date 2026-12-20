@@ -481,6 +481,8 @@ class GuestsBoard extends Component
         $totalOrdersCount = $guestCards->sum('orders_count');
         $totalItemsQty = $guestCards->sum('total_qty');
         $totalGreetingsSum = $guestCards->sum('total_greetings');
+        $totalOrdersAmount = (float) $guestCards->sum('orders_total');
+        $totalGreetingsAmount = (float) $guestCards->sum('greetings_amount');
 
         $layout = Auth::user()->hasRole('admin')
             ? 'components.layouts.admin'
@@ -493,6 +495,8 @@ class GuestsBoard extends Component
             'totalOrdersCount' => $totalOrdersCount,
             'totalItemsQty' => $totalItemsQty,
             'totalGreetingsSum' => $totalGreetingsSum,
+            'totalOrdersAmount' => $totalOrdersAmount,
+            'totalGreetingsAmount' => $totalGreetingsAmount,
             'kitchens' => $kitchens,
             'tablesList' => $tablesList,
             'availableChairs' => $availableChairs,

@@ -112,26 +112,53 @@ class MessagingService
 
             if ($apiKey !== '' && $token !== '') {
                 $contact = str_contains($phone, '@') ? $phone : ($phone . '@s.whatsapp.net');
-                $rewhatsMessage = $imagePublicUrl
-                    ? ($message . "\n\n🖼️ الصورة المرفقة:\n" . $imagePublicUrl)
-                    : $message;
-                $payload = [
-                    'contact' => $contact,
-                    'message' => $rewhatsMessage,
-                ];
-                if ($imagePublicUrl) {
-                    $payload['media'] = $imagePublicUrl;
-                    $payload['media_url'] = $imagePublicUrl;
-                    $payload['image'] = $imagePublicUrl;
-                }
                 try {
-                    $response = Http::connectTimeout(5)->timeout(8)
-                        ->withHeaders([
-                            'X-Api-Key'    => $apiKey,
-                            'Accept'       => 'application/json',
-                            'Content-Type' => 'application/json',
-                        ])
-                        ->post("{$baseUrl}/api/v1/send-message/{$token}", $payload);
+                    if (!empty($imagePath) && !filter_var($imagePath, FILTER_VALIDATE_URL)) {
+                        $diskFile = storage_path('app/public/' . ltrim((string)$imagePath, '/'));
+                        if (file_exists($diskFile)) {
+                            $response = Http::connectTimeout(5)->timeout(12)
+                                ->withHeaders([
+                                    'X-Api-Key' => $apiKey,
+                                    'Accept'    => 'application/json',
+                                ])
+                                ->attach('file', file_get_contents($diskFile), basename($diskFile))
+                                ->attach('image', file_get_contents($diskFile), basename($diskFile))
+                                ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                    'contact' => $contact,
+                                    'message' => $message,
+                                    'caption' => $message,
+                                    'media'   => $imagePublicUrl,
+                                    'image'   => $imagePublicUrl,
+                                ]);
+                        } else {
+                            $response = Http::connectTimeout(5)->timeout(8)
+                                ->withHeaders([
+                                    'X-Api-Key'    => $apiKey,
+                                    'Accept'       => 'application/json',
+                                    'Content-Type' => 'application/json',
+                                ])
+                                ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                    'contact' => $contact,
+                                    'message' => $message,
+                                ]);
+                        }
+                    } else {
+                        $payload = [
+                            'contact' => $contact,
+                            'message' => $message,
+                        ];
+                        if ($imagePublicUrl) {
+                            $payload['media'] = $imagePublicUrl;
+                            $payload['image'] = $imagePublicUrl;
+                        }
+                        $response = Http::connectTimeout(5)->timeout(8)
+                            ->withHeaders([
+                                'X-Api-Key'    => $apiKey,
+                                'Accept'       => 'application/json',
+                                'Content-Type' => 'application/json',
+                            ])
+                            ->post("{$baseUrl}/api/v1/send-message/{$token}", $payload);
+                    }
 
                     if ($response->successful()) {
                         return ['success' => true, 'message' => 'تم إرسال رسالة الواتساب عبر ReWhats بنجاح.'];
