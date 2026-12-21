@@ -303,6 +303,7 @@ class CustomersManager extends Component
         $this->custom_message_customers = [];
         $this->available_customers_for_custom_message = [];
         $this->selectAllCustomers = false;
+        $this->custom_image_upload = null;
     }
 
     public function updatedCustomMessageNationality()
@@ -341,7 +342,11 @@ class CustomersManager extends Component
             return;
         }
 
-        $attachmentPath = $this->active_template_attachment;
+        $this->validate([
+            'custom_image_upload' => 'nullable|image|max:5120',
+        ]);
+
+        $attachmentPath = $this->active_template_attachment ?: null;
         if ($this->custom_image_upload) {
             $attachmentPath = $this->custom_image_upload->store('message_attachments', 'public');
         }

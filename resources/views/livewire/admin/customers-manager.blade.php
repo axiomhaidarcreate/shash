@@ -815,8 +815,8 @@
                                 </div>
                                 <div class="border rounded p-2" style="max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.2);">
                                     @foreach($available_customers_for_custom_message as $customer)
-                                        <div class="form-check mb-2 pb-2 border-bottom border-secondary">
-                                            <input class="form-check-input" type="checkbox" wire:model="custom_message_customers" value="{{ $customer['id'] }}" id="cust_{{ $customer['id'] }}">
+                                        <div class="form-check mb-2 pb-2 border-bottom border-secondary" wire:key="custom-cust-{{ $customer['id'] }}">
+                                            <input class="form-check-input" type="checkbox" wire:model.live="custom_message_customers" value="{{ $customer['id'] }}" id="cust_{{ $customer['id'] }}">
                                             <label class="form-check-label d-flex align-items-center" for="cust_{{ $customer['id'] }}">
                                                 <span class="fw-bold me-2">{{ $customer['name'] }}</span>
                                                 <span class="badge bg-secondary ms-auto" dir="ltr">{{ $customer['phone'] }}</span>
@@ -830,8 +830,15 @@
                             <div class="mt-3">
                                 <label class="form-label fw-bold text-info"><i class="fa-solid fa-image me-1"></i> إرفاق صورة مع الرسالة (اختياري — تصل للواتساب)</label>
                                 <input type="file" wire:model="custom_image_upload" accept="image/*" class="form-control">
+                                <div wire:loading wire:target="custom_image_upload" class="small text-warning mt-1">
+                                    <i class="fa-solid fa-spinner fa-spin me-1"></i> جاري رفع الصورة، يرجى الانتظار قبل الإرسال...
+                                </div>
+                                @error('custom_image_upload') <span class="text-danger small d-block mt-1">{{ $message }}</span> @enderror
                                 @if($custom_image_upload)
-                                    <img src="{{ $custom_image_upload->temporaryUrl() }}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 10px; margin-top: 8px; border: 1px solid #d4af37;">
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <img src="{{ $custom_image_upload->temporaryUrl() }}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid #d4af37;">
+                                        <span class="badge bg-success">تم تجهيز الصورة للإرسال</span>
+                                    </div>
                                 @endif
                             </div>
 
@@ -844,8 +851,13 @@
 
                             <div class="d-flex justify-content-end mt-4 pt-3 border-top">
                                 <button type="button" class="btn btn-secondary me-2" wire:click="$set('isCustomMessageModalOpen', false)">إلغاء</button>
-                                <button type="button" class="btn btn-success px-4" wire:click="sendCustomMessage">
-                                    <i class="fa-solid fa-paper-plane me-1"></i> إرسال إلى ({{ count($custom_message_customers) }}) عميل
+                                <button type="button" class="btn btn-success px-4" wire:click="sendCustomMessage" wire:loading.attr="disabled" wire:target="custom_image_upload,sendCustomMessage">
+                                    <span wire:loading.remove wire:target="custom_image_upload,sendCustomMessage">
+                                        <i class="fa-solid fa-paper-plane me-1"></i> إرسال إلى ({{ count($custom_message_customers) }}) عميل
+                                    </span>
+                                    <span wire:loading wire:target="custom_image_upload,sendCustomMessage">
+                                        <i class="fa-solid fa-spinner fa-spin me-1"></i> جاري المعالجة والإرسال...
+                                    </span>
                                 </button>
                             </div>
                         @elseif($custom_message_nationality)
