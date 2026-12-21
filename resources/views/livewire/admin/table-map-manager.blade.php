@@ -200,6 +200,15 @@
                 <input type="text" id="inspector-label-input" class="form-control" style="width: 110px; min-height: 34px; padding: 4px 8px; font-size: 0.9rem;" oninput="updateSelectedLabel(this.value)">
             </div>
 
+            <div id="inspector-size-controls" style="display: none; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="font-size: 0.82rem; color: #ccc;">العرض:</label>
+                <input type="range" id="inspector-width-range" min="140" max="1650" step="5" value="900" oninput="setStageSize('width', this.value)" style="width: 100px; accent-color: #ff6a00;">
+                <span id="inspector-width-val" style="font-size: 0.8rem; color: #ff9800; min-width: 36px;">900</span>
+                <label style="font-size: 0.82rem; color: #ccc;">الارتفاع:</label>
+                <input type="range" id="inspector-height-range" min="50" max="500" step="5" value="110" oninput="setStageSize('height', this.value)" style="width: 90px; accent-color: #ff6a00;">
+                <span id="inspector-height-val" style="font-size: 0.8rem; color: #ff9800; min-width: 32px;">110</span>
+            </div>
+
             <div id="inspector-rotation-controls" style="display: none; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <label style="font-size: 0.82rem; color: #ccc;">التدوير:</label>
                 <button type="button" onclick="rotateSelected(-15)" class="btn btn-sm" style="background: #2a2a2a; color: #fff; min-height: 32px; padding: 2px 10px;">-15°</button>
@@ -333,24 +342,31 @@
                 svg.setAttribute('viewBox', `0 80 ${cw} ${ch}`);
                 svg.innerHTML = '';
 
-                // 1. Stage
+                // 1. Stage (centered transform for smooth rotation & corner resizing)
                 const st = mapData.stage;
+                const sw = parseFloat(st.width) || 900;
+                const sh = parseFloat(st.height) || 110;
+                const srot = parseFloat(st.rotation) || 0;
+                const scx = (parseFloat(st.x) || 450) + sw / 2;
+                const scy = (parseFloat(st.y) || 110) + sh / 2;
+                const isStageSel = selected && selected.type === 'stage';
+
                 const stageG = createEl('g', {
                     class: 'map-draggable',
-                    transform: `translate(${st.x}, ${st.y})`
+                    transform: `translate(${scx}, ${scy}) rotate(${srot})`
                 });
                 const stageRect = createEl('rect', {
-                    x: 0, y: 0, width: st.width, height: st.height, rx: st.height / 2,
+                    x: -sw / 2, y: -sh / 2, width: sw, height: sh, rx: Math.min(sw, sh) / 2,
                     fill: '#ff6a00',
-                    stroke: selected && selected.type === 'stage' ? '#00ff3c' : 'none',
+                    stroke: isStageSel ? '#00ff3c' : 'none',
                     'stroke-width': 3
                 });
                 const stageText = createEl('text', {
-                    x: st.width / 2, y: st.height / 2,
+                    x: 0, y: 0,
                     'text-anchor': 'middle',
                     'dominant-baseline': 'central',
                     fill: '#ffffff',
-                    'font-size': '34',
+                    'font-size': Math.max(18, Math.min(46, Math.round(sh * 0.34))),
                     'font-weight': '800',
                     'font-family': 'Tajawal, sans-serif',
                     'pointer-events': 'none'
@@ -360,6 +376,48 @@
                 stageG.appendChild(stageText);
                 stageG.addEventListener('mousedown', (e) => onItemDown(e, 'stage', 'stage'));
                 stageG.addEventListener('touchstart', (e) => onItemDown(e, 'stage', 'stage'), { passive: false });
+
+                if (isStageSel) {
+                    // Selection bounding box
+                    stageG.appendChild(createEl('rect', {
+                        x: -sw / 2, y: -sh / 2, width: sw, height: sh,
+                        fill: 'none', stroke: '#00ff3c', 'stroke-width': 2, 'stroke-dasharray': '6 4',
+                        'pointer-events': 'none'
+                    }));
+
+                    // 4 Corner Resize Handles
+                    const corners = [
+                        { hx: -sw / 2, hy: -sh / 2, cursor: 'nwse-resize' },
+                        { hx: sw / 2, hy: -sh / 2, cursor: 'nesw-resize' },
+                        { hx: -sw / 2, hy: sh / 2, cursor: 'nesw-resize' },
+                        { hx: sw / 2, hy: sh / 2, cursor: 'nwse-resize' }
+                    ];
+                    corners.forEach((c) => {
+                        const h = createEl('rect', {
+                            x: c.hx - 8, y: c.hy - 8, width: 16, height: 16, rx: 3,
+                            fill: '#00ff3c', stroke: '#000', 'stroke-width': 2,
+                            style: `cursor: ${c.cursor}`
+                        });
+                        h.addEventListener('mousedown', (e) => onStageHandleDown(e, 'resize'));
+                        h.addEventListener('touchstart', (e) => onStageHandleDown(e, 'resize'), { passive: false });
+                        stageG.appendChild(h);
+                    });
+
+                    // Top Rotation Handle
+                    stageG.appendChild(createEl('line', {
+                        x1: 0, y1: -sh / 2, x2: 0, y2: -sh / 2 - 36,
+                        stroke: '#00ff3c', 'stroke-width': 2.5, 'pointer-events': 'none'
+                    }));
+                    const rotKnob = createEl('circle', {
+                        cx: 0, cy: -sh / 2 - 38, r: 10,
+                        fill: '#ffeb3b', stroke: '#000', 'stroke-width': 2,
+                        style: 'cursor: grab'
+                    });
+                    rotKnob.addEventListener('mousedown', (e) => onStageHandleDown(e, 'rotate'));
+                    rotKnob.addEventListener('touchstart', (e) => onStageHandleDown(e, 'rotate'), { passive: false });
+                    stageG.appendChild(rotKnob);
+                }
+
                 svg.appendChild(stageG);
 
                 // 2. Tables
@@ -449,7 +507,48 @@
                 renderMap();
             }
 
+            let stageAction = null; // null | { mode: 'resize'|'rotate', cx, cy }
+
+            function onStageHandleDown(evt, mode) {
+                evt.stopPropagation();
+                if (evt.cancelable) evt.preventDefault();
+                const st = mapData.stage;
+                const sw = parseFloat(st.width) || 900;
+                const sh = parseFloat(st.height) || 110;
+                stageAction = {
+                    mode,
+                    cx: (parseFloat(st.x) || 450) + sw / 2,
+                    cy: (parseFloat(st.y) || 110) + sh / 2
+                };
+            }
+
             function onPointerMove(evt) {
+                if (stageAction) {
+                    if (evt.cancelable) evt.preventDefault();
+                    const pt = getSvgPoint(evt);
+                    const st = mapData.stage;
+                    if (stageAction.mode === 'rotate') {
+                        const rad = Math.atan2(pt.y - stageAction.cy, pt.x - stageAction.cx);
+                        let deg = Math.round((rad * 180 / Math.PI) + 90);
+                        if (deg > 180) deg -= 360;
+                        if (deg < -180) deg += 360;
+                        st.rotation = deg;
+                    } else if (stageAction.mode === 'resize') {
+                        const rotRad = -((parseFloat(st.rotation) || 0) * Math.PI / 180);
+                        const dx = pt.x - stageAction.cx;
+                        const dy = pt.y - stageAction.cy;
+                        const localX = dx * Math.cos(rotRad) - dy * Math.sin(rotRad);
+                        const localY = dx * Math.sin(rotRad) + dy * Math.cos(rotRad);
+                        const newW = Math.round(Math.max(140, Math.min(1650, Math.abs(localX) * 2)));
+                        const newH = Math.round(Math.max(50, Math.min(500, Math.abs(localY) * 2)));
+                        st.width = newW;
+                        st.height = newH;
+                        st.x = Math.round(stageAction.cx - newW / 2);
+                        st.y = Math.round(stageAction.cy - newH / 2);
+                    }
+                    renderMap();
+                    return;
+                }
                 if (!dragging) return;
                 if (evt.cancelable) evt.preventDefault();
                 const pt = getSvgPoint(evt);
@@ -464,6 +563,10 @@
             }
 
             function onPointerUp() {
+                if (stageAction) {
+                    stageAction = null;
+                    scheduleSave();
+                }
                 if (dragging) {
                     dragging = null;
                     scheduleSave();
@@ -492,6 +595,11 @@
                 const bar = document.getElementById('map-inspector');
                 const typeLabel = document.getElementById('inspector-type-label');
                 const labelInput = document.getElementById('inspector-label-input');
+                const sizeControls = document.getElementById('inspector-size-controls');
+                const widthRange = document.getElementById('inspector-width-range');
+                const widthVal = document.getElementById('inspector-width-val');
+                const heightRange = document.getElementById('inspector-height-range');
+                const heightVal = document.getElementById('inspector-height-val');
                 const rotControls = document.getElementById('inspector-rotation-controls');
                 const rotRange = document.getElementById('inspector-rotation-range');
                 const rotVal = document.getElementById('inspector-rotation-val');
@@ -512,14 +620,26 @@
 
                 if (selected.type === 'stage') {
                     typeLabel.textContent = 'تعديل المسرح';
-                    rotControls.style.display = 'none';
+                    sizeControls.style.display = 'flex';
+                    rotControls.style.display = 'flex';
+                    const sw = Math.round(item.width || 900);
+                    const sh = Math.round(item.height || 110);
+                    const srot = Math.round(item.rotation || 0);
+                    widthRange.value = sw;
+                    widthVal.textContent = sw;
+                    heightRange.value = sh;
+                    heightVal.textContent = sh;
+                    rotRange.value = srot;
+                    rotVal.textContent = srot + '°';
                     delBtn.style.display = 'none';
                 } else if (selected.type === 'table') {
                     typeLabel.textContent = 'تعديل الطاولة';
+                    sizeControls.style.display = 'none';
                     rotControls.style.display = 'none';
                     delBtn.style.display = 'inline-flex';
                 } else if (selected.type === 'chair') {
                     typeLabel.textContent = 'تعديل الكرسي';
+                    sizeControls.style.display = 'none';
                     rotControls.style.display = 'flex';
                     const rot = item.rotation || 0;
                     rotRange.value = rot;
@@ -527,6 +647,21 @@
                     delBtn.style.display = 'inline-flex';
                 }
             }
+
+            window.setStageSize = function (prop, val) {
+                if (!selected || selected.type !== 'stage') return;
+                const st = mapData.stage;
+                const num = parseInt(val, 10) || (prop === 'width' ? 900 : 110);
+                const oldW = parseFloat(st.width) || 900;
+                const oldH = parseFloat(st.height) || 110;
+                const cx = (parseFloat(st.x) || 450) + oldW / 2;
+                const cy = (parseFloat(st.y) || 110) + oldH / 2;
+                st[prop] = num;
+                st.x = Math.round(cx - (parseFloat(st.width) || 900) / 2);
+                st.y = Math.round(cy - (parseFloat(st.height) || 110) / 2);
+                renderMap();
+                scheduleSave();
+            };
 
             window.updateSelectedLabel = function (val) {
                 if (!selected) return;
@@ -538,8 +673,8 @@
             };
 
             window.setSelectedRotation = function (deg) {
-                if (!selected || selected.type !== 'chair') return;
-                const item = findItem('chair', selected.id);
+                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage')) return;
+                const item = findItem(selected.type, selected.id);
                 if (!item) return;
                 item.rotation = parseInt(deg, 10) || 0;
                 renderMap();
@@ -547,8 +682,8 @@
             };
 
             window.rotateSelected = function (delta) {
-                if (!selected || selected.type !== 'chair') return;
-                const item = findItem('chair', selected.id);
+                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage')) return;
+                const item = findItem(selected.type, selected.id);
                 if (!item) return;
                 let next = ((item.rotation || 0) + delta);
                 if (next > 180) next -= 360;

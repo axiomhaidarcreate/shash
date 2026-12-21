@@ -74,6 +74,7 @@ class TableMapService
                 'y' => (float) ($layout['stage']['y'] ?? 110),
                 'width' => (float) ($layout['stage']['width'] ?? 900),
                 'height' => (float) ($layout['stage']['height'] ?? 110),
+                'rotation' => (float) ($layout['stage']['rotation'] ?? 0),
             ],
             'tables' => $tables,
             'chairs' => $chairs,
@@ -105,6 +106,7 @@ class TableMapService
             'y' => 110,
             'width' => 900,
             'height' => 110,
+            'rotation' => 0,
         ];
     }
 

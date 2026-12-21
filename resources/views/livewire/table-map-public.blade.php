@@ -255,18 +255,25 @@
             <div class="desktop-map-view">
                 <svg class="public-map-svg" viewBox="0 80 {{ $cw }} {{ $ch }}" xmlns="http://www.w3.org/2000/svg">
                     {{-- Stage --}}
-                    <g transform="translate({{ $stage['x'] ?? 450 }}, {{ $stage['y'] ?? 110 }})">
-                        <rect x="0" y="0"
-                              width="{{ $stage['width'] ?? 900 }}"
-                              height="{{ $stage['height'] ?? 110 }}"
-                              rx="{{ ($stage['height'] ?? 110) / 2 }}"
+                    @php
+                        $sw = $stage['width'] ?? 900;
+                        $sh = $stage['height'] ?? 110;
+                        $srot = $stage['rotation'] ?? 0;
+                        $scx = ($stage['x'] ?? 450) + ($sw / 2);
+                        $scy = ($stage['y'] ?? 110) + ($sh / 2);
+                    @endphp
+                    <g transform="translate({{ $scx }}, {{ $scy }}) rotate({{ $srot }})">
+                        <rect x="{{ -$sw / 2 }}" y="{{ -$sh / 2 }}"
+                              width="{{ $sw }}"
+                              height="{{ $sh }}"
+                              rx="{{ min($sw, $sh) / 2 }}"
                               fill="#ff6a00" />
-                        <text x="{{ ($stage['width'] ?? 900) / 2 }}"
-                              y="{{ ($stage['height'] ?? 110) / 2 }}"
+                        <text x="0"
+                              y="0"
                               text-anchor="middle"
                               dominant-baseline="central"
                               fill="#ffffff"
-                              font-size="36"
+                              font-size="{{ max(18, min(46, round($sh * 0.34))) }}"
                               font-weight="800"
                               font-family="Tajawal, sans-serif">{{ $stage['label'] ?? 'المسرح' }}</text>
                     </g>
