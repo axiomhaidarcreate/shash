@@ -126,17 +126,17 @@ class MessagingService
                         $fileBytes = file_get_contents($diskFile);
                         $fileName  = basename($diskFile);
 
-                        // Send binary image directly via multipart without embedding any URL/link in the message
+                        // ReWhats v1 media endpoint: /api/v1/send-media/{token} with multipart 'file'
                         $response = Http::connectTimeout(10)->timeout(25)
                             ->withHeaders([
                                 'X-Api-Key' => $apiKey,
                                 'Accept'    => 'application/json',
                             ])
                             ->attach('file', $fileBytes, $fileName)
-                            ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                            ->post("{$baseUrl}/api/v1/send-media/{$token}", [
                                 'contact' => $contact,
-                                'message' => $message,
                                 'caption' => $message,
+                                'message' => $message,
                             ]);
 
                         if (!$response->successful()) {
@@ -145,42 +145,37 @@ class MessagingService
                                     'X-Api-Key' => $apiKey,
                                     'Accept'    => 'application/json',
                                 ])
-                                ->attach('media', $fileBytes, $fileName)
-                                ->post("{$baseUrl}/api/v1/send-message/{$token}", [
-                                    'contact' => $contact,
-                                    'message' => $message,
-                                    'caption' => $message,
-                                ]);
-                        }
-
-                        if (!$response->successful()) {
-                            $response = Http::connectTimeout(10)->timeout(25)
-                                ->withHeaders([
-                                    'X-Api-Key' => $apiKey,
-                                    'Accept'    => 'application/json',
-                                ])
                                 ->attach('file', $fileBytes, $fileName)
-                                ->post("{$baseUrl}/api/v1/send-media/{$token}", [
+                                ->post("{$baseUrl}/api/v1/send-file/{$token}", [
                                     'contact' => $contact,
                                     'caption' => $message,
                                     'message' => $message,
                                 ]);
                         }
+                    } elseif ($imagePublicUrl) {
+                        $response = Http::connectTimeout(10)->timeout(25)
+                            ->withHeaders([
+                                'X-Api-Key'    => $apiKey,
+                                'Accept'       => 'application/json',
+                                'Content-Type' => 'application/json',
+                            ])
+                            ->post("{$baseUrl}/api/v1/send-media/{$token}", [
+                                'contact'  => $contact,
+                                'file_url' => $imagePublicUrl,
+                                'caption'  => $message,
+                                'message'  => $message,
+                            ]);
                     } else {
-                        $payload = [
-                            'contact' => $contact,
-                            'message' => $message,
-                        ];
-                        if ($imagePublicUrl) {
-                            $payload['media'] = $imagePublicUrl;
-                        }
                         $response = Http::connectTimeout(10)->timeout(20)
                             ->withHeaders([
                                 'X-Api-Key'    => $apiKey,
                                 'Accept'       => 'application/json',
                                 'Content-Type' => 'application/json',
                             ])
-                            ->post("{$baseUrl}/api/v1/send-message/{$token}", $payload);
+                            ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                'contact' => $contact,
+                                'message' => $message,
+                            ]);
                     }
 
                     if ($response->successful()) {
