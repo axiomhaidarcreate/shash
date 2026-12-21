@@ -10,6 +10,9 @@
             <button onclick="Livewire.dispatch('openDailyPurchaseModal')" class="btn" style="background: linear-gradient(135deg, #FF9800, #F57C00); color: #fff; border: none; padding: 0.4rem 0.8rem; border-radius: var(--radius-sm); font-weight: bold; font-size: 0.85rem; box-shadow: 0 4px 15px rgba(255, 152, 0, 0.3); transition: all 0.3s;">
                 <i class="fa-solid fa-cart-plus"></i> طلبات
             </button>
+            <button type="button" onclick="openTableMapQrModal()" class="btn" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; border: none; padding: 0.4rem 0.85rem; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.85rem;">
+                <i class="fa-solid fa-qrcode"></i> باركود خريطة الطاولات
+            </button>
         </h2>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             
@@ -695,5 +698,6 @@
         }
     </script>
 
+    @include('partials.table-map-qr-modal')
     @livewire('create-daily-purchase-request', ['kitchenSource' => 'استقبال'])
 </div>

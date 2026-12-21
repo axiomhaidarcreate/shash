@@ -1,0 +1,669 @@
+<div style="direction: rtl;">
+    <style>
+        .map-admin-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px 14px;
+        }
+        .map-canvas-wrapper {
+            background: #0b0b0b;
+            border-radius: 14px;
+            border: 1px solid #222;
+            padding: 18px 20px 14px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .map-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+        .map-title {
+            color: #ffffff;
+            font-size: clamp(1.2rem, 2.5vw, 1.85rem);
+            font-weight: 800;
+            margin: 0;
+            line-height: 1.3;
+        }
+        .map-action-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(120px, 148px));
+            gap: 10px 14px;
+        }
+        .map-btn-add {
+            background: #00ff3c;
+            color: #050505;
+            border: none;
+            font-family: 'Tajawal', sans-serif;
+            font-weight: 800;
+            font-size: 1.02rem;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: transform 0.15s ease, filter 0.15s ease;
+            text-align: center;
+        }
+        .map-btn-add:hover {
+            filter: brightness(0.92);
+            transform: translateY(-1px);
+        }
+        .map-btn-del {
+            background: #c2185b;
+            color: #ffffff;
+            border: none;
+            font-family: 'Tajawal', sans-serif;
+            font-weight: 800;
+            font-size: 1.02rem;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            text-align: center;
+        }
+        .map-btn-del:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+        .map-btn-del.active-mode {
+            outline: 3px solid #ffeb3b;
+            box-shadow: 0 0 18px rgba(255, 235, 59, 0.55);
+        }
+        .map-svg-container {
+            width: 100%;
+            position: relative;
+        }
+        #admin-table-map-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            touch-action: none;
+            background: #0b0b0b;
+        }
+        .map-draggable {
+            cursor: grab;
+        }
+        .map-draggable:active {
+            cursor: grabbing;
+        }
+        .map-selected-ring {
+            stroke: #00ff3c;
+            stroke-width: 3;
+            stroke-dasharray: 5 3;
+            fill: none;
+            pointer-events: none;
+        }
+        .inspector-bar {
+            margin-top: 12px;
+            background: #161616;
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+        .delete-mode-banner {
+            margin-top: 8px;
+            margin-bottom: 8px;
+            background: rgba(194, 24, 91, 0.2);
+            border: 1px solid #e91e63;
+            color: #ff80ab;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        @media (max-width: 640px) {
+            .map-canvas-wrapper {
+                padding: 12px 10px;
+            }
+            .map-action-grid {
+                grid-template-columns: repeat(2, 1fr);
+                width: 100%;
+            }
+        }
+    </style>
+
+    {{-- Top Admin Utility Bar --}}
+    <div class="map-admin-toolbar">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
+                <i class="fa-solid fa-arrows-up-down-left-right"></i> تحكم الإدارة بالخريطة (سحب وإفلات حر)
+            </span>
+            <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
+                <i class="fa-solid fa-circle-check"></i> جاهز
+            </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
+                <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
+            </button>
+            <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
+                <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
+            </a>
+            <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ
+            </button>
+            <button type="button" wire:click="resetToDefault" wire:confirm="هل تريد إعادة ضبط الخريطة للتصميم الافتراضي؟" class="btn btn-sm btn-outline" style="color: #ff9800; border-color: rgba(255,152,0,0.5);">
+                <i class="fa-solid fa-rotate-left"></i> الافتراضي
+            </button>
+        </div>
+    </div>
+
+    {{-- Main Dark Map Canvas (Matches Design Exactly) --}}
+    <div class="map-canvas-wrapper" wire:ignore>
+        <div class="map-header-row">
+            <h1 class="map-title">خريطة توزيع الطاولات</h1>
+
+            {{-- Admin Only 4 Control Buttons --}}
+            <div class="map-action-grid">
+                <button type="button" class="map-btn-add" onclick="mapAddTable()">اضافة طاولة</button>
+                <button type="button" class="map-btn-add" onclick="mapAddChair()">اضافة كرسي</button>
+                <button type="button" id="btn-del-table" class="map-btn-del" onclick="mapDeleteTableAction()">حذف طاولة</button>
+                <button type="button" id="btn-del-chair" class="map-btn-del" onclick="mapDeleteChairAction()">حذف كرسي</button>
+            </div>
+        </div>
+
+        <div id="delete-mode-banner" class="delete-mode-banner" style="display: none;">
+            <span id="delete-mode-text"></span>
+            <button type="button" onclick="setDeleteMode(null)" style="background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; font-weight: 700;">إلغاء</button>
+        </div>
+
+        <div class="map-svg-container">
+            <svg id="admin-table-map-svg" viewBox="0 130 1200 580" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+
+        {{-- Selected Item Editor Bar (Label / Rotation / Delete) --}}
+        <div id="map-inspector" class="inspector-bar" style="display: none;">
+            <span style="color: #d4af37; font-weight: 800; font-size: 0.9rem;">
+                <i class="fa-solid fa-sliders"></i> <span id="inspector-type-label">تعديل العنصر</span>:
+            </span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <label style="font-size: 0.82rem; color: #ccc;">الرقم / النص:</label>
+                <input type="text" id="inspector-label-input" class="form-control" style="width: 110px; min-height: 34px; padding: 4px 8px; font-size: 0.9rem;" oninput="updateSelectedLabel(this.value)">
+            </div>
+
+            <div id="inspector-rotation-controls" style="display: none; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <label style="font-size: 0.82rem; color: #ccc;">التدوير:</label>
+                <button type="button" onclick="rotateSelected(-15)" class="btn btn-sm" style="background: #2a2a2a; color: #fff; min-height: 32px; padding: 2px 10px;">-15°</button>
+                <input type="range" id="inspector-rotation-range" min="-180" max="180" step="1" value="0" oninput="setSelectedRotation(this.value)" style="width: 110px; accent-color: #d4af37;">
+                <button type="button" onclick="rotateSelected(15)" class="btn btn-sm" style="background: #2a2a2a; color: #fff; min-height: 32px; padding: 2px 10px;">+15°</button>
+                <span id="inspector-rotation-val" style="font-size: 0.82rem; color: #d4af37; min-width: 38px;">0°</span>
+                <button type="button" onclick="setSelectedRotation(0)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">0°</button>
+                <button type="button" onclick="setSelectedRotation(90)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">90°</button>
+                <button type="button" onclick="setSelectedRotation(-90)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">-90°</button>
+            </div>
+
+            <button type="button" id="inspector-delete-btn" onclick="deleteCurrentlySelected()" class="btn btn-sm btn-danger" style="margin-right: auto; min-height: 34px; padding: 4px 12px;">
+                <i class="fa-solid fa-trash"></i> حذف المحدد
+            </button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+            let mapData = @json($layout);
+            let selected = null; // { type: 'table'|'chair'|'stage', id: string }
+            let deleteMode = null; // null | 'table' | 'chair'
+            let dragging = null; // { type, id, offsetX, offsetY }
+            let saveTimeout = null;
+
+            const svg = document.getElementById('admin-table-map-svg');
+            const statusEl = document.getElementById('map-save-status');
+
+            function setStatus(text, color) {
+                if (!statusEl) return;
+                statusEl.style.color = color;
+                statusEl.innerHTML = text;
+            }
+
+            function scheduleSave() {
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...', '#ffb74d');
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    @this.call('saveLayout', mapData).then(() => {
+                        setStatus('<i class="fa-solid fa-circle-check"></i> تم الحفظ تلقائياً', '#81c784');
+                    });
+                }, 350);
+            }
+
+            window.manualSaveMap = function () {
+                clearTimeout(saveTimeout);
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...', '#ffb74d');
+                @this.call('saveLayout', mapData).then(() => {
+                    setStatus('<i class="fa-solid fa-circle-check"></i> تم الحفظ بنجاح', '#81c784');
+                });
+            };
+
+            window.copyPublicMapUrl = function () {
+                const url = @json($publicUrl);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(() => {
+                        alert('تم نسخ الرابط المستقل:\n' + url);
+                    });
+                } else {
+                    prompt('انسخ الرابط المستقل:', url);
+                }
+            };
+
+            function getSvgPoint(evt) {
+                const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+                const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+                const pt = svg.createSVGPoint();
+                pt.x = clientX;
+                pt.y = clientY;
+                return pt.matrixTransform(svg.getScreenCTM().inverse());
+            }
+
+            function createEl(tag, attrs = {}) {
+                const el = document.createElementNS(SVG_NS, tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    el.setAttribute(k, v);
+                }
+                return el;
+            }
+
+            function buildChairIcon(label, isSelected) {
+                const g = createEl('g');
+                // Outer chair body (white armchair top-down view)
+                // Seat + backrest + armrests matching reference image
+                g.appendChild(createEl('rect', {
+                    x: -24, y: -22, width: 48, height: 42, rx: 7,
+                    fill: '#ffffff', stroke: isSelected ? '#00ff3c' : '#222222', 'stroke-width': isSelected ? 3 : 2
+                }));
+                // Left armrest
+                g.appendChild(createEl('rect', {
+                    x: -26, y: -16, width: 8, height: 34, rx: 4,
+                    fill: '#ffffff', stroke: '#222222', 'stroke-width': 1.8
+                }));
+                // Right armrest
+                g.appendChild(createEl('rect', {
+                    x: 18, y: -16, width: 8, height: 34, rx: 4,
+                    fill: '#ffffff', stroke: '#222222', 'stroke-width': 1.8
+                }));
+                // Bottom backrest cushion
+                g.appendChild(createEl('rect', {
+                    x: -20, y: 12, width: 40, height: 10, rx: 4,
+                    fill: '#f5f5f5', stroke: '#222222', 'stroke-width': 1.8
+                }));
+                // Small cushion accent (like in reference image)
+                g.appendChild(createEl('ellipse', {
+                    cx: 4, cy: 7, rx: 9, ry: 5,
+                    fill: '#ffffff', stroke: '#333333', 'stroke-width': 1.4
+                }));
+
+                if (label) {
+                    const txt = createEl('text', {
+                        x: 0, y: -1,
+                        'text-anchor': 'middle',
+                        'dominant-baseline': 'central',
+                        fill: '#000000',
+                        'font-size': '15',
+                        'font-weight': '800',
+                        'font-family': 'Tajawal, sans-serif',
+                        'pointer-events': 'none'
+                    });
+                    txt.textContent = label;
+                    g.appendChild(txt);
+                }
+                return g;
+            }
+
+            function renderMap() {
+                svg.innerHTML = '';
+
+                // 1. Stage
+                const st = mapData.stage;
+                const stageG = createEl('g', {
+                    class: 'map-draggable',
+                    transform: `translate(${st.x}, ${st.y})`
+                });
+                const stageRect = createEl('rect', {
+                    x: 0, y: 0, width: st.width, height: st.height, rx: st.height / 2,
+                    fill: '#ff6a00',
+                    stroke: selected && selected.type === 'stage' ? '#00ff3c' : 'none',
+                    'stroke-width': 3
+                });
+                const stageText = createEl('text', {
+                    x: st.width / 2, y: st.height / 2,
+                    'text-anchor': 'middle',
+                    'dominant-baseline': 'central',
+                    fill: '#ffffff',
+                    'font-size': '34',
+                    'font-weight': '800',
+                    'font-family': 'Tajawal, sans-serif',
+                    'pointer-events': 'none'
+                });
+                stageText.textContent = st.label || 'المسرح';
+                stageG.appendChild(stageRect);
+                stageG.appendChild(stageText);
+                stageG.addEventListener('mousedown', (e) => onItemDown(e, 'stage', 'stage'));
+                stageG.addEventListener('touchstart', (e) => onItemDown(e, 'stage', 'stage'), { passive: false });
+                svg.appendChild(stageG);
+
+                // 2. Tables
+                mapData.tables.forEach((t) => {
+                    const isSel = selected && selected.type === 'table' && selected.id === t.id;
+                    const g = createEl('g', {
+                        class: 'map-draggable',
+                        transform: `translate(${t.x}, ${t.y})`
+                    });
+                    g.appendChild(createEl('circle', {
+                        cx: 0, cy: 0, r: 36,
+                        fill: '#cca229',
+                        stroke: isSel ? '#00ff3c' : (deleteMode === 'table' ? '#ff4081' : 'none'),
+                        'stroke-width': isSel || deleteMode === 'table' ? 3.5 : 0
+                    }));
+                    if (t.label) {
+                        const txt = createEl('text', {
+                            x: 0, y: 1,
+                            'text-anchor': 'middle',
+                            'dominant-baseline': 'central',
+                            fill: '#ffffff',
+                            'font-size': '24',
+                            'font-weight': '800',
+                            'font-family': 'Tajawal, sans-serif',
+                            'pointer-events': 'none'
+                        });
+                        txt.textContent = t.label;
+                        g.appendChild(txt);
+                    }
+                    g.addEventListener('mousedown', (e) => onItemDown(e, 'table', t.id));
+                    g.addEventListener('touchstart', (e) => onItemDown(e, 'table', t.id), { passive: false });
+                    svg.appendChild(g);
+                });
+
+                // 3. Chairs
+                mapData.chairs.forEach((c) => {
+                    const isSel = selected && selected.type === 'chair' && selected.id === c.id;
+                    const g = createEl('g', {
+                        class: 'map-draggable',
+                        transform: `translate(${c.x}, ${c.y}) rotate(${c.rotation || 0})`
+                    });
+                    g.appendChild(buildChairIcon(c.label, isSel));
+                    if (deleteMode === 'chair') {
+                        g.appendChild(createEl('rect', {
+                            x: -28, y: -25, width: 56, height: 50, rx: 8,
+                            fill: 'rgba(233, 30, 99, 0.22)', stroke: '#ff4081', 'stroke-width': 2
+                        }));
+                    }
+                    g.addEventListener('mousedown', (e) => onItemDown(e, 'chair', c.id));
+                    g.addEventListener('touchstart', (e) => onItemDown(e, 'chair', c.id), { passive: false });
+                    svg.appendChild(g);
+                });
+
+                updateInspector();
+            }
+
+            function onItemDown(evt, type, id) {
+                evt.stopPropagation();
+                if (evt.cancelable) evt.preventDefault();
+
+                if (deleteMode === 'table' && type === 'table') {
+                    mapData.tables = mapData.tables.filter(t => t.id !== id);
+                    if (selected && selected.id === id) selected = null;
+                    renderMap();
+                    scheduleSave();
+                    return;
+                }
+                if (deleteMode === 'chair' && type === 'chair') {
+                    mapData.chairs = mapData.chairs.filter(c => c.id !== id);
+                    if (selected && selected.id === id) selected = null;
+                    renderMap();
+                    scheduleSave();
+                    return;
+                }
+
+                selected = { type, id };
+                const pt = getSvgPoint(evt);
+                let item = findItem(type, id);
+                if (!item) return;
+
+                dragging = {
+                    type,
+                    id,
+                    offsetX: pt.x - item.x,
+                    offsetY: pt.y - item.y
+                };
+                renderMap();
+            }
+
+            function onPointerMove(evt) {
+                if (!dragging) return;
+                if (evt.cancelable) evt.preventDefault();
+                const pt = getSvgPoint(evt);
+                const item = findItem(dragging.type, dragging.id);
+                if (!item) return;
+
+                item.x = Math.round(Math.max(25, Math.min(1175, pt.x - dragging.offsetX)));
+                item.y = Math.round(Math.max(145, Math.min(690, pt.y - dragging.offsetY)));
+                renderMap();
+            }
+
+            function onPointerUp() {
+                if (dragging) {
+                    dragging = null;
+                    scheduleSave();
+                }
+            }
+
+            svg.addEventListener('mousedown', () => {
+                if (!dragging) {
+                    selected = null;
+                    renderMap();
+                }
+            });
+            window.addEventListener('mousemove', onPointerMove);
+            window.addEventListener('touchmove', onPointerMove, { passive: false });
+            window.addEventListener('mouseup', onPointerUp);
+            window.addEventListener('touchend', onPointerUp);
+
+            function findItem(type, id) {
+                if (type === 'stage') return mapData.stage;
+                if (type === 'table') return mapData.tables.find(t => t.id === id);
+                if (type === 'chair') return mapData.chairs.find(c => c.id === id);
+                return null;
+            }
+
+            function updateInspector() {
+                const bar = document.getElementById('map-inspector');
+                const typeLabel = document.getElementById('inspector-type-label');
+                const labelInput = document.getElementById('inspector-label-input');
+                const rotControls = document.getElementById('inspector-rotation-controls');
+                const rotRange = document.getElementById('inspector-rotation-range');
+                const rotVal = document.getElementById('inspector-rotation-val');
+                const delBtn = document.getElementById('inspector-delete-btn');
+
+                if (!selected) {
+                    bar.style.display = 'none';
+                    return;
+                }
+                const item = findItem(selected.type, selected.id);
+                if (!item) {
+                    bar.style.display = 'none';
+                    return;
+                }
+
+                bar.style.display = 'flex';
+                labelInput.value = item.label || '';
+
+                if (selected.type === 'stage') {
+                    typeLabel.textContent = 'تعديل المسرح';
+                    rotControls.style.display = 'none';
+                    delBtn.style.display = 'none';
+                } else if (selected.type === 'table') {
+                    typeLabel.textContent = 'تعديل الطاولة';
+                    rotControls.style.display = 'none';
+                    delBtn.style.display = 'inline-flex';
+                } else if (selected.type === 'chair') {
+                    typeLabel.textContent = 'تعديل الكرسي';
+                    rotControls.style.display = 'flex';
+                    const rot = item.rotation || 0;
+                    rotRange.value = rot;
+                    rotVal.textContent = rot + '°';
+                    delBtn.style.display = 'inline-flex';
+                }
+            }
+
+            window.updateSelectedLabel = function (val) {
+                if (!selected) return;
+                const item = findItem(selected.type, selected.id);
+                if (!item) return;
+                item.label = val;
+                renderMap();
+                scheduleSave();
+            };
+
+            window.setSelectedRotation = function (deg) {
+                if (!selected || selected.type !== 'chair') return;
+                const item = findItem('chair', selected.id);
+                if (!item) return;
+                item.rotation = parseInt(deg, 10) || 0;
+                renderMap();
+                scheduleSave();
+            };
+
+            window.rotateSelected = function (delta) {
+                if (!selected || selected.type !== 'chair') return;
+                const item = findItem('chair', selected.id);
+                if (!item) return;
+                let next = ((item.rotation || 0) + delta);
+                if (next > 180) next -= 360;
+                if (next < -180) next += 360;
+                item.rotation = next;
+                renderMap();
+                scheduleSave();
+            };
+
+            window.deleteCurrentlySelected = function () {
+                if (!selected || selected.type === 'stage') return;
+                if (selected.type === 'table') {
+                    mapData.tables = mapData.tables.filter(t => t.id !== selected.id);
+                } else if (selected.type === 'chair') {
+                    mapData.chairs = mapData.chairs.filter(c => c.id !== selected.id);
+                }
+                selected = null;
+                renderMap();
+                scheduleSave();
+            };
+
+            window.setDeleteMode = function (mode) {
+                deleteMode = deleteMode === mode ? null : mode;
+                const btnT = document.getElementById('btn-del-table');
+                const btnC = document.getElementById('btn-del-chair');
+                const banner = document.getElementById('delete-mode-banner');
+                const bannerText = document.getElementById('delete-mode-text');
+
+                btnT.classList.toggle('active-mode', deleteMode === 'table');
+                btnC.classList.toggle('active-mode', deleteMode === 'chair');
+
+                if (deleteMode === 'table') {
+                    banner.style.display = 'flex';
+                    bannerText.textContent = 'وضع حذف الطاولات مفعل — اضغط على أي طاولة لحذفها';
+                } else if (deleteMode === 'chair') {
+                    banner.style.display = 'flex';
+                    bannerText.textContent = 'وضع حذف الكراسي مفعل — اضغط على أي كرسي لحذفه';
+                } else {
+                    banner.style.display = 'none';
+                }
+                renderMap();
+            };
+
+            window.mapAddTable = function () {
+                setDeleteMode(null);
+                let maxNum = 0;
+                mapData.tables.forEach(t => {
+                    const n = parseInt(t.label, 10);
+                    if (!isNaN(n) && n > maxNum) maxNum = n;
+                });
+                const newId = 't_' + Date.now();
+                const offset = (mapData.tables.length % 5) * 35;
+                mapData.tables.push({
+                    id: newId,
+                    label: String(maxNum + 1),
+                    x: 560 + offset,
+                    y: 340 + (offset % 70)
+                });
+                selected = { type: 'table', id: newId };
+                renderMap();
+                scheduleSave();
+            };
+
+            window.mapAddChair = function () {
+                setDeleteMode(null);
+                let baseLabel = '';
+                let cx = 600, cy = 440;
+                if (selected && selected.type === 'table') {
+                    const t = findItem('table', selected.id);
+                    if (t) {
+                        cx = t.x;
+                        cy = Math.min(675, t.y + 74);
+                        if (t.label) {
+                            const existingCount = mapData.chairs.filter(c => (c.label || '').startsWith(t.label + '-')).length;
+                            baseLabel = t.label + '-' + (existingCount + 1);
+                        }
+                    }
+                } else {
+                    const offset = (mapData.chairs.length % 6) * 28;
+                    cx = 520 + offset;
+                    cy = 440;
+                }
+                const newId = 'c_' + Date.now();
+                mapData.chairs.push({
+                    id: newId,
+                    label: baseLabel,
+                    x: cx,
+                    y: cy,
+                    rotation: 0
+                });
+                selected = { type: 'chair', id: newId };
+                renderMap();
+                scheduleSave();
+            };
+
+            window.mapDeleteTableAction = function () {
+                if (selected && selected.type === 'table') {
+                    deleteCurrentlySelected();
+                } else {
+                    setDeleteMode('table');
+                }
+            };
+
+            window.mapDeleteChairAction = function () {
+                if (selected && selected.type === 'chair') {
+                    deleteCurrentlySelected();
+                } else {
+                    setDeleteMode('chair');
+                }
+            };
+
+            document.addEventListener('livewire:init', () => {
+                Livewire.on('map-reset', (event) => {
+                    if (event && event.layout) {
+                        mapData = event.layout;
+                        selected = null;
+                        setDeleteMode(null);
+                        renderMap();
+                        setStatus('<i class="fa-solid fa-circle-check"></i> تم استعادة التصميم الافتراضي', '#81c784');
+                    }
+                });
+            });
+
+            renderMap();
+        })();
+    </script>
+</div>

@@ -78,6 +78,7 @@ Route::get('/event-booking/{id}/print', function ($id) {
 })->name('event-booking.print');
 Route::get('/event-order', \App\Livewire\EventSelfOrder::class)->name('event.self-order');
 Route::get('/table-order/{token}', \App\Livewire\TableSelfOrder::class)->name('table.self-order');
+Route::get('/tables-map', \App\Livewire\TableMapPublic::class)->name('tables.map');
 Route::get('/calls-screen/{token}', \App\Livewire\TableCallsDisplay::class)->name('table_calls.display');
 
 Route::get('/login', Login::class)->name('login')->middleware('guest');
@@ -282,6 +283,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
     Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
     Route::get('/admin/table-qr', \App\Livewire\Admin\TableQrManager::class)->name('admin.table_qr')->middleware('role:admin');
+    Route::get('/admin/tables-map', \App\Livewire\Admin\TableMapManager::class)->name('admin.tables_map')->middleware('role:admin');
     Route::post('/admin/table-qr/animated-ads-chunk', function (\Illuminate\Http\Request $request) {
         $uploadId    = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('upload_id', ''));
         $chunkIndex  = (int) $request->input('chunk_index', 0);

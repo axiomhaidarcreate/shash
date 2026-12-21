@@ -463,6 +463,9 @@
                 <a href="{{ route('admin.table_qr') }}" class="sidebar-link {{ request()->routeIs('admin.table_qr') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-qrcode" style="color:var(--primary-color);"></i> باركود الطاولات
                 </a>
+                <a href="{{ route('admin.tables_map') }}" class="sidebar-link {{ request()->routeIs('admin.tables_map') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
+                    <i class="fa-solid fa-map-location-dot" style="color:#00ff3c;"></i> خريطة توزيع الطاولات
+                </a>
                 <a href="{{ route('admin.customers') }}" class="sidebar-link {{ request()->routeIs('admin.customers') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-users" style="color:var(--primary-color);"></i> العملاء والرسائل
                 </a>
