@@ -154,11 +154,11 @@
             <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
                 <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
             </a>
+            <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
+                <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
+            </button>
             <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                 <i class="fa-solid fa-floppy-disk"></i> حفظ
-            </button>
-            <button type="button" wire:click="resetToDefault" wire:confirm="هل تريد إعادة ضبط الخريطة للتصميم الافتراضي؟" class="btn btn-sm btn-outline" style="color: #ff9800; border-color: rgba(255,152,0,0.5);">
-                <i class="fa-solid fa-rotate-left"></i> الافتراضي
             </button>
         </div>
     </div>
@@ -182,8 +182,12 @@
             <button type="button" onclick="setDeleteMode(null)" style="background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; font-weight: 700;">إلغاء</button>
         </div>
 
-        <div class="map-svg-container">
-            <svg id="admin-table-map-svg" viewBox="0 130 1200 580" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="map-svg-container" style="overflow-x: auto;">
+            @php
+                $cw = $layout['canvas']['width'] ?? 1800;
+                $ch = $layout['canvas']['height'] ?? 1650;
+            @endphp
+            <svg id="admin-table-map-svg" viewBox="0 80 {{ $cw }} {{ $ch }}" style="min-width: 900px;" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
 
         {{-- Selected Item Editor Bar (Label / Rotation / Delete) --}}
@@ -324,6 +328,9 @@
             }
 
             function renderMap() {
+                const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
+                const ch = (mapData.canvas && mapData.canvas.height) ? mapData.canvas.height : 1650;
+                svg.setAttribute('viewBox', `0 80 ${cw} ${ch}`);
                 svg.innerHTML = '';
 
                 // 1. Stage
@@ -449,8 +456,10 @@
                 const item = findItem(dragging.type, dragging.id);
                 if (!item) return;
 
-                item.x = Math.round(Math.max(25, Math.min(1175, pt.x - dragging.offsetX)));
-                item.y = Math.round(Math.max(145, Math.min(690, pt.y - dragging.offsetY)));
+                const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
+                const ch = (mapData.canvas && mapData.canvas.height) ? mapData.canvas.height : 1650;
+                item.x = Math.round(Math.max(30, Math.min(cw - 30, pt.x - dragging.offsetX)));
+                item.y = Math.round(Math.max(100, Math.min(ch + 40, pt.y - dragging.offsetY)));
                 renderMap();
             }
 

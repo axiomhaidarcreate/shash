@@ -23,12 +23,17 @@ class TableMapManager extends Component
         $this->dispatch('map-saved');
     }
 
+    public function syncFromDatabase(string $section = 'صالة الحفلات'): void
+    {
+        $synced = TableMapService::buildLayoutFromDatabase($section);
+        TableMapService::saveLayout($synced);
+        $this->layout = TableMapService::getLayout();
+        $this->dispatch('map-reset', layout: $this->layout);
+    }
+
     public function resetToDefault(): void
     {
-        $default = TableMapService::getDefaultLayout();
-        TableMapService::saveLayout($default);
-        $this->layout = $default;
-        $this->dispatch('map-reset', layout: $default);
+        $this->syncFromDatabase('صالة الحفلات');
     }
 
     public function render()

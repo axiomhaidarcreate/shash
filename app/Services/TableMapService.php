@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use App\Models\Table;
 
 class TableMapService
 {
@@ -15,6 +16,7 @@ class TableMapService
             $decoded = json_decode($raw, true);
             if (is_array($decoded) && isset($decoded['tables']) && isset($decoded['chairs'])) {
                 return [
+                    'canvas' => $decoded['canvas'] ?? self::defaultCanvas(count($decoded['tables'])),
                     'stage' => $decoded['stage'] ?? self::defaultStage(),
                     'tables' => array_values($decoded['tables']),
                     'chairs' => array_values($decoded['chairs']),
@@ -22,36 +24,59 @@ class TableMapService
             }
         }
 
-        return self::getDefaultLayout();
+        return self::buildLayoutFromDatabase();
     }
 
     public static function saveLayout(array $layout): void
     {
+        $tables = array_values(array_map(function ($t) {
+            return [
+                'id' => (string) ($t['id'] ?? uniqid('t_')),
+                'table_id' => isset($t['table_id']) && $t['table_id'] !== '' ? (int) $t['table_id'] : null,
+                'label' => (string) ($t['label'] ?? ''),
+                'x' => (float) ($t['x'] ?? 900),
+                'y' => (float) ($t['y'] ?? 400),
+            ];
+        }, $layout['tables'] ?? []));
+
+        $chairs = array_values(array_map(function ($c) {
+            return [
+                'id' => (string) ($c['id'] ?? uniqid('c_')),
+                'chair_id' => isset($c['chair_id']) && $c['chair_id'] !== '' ? (int) $c['chair_id'] : null,
+                'table_id' => isset($c['table_id']) && $c['table_id'] !== '' ? (int) $c['table_id'] : null,
+                'label' => (string) ($c['label'] ?? ''),
+                'x' => (float) ($c['x'] ?? 900),
+                'y' => (float) ($c['y'] ?? 470),
+                'rotation' => (float) ($c['rotation'] ?? 0),
+            ];
+        }, $layout['chairs'] ?? []));
+
+        $maxY = 1550;
+        foreach ($tables as $t) {
+            if ($t['y'] + 160 > $maxY) {
+                $maxY = (int) ceil($t['y'] + 160);
+            }
+        }
+        foreach ($chairs as $c) {
+            if ($c['y'] + 90 > $maxY) {
+                $maxY = (int) ceil($c['y'] + 90);
+            }
+        }
+
         $clean = [
+            'canvas' => [
+                'width' => (int) ($layout['canvas']['width'] ?? 1800),
+                'height' => max((int) ($layout['canvas']['height'] ?? 1550), $maxY),
+            ],
             'stage' => [
                 'label' => (string) ($layout['stage']['label'] ?? 'المسرح'),
-                'x' => (float) ($layout['stage']['x'] ?? 300),
-                'y' => (float) ($layout['stage']['y'] ?? 155),
-                'width' => (float) ($layout['stage']['width'] ?? 670),
-                'height' => (float) ($layout['stage']['height'] ?? 115),
+                'x' => (float) ($layout['stage']['x'] ?? 450),
+                'y' => (float) ($layout['stage']['y'] ?? 110),
+                'width' => (float) ($layout['stage']['width'] ?? 900),
+                'height' => (float) ($layout['stage']['height'] ?? 110),
             ],
-            'tables' => array_values(array_map(function ($t) {
-                return [
-                    'id' => (string) ($t['id'] ?? uniqid('t_')),
-                    'label' => (string) ($t['label'] ?? ''),
-                    'x' => (float) ($t['x'] ?? 600),
-                    'y' => (float) ($t['y'] ?? 360),
-                ];
-            }, $layout['tables'] ?? [])),
-            'chairs' => array_values(array_map(function ($c) {
-                return [
-                    'id' => (string) ($c['id'] ?? uniqid('c_')),
-                    'label' => (string) ($c['label'] ?? ''),
-                    'x' => (float) ($c['x'] ?? 600),
-                    'y' => (float) ($c['y'] ?? 430),
-                    'rotation' => (float) ($c['rotation'] ?? 0),
-                ];
-            }, $layout['chairs'] ?? [])),
+            'tables' => $tables,
+            'chairs' => $chairs,
         ];
 
         Setting::updateOrCreate(
@@ -60,76 +85,152 @@ class TableMapService
         );
     }
 
+    public static function defaultCanvas(int $tableCount = 50): array
+    {
+        $cols = 7;
+        $rows = max(4, (int) ceil($tableCount / $cols));
+        $height = max(1450, 320 + ($rows * 195) + 80);
+
+        return [
+            'width' => 1800,
+            'height' => $height,
+        ];
+    }
+
     public static function defaultStage(): array
     {
         return [
             'label' => 'المسرح',
-            'x' => 300,
-            'y' => 155,
-            'width' => 670,
-            'height' => 115,
+            'x' => 450,
+            'y' => 110,
+            'width' => 900,
+            'height' => 110,
         ];
     }
 
-    public static function getDefaultLayout(): array
+    /**
+     * Build a spacious, organized hall layout from all tables & chairs in the database.
+     */
+    public static function buildLayoutFromDatabase(string $section = 'صالة الحفلات'): array
+    {
+        $query = Table::with(['chairs' => function ($q) {
+            $q->orderBy('number');
+        }]);
+
+        if ($section !== '') {
+            $query->where('section', $section);
+        } else {
+            $query->whereNotIn('section', ['طلبات الموظفين', 'الادارة']);
+        }
+
+        $dbTables = $query->get()->sortBy(function ($t) {
+            return is_numeric($t->number) ? (int) $t->number : 999999;
+        })->values();
+
+        if ($dbTables->isEmpty()) {
+            return self::getFallbackLayout();
+        }
+
+        $cols = 7;
+        $startX = 180;
+        $colSpacing = 240;
+        $startY = 330;
+        $rowSpacing = 195;
+
+        $tables = [];
+        $chairs = [];
+
+        foreach ($dbTables as $index => $table) {
+            $row = intdiv($index, $cols);
+            $col = $index % $cols;
+            // Right-to-left ordering so Table 1 starts on the right side of the hall!
+            $tx = 1800 - ($startX + ($col * $colSpacing));
+            $ty = $startY + ($row * $rowSpacing);
+
+            $tables[] = [
+                'id' => 'db_t_' . $table->id,
+                'table_id' => $table->id,
+                'label' => (string) $table->number,
+                'x' => $tx,
+                'y' => $ty,
+            ];
+
+            $tableChairs = $table->chairs->values();
+            $chairCount = $tableChairs->count();
+
+            foreach ($tableChairs as $cIdx => $chair) {
+                $chairLabel = $table->number . '-' . $chair->number;
+                // Position chairs neatly around the table
+                if ($chairCount === 3) {
+                    if ($cIdx === 0) {
+                        $cx = $tx + 68;
+                        $cy = $ty + 28;
+                        $rot = 45;
+                    } elseif ($cIdx === 1) {
+                        $cx = $tx;
+                        $cy = $ty + 70;
+                        $rot = 0;
+                    } else {
+                        $cx = $tx - 68;
+                        $cy = $ty + 28;
+                        $rot = -45;
+                    }
+                } elseif ($chairCount === 2) {
+                    $cx = $cIdx === 0 ? $tx + 36 : $tx - 36;
+                    $cy = $ty + 68;
+                    $rot = 0;
+                } elseif ($chairCount === 4) {
+                    $offsets = [
+                        [68, 0, 90],
+                        [34, 68, 0],
+                        [-34, 68, 0],
+                        [-68, 0, -90],
+                    ];
+                    $cx = $tx + $offsets[$cIdx][0];
+                    $cy = $ty + $offsets[$cIdx][1];
+                    $rot = $offsets[$cIdx][2];
+                } else {
+                    $angle = ($chairCount > 0) ? (($cIdx / $chairCount) * M_PI) : 0;
+                    $cx = round($tx + cos($angle) * 68);
+                    $cy = round($ty + sin($angle) * 68);
+                    $rot = 0;
+                }
+
+                $chairs[] = [
+                    'id' => 'db_c_' . $chair->id,
+                    'chair_id' => $chair->id,
+                    'table_id' => $table->id,
+                    'label' => $chairLabel,
+                    'x' => $cx,
+                    'y' => $cy,
+                    'rotation' => $rot,
+                ];
+            }
+        }
+
+        return [
+            'canvas' => self::defaultCanvas($dbTables->count()),
+            'stage' => self::defaultStage(),
+            'tables' => $tables,
+            'chairs' => $chairs,
+        ];
+    }
+
+    public static function getFallbackLayout(): array
     {
         return [
+            'canvas' => ['width' => 1800, 'height' => 1450],
             'stage' => self::defaultStage(),
             'tables' => [
-                ['id' => 't_4', 'label' => '4', 'x' => 145, 'y' => 375],
-                ['id' => 't_3', 'label' => '3', 'x' => 395, 'y' => 375],
-                ['id' => 't_2', 'label' => '2', 'x' => 670, 'y' => 365],
-                ['id' => 't_1', 'label' => '1', 'x' => 870, 'y' => 375],
-                // Lower row
-                ['id' => 't_5', 'label' => '', 'x' => 155, 'y' => 545],
-                ['id' => 't_6', 'label' => '', 'x' => 400, 'y' => 545],
-                ['id' => 't_7', 'label' => '', 'x' => 665, 'y' => 545],
-                ['id' => 't_8', 'label' => '', 'x' => 875, 'y' => 545],
-                // Right column
-                ['id' => 't_9', 'label' => '', 'x' => 1090, 'y' => 475],
-                ['id' => 't_10', 'label' => '', 'x' => 1090, 'y' => 620],
+                ['id' => 't_1', 'table_id' => null, 'label' => '1', 'x' => 1500, 'y' => 350],
+                ['id' => 't_2', 'table_id' => null, 'label' => '2', 'x' => 1200, 'y' => 350],
+                ['id' => 't_3', 'table_id' => null, 'label' => '3', 'x' => 900, 'y' => 350],
+                ['id' => 't_4', 'table_id' => null, 'label' => '4', 'x' => 600, 'y' => 350],
             ],
             'chairs' => [
-                // Table 4 chairs
-                ['id' => 'c_4_2', 'label' => '4-2', 'x' => 112, 'y' => 448, 'rotation' => 0],
-                ['id' => 'c_4_1', 'label' => '4-1', 'x' => 178, 'y' => 448, 'rotation' => 0],
-
-                // Table 3 chairs
-                ['id' => 'c_3_4', 'label' => '3-4', 'x' => 322, 'y' => 375, 'rotation' => -90],
-                ['id' => 'c_3_2', 'label' => '3-2', 'x' => 468, 'y' => 375, 'rotation' => 90],
-                ['id' => 'c_3_3', 'label' => '3-3', 'x' => 362, 'y' => 448, 'rotation' => 0],
-                ['id' => 'c_3_1', 'label' => '3-1', 'x' => 428, 'y' => 448, 'rotation' => 0],
-
-                // Table 2 chairs
-                ['id' => 'c_2_2', 'label' => '2-2', 'x' => 605, 'y' => 415, 'rotation' => -38],
-                ['id' => 'c_2_1', 'label' => '2-1', 'x' => 702, 'y' => 432, 'rotation' => 32],
-
-                // Table 1 chairs
-                ['id' => 'c_1_3', 'label' => '1-3', 'x' => 792, 'y' => 418, 'rotation' => -40],
-                ['id' => 'c_1_2', 'label' => '1-2', 'x' => 870, 'y' => 448, 'rotation' => 0],
-                ['id' => 'c_1_1', 'label' => '1-1', 'x' => 948, 'y' => 415, 'rotation' => 42],
-
-                // Lower row chairs
-                ['id' => 'c_5_1', 'label' => '', 'x' => 122, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_5_2', 'label' => '', 'x' => 188, 'y' => 625, 'rotation' => 0],
-
-                ['id' => 'c_6_1', 'label' => '', 'x' => 300, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_6_2', 'label' => '', 'x' => 367, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_6_3', 'label' => '', 'x' => 434, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_6_4', 'label' => '', 'x' => 501, 'y' => 625, 'rotation' => 0],
-
-                ['id' => 'c_7_1', 'label' => '', 'x' => 632, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_7_2', 'label' => '', 'x' => 698, 'y' => 625, 'rotation' => 0],
-
-                ['id' => 'c_8_1', 'label' => '', 'x' => 808, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_8_2', 'label' => '', 'x' => 875, 'y' => 625, 'rotation' => 0],
-                ['id' => 'c_8_3', 'label' => '', 'x' => 942, 'y' => 625, 'rotation' => 0],
-
-                // Right column chairs
-                ['id' => 'c_9_1', 'label' => '', 'x' => 1162, 'y' => 442, 'rotation' => -90],
-                ['id' => 'c_9_2', 'label' => '', 'x' => 1162, 'y' => 508, 'rotation' => -90],
-                ['id' => 'c_10_1', 'label' => '', 'x' => 1162, 'y' => 587, 'rotation' => -90],
-                ['id' => 'c_10_2', 'label' => '', 'x' => 1162, 'y' => 653, 'rotation' => -90],
+                ['id' => 'c_1_1', 'chair_id' => null, 'table_id' => null, 'label' => '1-1', 'x' => 1568, 'y' => 378, 'rotation' => 45],
+                ['id' => 'c_1_2', 'chair_id' => null, 'table_id' => null, 'label' => '1-2', 'x' => 1500, 'y' => 420, 'rotation' => 0],
+                ['id' => 'c_1_3', 'chair_id' => null, 'table_id' => null, 'label' => '1-3', 'x' => 1432, 'y' => 378, 'rotation' => -45],
             ],
         ];
     }
