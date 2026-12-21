@@ -432,9 +432,12 @@ class EmployeeController extends Controller
         $lastErr = '';
 
         foreach ($employees as $emp) {
-            if (empty(trim((string)$emp->phone))) {
-                $failed++;
-                $lastErr = 'لا يوجد رقم جوال مسجل للموظف';
+            $cleanPhone = preg_replace('/[^0-9]/', '', (string)$emp->phone);
+            if ($cleanPhone === '' || preg_match('/^0+$/', $cleanPhone) || strlen($cleanPhone) < 9) {
+                if ($request->input('target_type') === 'single') {
+                    $failed++;
+                    $lastErr = 'رقم جوال الموظف غير صالح (' . ($emp->phone ?: 'فارغ') . ')';
+                }
                 continue;
             }
             $personalMsg = str_replace(

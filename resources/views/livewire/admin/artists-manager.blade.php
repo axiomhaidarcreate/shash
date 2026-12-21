@@ -359,6 +359,11 @@
                             <td><span dir="ltr">{{ $a->phone ?? '-' }}</span></td>
                             <td class="text-center">
                                 <div style="display:flex; gap:6px; justify-content:center;">
+                                    @if(!empty($a->phone))
+                                    <button wire:click="openArtistMessageModal({{ $a->id }})" class="btn btn-sm" style="background: #25D366; color: #000; font-weight: 800;" title="إرسال رسالة واتساب">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </button>
+                                    @endif
                                     <button wire:click="editArtist({{ $a->id }})" class="btn btn-warning btn-sm" title="تعديل">
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
@@ -2058,6 +2063,33 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    @endif
+
+    @if($isArtistMessageModalOpen)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);">
+            <div class="card w-full max-w-md p-5" style="border-top: 3px solid #25D366;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 style="margin: 0; color: #25D366; font-size: 1.1rem; font-weight: 800;">
+                        <i class="fa-brands fa-whatsapp"></i> مراسلة الفنان: {{ $messageArtistName }}
+                    </h3>
+                    <button type="button" wire:click="$set('isArtistMessageModalOpen', false)" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+                <div style="margin-bottom: 0.8rem; font-size: 0.85rem; color: var(--text-secondary);">
+                    رقم الجوال: <strong dir="ltr" style="color: var(--text-primary);">{{ $messageArtistPhone }}</strong>
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label class="form-label">نص الرسالة</label>
+                    <textarea wire:model="messageArtistText" rows="4" class="form-control" placeholder="اكتب نص الرسالة للفنان..."></textarea>
+                    @error('messageArtistText') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" wire:click="sendArtistMessage" class="btn flex-1" style="background: #25D366; color: #000; font-weight: 800;">
+                        <i class="fa-solid fa-paper-plane"></i> إرسال الآن
+                    </button>
+                    <button type="button" wire:click="$set('isArtistMessageModalOpen', false)" class="btn btn-outline">إلغاء</button>
+                </div>
             </div>
         </div>
     @endif

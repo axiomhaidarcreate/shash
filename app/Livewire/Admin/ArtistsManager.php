@@ -31,6 +31,11 @@ class ArtistsManager extends Component
     public $isPostShareModalOpen = false;
     public $isUploadPostImageModalOpen = false;
     public $isAddMonthModalOpen = false;
+    public $isArtistMessageModalOpen = false;
+    public $messageArtistId = null;
+    public $messageArtistName = '';
+    public $messageArtistPhone = '';
+    public $messageArtistText = '';
 
     // Add Month State
     public $add_month_number;
@@ -997,6 +1002,37 @@ class ArtistsManager extends Component
 
     public function setAccountsStatus($status) {
         $this->accounts_filter_status = ($this->accounts_filter_status === $status) ? '' : $status;
+    }
+
+    public function openArtistMessageModal($id)
+    {
+        $artist = Artist::find($id);
+        if (!$artist) return;
+        $this->messageArtistId = $artist->id;
+        $this->messageArtistName = $artist->real_name ?: $artist->stage_name;
+        $this->messageArtistPhone = $artist->phone ?? '';
+        $this->messageArtistText = '';
+        $this->isArtistMessageModalOpen = true;
+    }
+
+    public function sendArtistMessage()
+    {
+        $this->validate([
+            'messageArtistPhone' => 'required|string|min:7',
+            'messageArtistText' => 'required|string|max:1500',
+        ], [
+            'messageArtistPhone.required' => 'لا يوجد رقم جوال مسجل لهذا الفنان.',
+            'messageArtistText.required' => 'يرجى كتابة نص الرسالة.',
+        ]);
+
+        $res = \App\Services\MessagingService::send($this->messageArtistPhone, trim($this->messageArtistText));
+        if (!empty($res['success'])) {
+            $this->isArtistMessageModalOpen = false;
+            $this->messageArtistText = '';
+            $this->dispatch('notify', ['message' => 'تم إرسال الرسالة إلى الفنان بنجاح!', 'type' => 'success']);
+        } else {
+            $this->dispatch('notify', ['message' => $res['message'] ?? 'تعذر إرسال الرسالة.', 'type' => 'error']);
+        }
     }
 
     public function render()

@@ -32,8 +32,13 @@ class MessagingService
         $type = $settings['messaging_type'] ?? 'sms'; // 'sms', 'sms_saudi', or 'whatsapp'
         $apiUrl = $settings['messaging_api_url'] ?? '';
 
-        // Clean phone number (remove leading zeros, spaces, etc.)
-        $phone = preg_replace('/[^0-9]/', '', $phone);
+        // Clean phone number (remove spaces, dashes, +, etc.)
+        $phone = preg_replace('/[^0-9]/', '', (string) $phone);
+
+        // Strip leading international 00 prefix (e.g. 00966 -> 966)
+        if (str_starts_with($phone, '00')) {
+            $phone = substr($phone, 2);
+        }
 
         // Normalize Saudi & Yemeni local numbers if country code is missing
         if (strlen($phone) === 10 && str_starts_with($phone, '05')) {
@@ -113,32 +118,51 @@ class MessagingService
             if ($apiKey !== '' && $token !== '') {
                 $contact = str_contains($phone, '@') ? $phone : ($phone . '@s.whatsapp.net');
                 try {
-                    if (!empty($imagePath) && !filter_var($imagePath, FILTER_VALIDATE_URL)) {
-                        $diskFile = storage_path('app/public/' . ltrim((string)$imagePath, '/'));
-                        if (file_exists($diskFile)) {
-                            $response = Http::connectTimeout(5)->timeout(12)
+                    $diskFile = (!empty($imagePath) && !filter_var($imagePath, FILTER_VALIDATE_URL))
+                        ? storage_path('app/public/' . ltrim((string)$imagePath, '/'))
+                        : null;
+
+                    if ($diskFile && file_exists($diskFile)) {
+                        $fileBytes = file_get_contents($diskFile);
+                        $fileName  = basename($diskFile);
+
+                        // Send binary image directly via multipart without embedding any URL/link in the message
+                        $response = Http::connectTimeout(10)->timeout(25)
+                            ->withHeaders([
+                                'X-Api-Key' => $apiKey,
+                                'Accept'    => 'application/json',
+                            ])
+                            ->attach('file', $fileBytes, $fileName)
+                            ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                'contact' => $contact,
+                                'message' => $message,
+                                'caption' => $message,
+                            ]);
+
+                        if (!$response->successful()) {
+                            $response = Http::connectTimeout(10)->timeout(25)
                                 ->withHeaders([
                                     'X-Api-Key' => $apiKey,
                                     'Accept'    => 'application/json',
                                 ])
-                                ->attach('file', file_get_contents($diskFile), basename($diskFile))
-                                ->attach('image', file_get_contents($diskFile), basename($diskFile))
+                                ->attach('media', $fileBytes, $fileName)
                                 ->post("{$baseUrl}/api/v1/send-message/{$token}", [
                                     'contact' => $contact,
                                     'message' => $message,
                                     'caption' => $message,
-                                    'media'   => $imagePublicUrl,
-                                    'image'   => $imagePublicUrl,
                                 ]);
-                        } else {
-                            $response = Http::connectTimeout(5)->timeout(8)
+                        }
+
+                        if (!$response->successful()) {
+                            $response = Http::connectTimeout(10)->timeout(25)
                                 ->withHeaders([
-                                    'X-Api-Key'    => $apiKey,
-                                    'Accept'       => 'application/json',
-                                    'Content-Type' => 'application/json',
+                                    'X-Api-Key' => $apiKey,
+                                    'Accept'    => 'application/json',
                                 ])
-                                ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                ->attach('file', $fileBytes, $fileName)
+                                ->post("{$baseUrl}/api/v1/send-media/{$token}", [
                                     'contact' => $contact,
+                                    'caption' => $message,
                                     'message' => $message,
                                 ]);
                         }
@@ -149,9 +173,8 @@ class MessagingService
                         ];
                         if ($imagePublicUrl) {
                             $payload['media'] = $imagePublicUrl;
-                            $payload['image'] = $imagePublicUrl;
                         }
-                        $response = Http::connectTimeout(5)->timeout(8)
+                        $response = Http::connectTimeout(10)->timeout(20)
                             ->withHeaders([
                                 'X-Api-Key'    => $apiKey,
                                 'Accept'       => 'application/json',
