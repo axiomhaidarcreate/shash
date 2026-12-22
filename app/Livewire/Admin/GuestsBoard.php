@@ -411,7 +411,7 @@ class GuestsBoard extends Component
 
             $allGuestKeys = $groupedOrders->keys()->merge($groupedInvoices->keys())->unique()->values();
 
-            $guestCards = $allGuestKeys->map(function ($key) use ($groupedOrders, $groupedInvoices, $allGreetings, $productPrices) {
+            $allGuestCards = $allGuestKeys->map(function ($key) use ($groupedOrders, $groupedInvoices, $allGreetings, $productPrices) {
                 $guestOrders = $groupedOrders->get($key, collect());
                 $guestInvs = $groupedInvoices->get($key, collect());
                 $greetings = $allGreetings->get($key, collect());
@@ -464,7 +464,14 @@ class GuestsBoard extends Component
                     'is_settled' => $isSettled,
                     'latest_at' => $guestOrders->max('created_at') ?? $guestInvs->max('created_at'),
                 ];
-            })->filter(function ($card) {
+            });
+
+            // Shift-wide totals stay preserved (including settled guests) until the accounting period is closed
+            $shiftOrdersAmount = (float) $allGuestCards->sum('orders_total');
+            $shiftGreetingsAmount = (float) $allGreetings->flatten(1)->sum('total_amount');
+            $shiftGreetingsCount = (int) $allGreetings->flatten(1)->sum('total_greetings');
+
+            $guestCards = $allGuestCards->filter(function ($card) {
                 if (!empty($card['is_settled'])) return false;
                 if ($this->filterGreetings === 'has_greetings' && $card['total_greetings'] <= 0) return false;
                 if ($this->filterGreetings === 'open_greetings' && $card['open_greetings'] <= 0) return false;
@@ -480,9 +487,9 @@ class GuestsBoard extends Component
         $totalGuests = $guestCards->count();
         $totalOrdersCount = $guestCards->sum('orders_count');
         $totalItemsQty = $guestCards->sum('total_qty');
-        $totalGreetingsSum = $guestCards->sum('total_greetings');
-        $totalOrdersAmount = (float) $guestCards->sum('orders_total');
-        $totalGreetingsAmount = (float) $guestCards->sum('greetings_amount');
+        $totalGreetingsSum = $isShiftOpen ? ($shiftGreetingsCount ?? 0) : 0;
+        $totalOrdersAmount = $isShiftOpen ? ($shiftOrdersAmount ?? 0.0) : 0.0;
+        $totalGreetingsAmount = $isShiftOpen ? ($shiftGreetingsAmount ?? 0.0) : 0.0;
 
         $layout = Auth::user()->hasRole('admin')
             ? 'components.layouts.admin'

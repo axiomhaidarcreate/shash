@@ -49,11 +49,25 @@ class Ticket extends Model
     }
 
     /**
-     * هل ما زالت هناك استخدامات متبقية؟
+     * هل انتهت مدة صلاحية التذكرة (بالساعات)؟
+     */
+    public function isExpired(): bool
+    {
+        $hours = (int) ($this->validity_hours ?? 0);
+        if ($hours <= 0 || !$this->created_at) {
+            return false;
+        }
+        return now()->greaterThan($this->created_at->copy()->addHours($hours));
+    }
+
+    /**
+     * هل ما زالت هناك استخدامات متبقية والتذكرة سارية الصلاحية؟
      */
     public function hasRemainingUses(): bool
     {
-        return $this->status === 'active' && $this->times_used < $this->max_uses;
+        return $this->status === 'active'
+            && !$this->isExpired()
+            && $this->times_used < $this->max_uses;
     }
 
     /**

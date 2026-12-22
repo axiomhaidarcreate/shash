@@ -697,6 +697,26 @@
                 };
                 iframe.src = url;
             }
+
+            let consecutiveErrors = 0;
+            Livewire.hook('request', ({ succeed, fail }) => {
+                succeed(() => { consecutiveErrors = 0; });
+                fail(({ status, preventDefault }) => {
+                    if (status === 419) {
+                        preventDefault();
+                        window.location.reload();
+                        return;
+                    }
+                    if (status === 0 || status >= 500) {
+                        consecutiveErrors++;
+                        preventDefault();
+                        if (consecutiveErrors >= 3) {
+                            consecutiveErrors = 0;
+                            window.location.reload();
+                        }
+                    }
+                });
+            });
         });
     </script>
     @include('components.pwa-prompt')

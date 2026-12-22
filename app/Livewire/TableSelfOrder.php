@@ -229,12 +229,32 @@ class TableSelfOrder extends Component
             $this->ticketError = 'هذه التذكرة ملغاة ولا يمكن استخدامها.';
             return;
         }
+        if ($ticket->isExpired()) {
+            $this->ticketError = "انتهت صلاحية هذه التذكرة (صالحة لمدة {$ticket->validity_hours} ساعة من وقت الإصدار).";
+            return;
+        }
         if (!$ticket->hasRemainingUses()) {
             $this->ticketError = 'هذه التذكرة مستخدمة بالكامل (' . $ticket->times_used . '/' . $ticket->max_uses . ').';
             return;
         }
 
         $remaining = max(0, (int)$ticket->max_uses - (int)$ticket->times_used);
+        $totalCartQty = (int) collect($this->cart)->sum('quantity');
+        if ($totalCartQty > $remaining) {
+            $this->ticketError = "عدد الطلبات المختارة ({$totalCartQty}) يتجاوز الرصيد المتبقي في التذكرة ({$remaining} من أصل {$ticket->max_uses}). يرجى تقليل الكمية.";
+            return;
+        }
+
+        $allowedProducts = is_array($ticket->selected_products) ? array_values(array_filter($ticket->selected_products)) : [];
+        if (!empty($allowedProducts)) {
+            foreach ($this->cart as $item) {
+                if (!in_array($item['name'], $allowedProducts, true)) {
+                    $allowedList = implode('، ', $allowedProducts);
+                    $this->ticketError = "الصنف «{$item['name']}» غير مشمول في هذه التذكرة. الأصناف المتاحة بالتذكرة: {$allowedList}.";
+                    return;
+                }
+            }
+        }
         $table = Table::findOrFail($this->tableId);
         $batchId = (string) Str::uuid();
         $guestLabel = trim($this->guestName) ?: ($ticket->guest_name ?: ('ضيف طاولة ' . $table->number));

@@ -15,7 +15,12 @@ class CheckSystemShutdown
         try {
             $isShutdown = Setting::where('key', 'system_shutdown')->value('value') === '1';
         } catch (\Throwable $e) {
-            $isShutdown = false;
+            try {
+                \Illuminate\Support\Facades\DB::reconnect();
+                $isShutdown = Setting::where('key', 'system_shutdown')->value('value') === '1';
+            } catch (\Throwable $e2) {
+                $isShutdown = false;
+            }
         }
 
         if (!$isShutdown) {
