@@ -4,11 +4,16 @@
             <i class="fa-solid fa-pen-to-square" style="color: var(--primary-color);"></i> 
             {{ $editingOrderId ? 'تعديل الطلب #' . $editingOrderId : 'إنشاء طلب جديد' }}
         </h2>
-        @if($editingOrderId)
-            <button wire:click="cancelEdit" class="btn btn-sm" style="background: #444; color: #fff;">
-                <i class="fa-solid fa-xmark"></i> إلغاء التعديل
-            </button>
-        @endif
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <a href="{{ route('admin.tables_map') }}" class="btn btn-sm" style="background: linear-gradient(135deg, #2e7d32, #1b5e20); color: #fff; text-decoration: none; font-weight: 800;">
+                <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات (حجز)
+            </a>
+            @if($editingOrderId)
+                <button wire:click="cancelEdit" class="btn btn-sm" style="background: #444; color: #fff;">
+                    <i class="fa-solid fa-xmark"></i> إلغاء التعديل
+                </button>
+            @endif
+        </div>
     </div>
 
     @if (session()->has('success'))

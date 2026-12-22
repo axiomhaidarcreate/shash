@@ -283,7 +283,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/bookings', \App\Livewire\ReceptionCustomerRequests::class)->name('admin.bookings')->middleware('role:admin');
     Route::get('/admin/reservations', \App\Livewire\Admin\TablesAndCustomersManager::class)->name('admin.reservations')->middleware('role:admin');
     Route::get('/admin/table-qr', \App\Livewire\Admin\TableQrManager::class)->name('admin.table_qr')->middleware('role:admin');
-    Route::get('/admin/tables-map', \App\Livewire\Admin\TableMapManager::class)->name('admin.tables_map')->middleware('role:admin');
+    Route::get('/admin/tables-map', \App\Livewire\Admin\TableMapManager::class)->name('admin.tables_map')->middleware('role:admin|reception_staff|order_staff');
     Route::post('/admin/table-qr/animated-ads-chunk', function (\Illuminate\Http\Request $request) {
         $uploadId    = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('upload_id', ''));
         $chunkIndex  = (int) $request->input('chunk_index', 0);

@@ -1,5 +1,30 @@
 <div style="direction: rtl;">
     <style>
+        .map-stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .map-stat-card {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .map-stat-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 700;
+        }
+        .map-stat-val {
+            font-size: 1.35rem;
+            font-weight: 900;
+            margin-top: 2px;
+        }
         .map-admin-toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -137,44 +162,111 @@
         }
     </style>
 
-    {{-- Top Admin Utility Bar --}}
-    <div class="map-admin-toolbar">
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                <i class="fa-solid fa-arrows-up-down-left-right"></i> تحكم الإدارة بالخريطة (سحب وإفلات حر)
-            </span>
-            <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
-                <i class="fa-solid fa-circle-check"></i> جاهز
-            </span>
+    {{-- Live Counters Header (Available & Booked Tables & Chairs) --}}
+    <div class="map-stats-bar">
+        <div class="map-stat-card" style="border-color: rgba(0,200,83,0.45);">
+            <div>
+                <div class="map-stat-label">الطاولات المتاحة</div>
+                <div class="map-stat-val" style="color: #69f0ae;">{{ $counts['available_tables'] ?? 0 }}</div>
+            </div>
+            <i class="fa-solid fa-circle-check" style="font-size: 1.5rem; color: #69f0ae;"></i>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
-                <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
-            </button>
-            <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
-                <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
-            </a>
-            <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
-                <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
-            </button>
-            <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
-                <i class="fa-solid fa-floppy-disk"></i> حفظ
-            </button>
+        <div class="map-stat-card" style="border-color: rgba(0,200,83,0.45);">
+            <div>
+                <div class="map-stat-label">الكراسي المتاحة</div>
+                <div class="map-stat-val" style="color: #69f0ae;">{{ $counts['available_chairs'] ?? 0 }}</div>
+            </div>
+            <i class="fa-solid fa-chair" style="font-size: 1.5rem; color: #69f0ae;"></i>
+        </div>
+        <div class="map-stat-card" style="border-color: rgba(244,67,54,0.45);">
+            <div>
+                <div class="map-stat-label">الطاولات المحجوزة</div>
+                <div class="map-stat-val" style="color: #ef5350;">{{ $counts['booked_tables'] ?? 0 }}</div>
+            </div>
+            <i class="fa-solid fa-lock" style="font-size: 1.5rem; color: #ef5350;"></i>
+        </div>
+        <div class="map-stat-card" style="border-color: rgba(244,67,54,0.45);">
+            <div>
+                <div class="map-stat-label">الكراسي المحجوزة</div>
+                <div class="map-stat-val" style="color: #ef5350;">{{ $counts['booked_chairs'] ?? 0 }}</div>
+            </div>
+            <i class="fa-solid fa-user-check" style="font-size: 1.5rem; color: #ef5350;"></i>
         </div>
     </div>
 
-    {{-- Main Dark Map Canvas (Matches Design Exactly) --}}
+    @if(session()->has('success'))
+        <div style="background: rgba(76,175,80,0.12); border: 1px solid #4CAF50; color: #81c784; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 12px; font-weight: 700;">
+            <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
+        </div>
+    @endif
+
+    {{-- Top Utility Bar --}}
+    <div class="map-admin-toolbar">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            @if($isAdmin)
+                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
+                    <i class="fa-solid fa-arrows-up-down-left-right"></i> تحكم الإدارة بالخريطة (سحب وإفلات حر)
+                </span>
+                <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
+                    <i class="fa-solid fa-circle-check"></i> جاهز
+                </span>
+            @elseif($canAddDelete)
+                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
+                    <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات (الاستقبال: إضافة / حذف / حجز للعملاء)
+                </span>
+                <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
+                    <i class="fa-solid fa-circle-check"></i> جاهز
+                </span>
+            @else
+                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
+                    <i class="fa-solid fa-calendar-check"></i> خريطة الطاولات — اضغط على أي كرسي أبيض متاح للحجز
+                </span>
+            @endif
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            @if(isset($events) && $events->count() > 0)
+                <select wire:model.live="selectedEventId" class="form-control" style="width: auto; min-height: 36px; padding: 4px 10px; font-size: 0.82rem;">
+                    <option value="">اليوم ({{ $selectedDate }})</option>
+                    @foreach($events as $ev)
+                        <option value="{{ $ev->id }}">{{ $ev->title }} ({{ \Carbon\Carbon::parse($ev->event_date)->format('Y-m-d') }})</option>
+                    @endforeach
+                </select>
+            @endif
+            <span style="font-size: 0.8rem; color: #ddd; display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04); padding: 4px 10px; border-radius: 8px;">
+                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#fff;margin-left:3px;"></span>متاح</span>
+                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#e53935;margin-left:3px;"></span>محجوز</span>
+            </span>
+            @if($isAdmin)
+                <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
+                    <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
+                </button>
+                <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
+                    <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
+                </a>
+                <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
+                    <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
+                </button>
+                <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
+                    <i class="fa-solid fa-floppy-disk"></i> حفظ
+                </button>
+            @endif
+        </div>
+    </div>
+
+    {{-- Main Dark Map Canvas --}}
     <div class="map-canvas-wrapper" wire:ignore>
         <div class="map-header-row">
             <h1 class="map-title">خريطة توزيع الطاولات</h1>
 
-            {{-- Admin Only 4 Control Buttons --}}
+            {{-- Admin & Reception Control Buttons (Order staff cannot add/delete) --}}
+            @if($canAddDelete)
             <div class="map-action-grid">
                 <button type="button" class="map-btn-add" onclick="mapAddTable()">اضافة طاولة</button>
                 <button type="button" class="map-btn-add" onclick="mapAddChair()">اضافة كرسي</button>
                 <button type="button" id="btn-del-table" class="map-btn-del" onclick="mapDeleteTableAction()">حذف طاولة</button>
                 <button type="button" id="btn-del-chair" class="map-btn-del" onclick="mapDeleteChairAction()">حذف كرسي</button>
             </div>
+            @endif
         </div>
 
         <div id="delete-mode-banner" class="delete-mode-banner" style="display: none;">
@@ -226,10 +318,80 @@
         </div>
     </div>
 
+    {{-- Livewire-synced statuses bridge --}}
+    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' style="display: none;"></div>
+
+    {{-- Customer Booking Modal --}}
+    @if($showBookingModal)
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" style="width: 100%; max-width: 430px; border: 2px solid #d4af37; border-radius: 16px; padding: 1.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.2rem; font-weight: 800;">
+                        <i class="fa-solid fa-chair"></i> حجز كرسي للعميل ({{ $bookingChairLabel }})
+                    </h3>
+                    <button type="button" wire:click="closeBookingModal" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="margin-bottom: 10px; position: relative;">
+                    <label class="form-label">رقم الجوال *</label>
+                    <input type="tel" wire:model.live.debounce.300ms="bookingCustomerPhone" dir="ltr" class="form-control" placeholder="05xxxxxxxx" autofocus>
+                    @error('bookingCustomerPhone') <span style="color: #ef5350; font-size: 0.78rem;">{{ $message }}</span> @enderror
+
+                    @if(!empty($foundCustomers))
+                        <div style="position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #1e1e1e; border: 1px solid #d4af37; border-radius: 8px; margin-top: 2px; max-height: 150px; overflow-y: auto;">
+                            @foreach($foundCustomers as $fc)
+                                <button type="button" wire:click="selectBookingCustomer({{ $fc['id'] }})" style="width: 100%; text-align: right; padding: 7px 10px; background: none; border: none; border-bottom: 1px solid #2a2a2a; color: #fff; cursor: pointer; display: flex; justify-content: space-between; font-size: 0.85rem;">
+                                    <span>{{ $fc['name'] }}</span>
+                                    <span dir="ltr" style="color: #d4af37;">{{ $fc['phone'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <div style="margin-bottom: 10px;">
+                    <label class="form-label">اسم العميل *</label>
+                    <input type="text" wire:model="bookingCustomerName" class="form-control" placeholder="اكتب اسم العميل...">
+                    @error('bookingCustomerName') <span style="color: #ef5350; font-size: 0.78rem;">{{ $message }}</span> @enderror
+                </div>
+
+                <div style="margin-bottom: 10px;">
+                    <label class="form-label">الجنس</label>
+                    <div style="display: flex; gap: 10px;">
+                        <label style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); padding: 8px; border-radius: 8px; cursor: pointer;">
+                            <input type="radio" wire:model="bookingCustomerGender" value="ذكر"> ذكر
+                        </label>
+                        <label style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); padding: 8px; border-radius: 8px; cursor: pointer;">
+                            <input type="radio" wire:model="bookingCustomerGender" value="أنثى"> أنثى
+                        </label>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <label class="form-label">ملاحظات (اختياري)</label>
+                    <input type="text" wire:model="bookingNotes" class="form-control" placeholder="ملاحظة للحجز...">
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" wire:click="confirmChairBooking" class="btn btn-success" style="flex: 2;">
+                        <i class="fa-solid fa-check"></i> تأكيد الحجز
+                    </button>
+                    <button type="button" wire:click="closeBookingModal" class="btn btn-outline" style="flex: 1;">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <script>
         (function () {
             const SVG_NS = 'http://www.w3.org/2000/svg';
+            const CAN_MOVE_EDIT = @json($canMoveEdit);
+            const CAN_ADD_DELETE = @json($canAddDelete);
+            const CAN_BOOK = @json($canBook);
             let mapData = @json($layout);
+            let chairStatuses = @json($chairStatuses);
             let selected = null; // { type: 'table'|'chair'|'stage', id: string }
             let deleteMode = null; // null | 'table' | 'chair'
             let dragging = null; // { type, id, offsetX, offsetY }
@@ -290,33 +452,36 @@
                 return el;
             }
 
-            function buildChairIcon(label, isSelected) {
+            function buildChairIcon(label, isSelected, status) {
                 const g = createEl('g');
-                // Outer chair body (white armchair top-down view)
-                // Seat + backrest + armrests matching reference image
+                const isBooked = status && status !== 'available';
+                const fill = isBooked ? '#e53935' : '#ffffff';
+                const backFill = isBooked ? '#c62828' : '#f5f5f5';
+                const textColor = isBooked ? '#ffffff' : '#000000';
+
                 g.appendChild(createEl('rect', {
                     x: -24, y: -22, width: 48, height: 42, rx: 7,
-                    fill: '#ffffff', stroke: isSelected ? '#00ff3c' : '#222222', 'stroke-width': isSelected ? 3 : 2
+                    fill: fill, stroke: isSelected ? '#00ff3c' : '#222222', 'stroke-width': isSelected ? 3 : 2
                 }));
                 // Left armrest
                 g.appendChild(createEl('rect', {
                     x: -26, y: -16, width: 8, height: 34, rx: 4,
-                    fill: '#ffffff', stroke: '#222222', 'stroke-width': 1.8
+                    fill: fill, stroke: '#222222', 'stroke-width': 1.8
                 }));
                 // Right armrest
                 g.appendChild(createEl('rect', {
                     x: 18, y: -16, width: 8, height: 34, rx: 4,
-                    fill: '#ffffff', stroke: '#222222', 'stroke-width': 1.8
+                    fill: fill, stroke: '#222222', 'stroke-width': 1.8
                 }));
                 // Bottom backrest cushion
                 g.appendChild(createEl('rect', {
                     x: -20, y: 12, width: 40, height: 10, rx: 4,
-                    fill: '#f5f5f5', stroke: '#222222', 'stroke-width': 1.8
+                    fill: backFill, stroke: '#222222', 'stroke-width': 1.8
                 }));
-                // Small cushion accent (like in reference image)
+                // Small cushion accent
                 g.appendChild(createEl('ellipse', {
                     cx: 4, cy: 7, rx: 9, ry: 5,
-                    fill: '#ffffff', stroke: '#333333', 'stroke-width': 1.4
+                    fill: fill, stroke: '#333333', 'stroke-width': 1.4
                 }));
 
                 if (label) {
@@ -324,7 +489,7 @@
                         x: 0, y: -1,
                         'text-anchor': 'middle',
                         'dominant-baseline': 'central',
-                        fill: '#000000',
+                        fill: textColor,
                         'font-size': '15',
                         'font-weight': '800',
                         'font-family': 'Tajawal, sans-serif',
@@ -455,11 +620,13 @@
                 // 3. Chairs
                 mapData.chairs.forEach((c) => {
                     const isSel = selected && selected.type === 'chair' && selected.id === c.id;
+                    const st = chairStatuses[c.id] || 'available';
                     const g = createEl('g', {
-                        class: 'map-draggable',
+                        class: CAN_MOVE_EDIT ? 'map-draggable' : '',
+                        style: CAN_BOOK && !CAN_MOVE_EDIT ? 'cursor: pointer;' : '',
                         transform: `translate(${c.x}, ${c.y}) rotate(${c.rotation || 0})`
                     });
-                    g.appendChild(buildChairIcon(c.label, isSel));
+                    g.appendChild(buildChairIcon(c.label, isSel, st));
                     if (deleteMode === 'chair') {
                         g.appendChild(createEl('rect', {
                             x: -28, y: -25, width: 56, height: 50, rx: 8,
@@ -478,18 +645,33 @@
                 evt.stopPropagation();
                 if (evt.cancelable) evt.preventDefault();
 
-                if (deleteMode === 'table' && type === 'table') {
+                if (CAN_ADD_DELETE && deleteMode === 'table' && type === 'table') {
                     mapData.tables = mapData.tables.filter(t => t.id !== id);
                     if (selected && selected.id === id) selected = null;
                     renderMap();
                     scheduleSave();
                     return;
                 }
-                if (deleteMode === 'chair' && type === 'chair') {
+                if (CAN_ADD_DELETE && deleteMode === 'chair' && type === 'chair') {
                     mapData.chairs = mapData.chairs.filter(c => c.id !== id);
                     if (selected && selected.id === id) selected = null;
                     renderMap();
                     scheduleSave();
+                    return;
+                }
+
+                // Non-admin (Reception / Order staff): clicking an available chair opens customer booking modal
+                if (!CAN_MOVE_EDIT) {
+                    if (CAN_BOOK && type === 'chair') {
+                        const c = findItem('chair', id);
+                        if (!c) return;
+                        const st = chairStatuses[c.id] || 'available';
+                        if (st !== 'available') {
+                            alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
+                            return;
+                        }
+                        @this.call('openBookingModalForChair', c.chair_id ?? null, c.table_id ?? null, c.label || '');
+                    }
                     return;
                 }
 
@@ -593,6 +775,10 @@
 
             function updateInspector() {
                 const bar = document.getElementById('map-inspector');
+                if (!CAN_MOVE_EDIT) {
+                    if (bar) bar.style.display = 'none';
+                    return;
+                }
                 const typeLabel = document.getElementById('inspector-type-label');
                 const labelInput = document.getElementById('inspector-label-input');
                 const sizeControls = document.getElementById('inspector-size-controls');
@@ -803,6 +989,16 @@
                         setDeleteMode(null);
                         renderMap();
                         setStatus('<i class="fa-solid fa-circle-check"></i> تم استعادة التصميم الافتراضي', '#81c784');
+                    }
+                });
+
+                Livewire.hook('morph.updated', () => {
+                    const syncEl = document.getElementById('map-statuses-sync');
+                    if (syncEl) {
+                        try {
+                            chairStatuses = JSON.parse(syncEl.getAttribute('data-statuses') || '{}');
+                            renderMap();
+                        } catch (e) {}
                     }
                 });
             });

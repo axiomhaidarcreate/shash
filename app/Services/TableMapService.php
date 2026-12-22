@@ -236,4 +236,109 @@ class TableMapService
             ],
         ];
     }
+
+    /**
+     * Compute live chair statuses, table statuses, and summary counts for the map.
+     */
+    public static function computeStatusesAndCounts(array $layout, string $date, ?int $eventId = null, string $viewerPhone = ''): array
+    {
+        $isToday = $date === now()->toDateString();
+
+        $occupiedChairIds = $isToday
+            ? \App\Models\Chair::where('status', '!=', 'empty')->pluck('id')->flip()->toArray()
+            : [];
+
+        $bookings = \App\Models\EventBooking::where('status', '!=', 'rejected')
+            ->where(function ($q) use ($date, $eventId) {
+                $q->whereDate('booking_date', $date);
+                if ($eventId) {
+                    $q->orWhere('event_id', $eventId);
+                }
+            })
+            ->get();
+
+        $bookedByChairId = [];
+        $bookedByTableChair = [];
+        $bookedWholeTableIds = [];
+
+        foreach ($bookings as $b) {
+            $isMine = $viewerPhone !== '' && $b->customer_phone === $viewerPhone;
+            $tag = $isMine ? 'mine' : 'booked';
+            if ($b->chair_id) {
+                $bookedByChairId[(int) $b->chair_id] = $tag;
+            } elseif ($b->table_id && !$b->chair_number) {
+                $bookedWholeTableIds[(int) $b->table_id] = $tag;
+            }
+            if ($b->table_number && $b->chair_number) {
+                $bookedByTableChair[$b->table_number . '-' . $b->chair_number] = $tag;
+            }
+        }
+
+        $chairStatuses = [];
+        $availableChairs = 0;
+        $bookedChairs = 0;
+
+        foreach ($layout['chairs'] ?? [] as $c) {
+            $cid = isset($c['chair_id']) ? (int) $c['chair_id'] : null;
+            $tid = isset($c['table_id']) ? (int) $c['table_id'] : null;
+            $lbl = (string) ($c['label'] ?? '');
+
+            if ($cid && isset($bookedByChairId[$cid])) {
+                $status = $bookedByChairId[$cid];
+            } elseif ($lbl !== '' && isset($bookedByTableChair[$lbl])) {
+                $status = $bookedByTableChair[$lbl];
+            } elseif ($tid && isset($bookedWholeTableIds[$tid])) {
+                $status = $bookedWholeTableIds[$tid];
+            } elseif ($cid && isset($occupiedChairIds[$cid])) {
+                $status = 'booked';
+            } else {
+                $status = 'available';
+            }
+
+            $chairStatuses[$c['id']] = $status;
+            if ($status === 'available') {
+                $availableChairs++;
+            } else {
+                $bookedChairs++;
+            }
+        }
+
+        $availableTables = 0;
+        $bookedTables = 0;
+        foreach ($layout['tables'] ?? [] as $t) {
+            $tId = isset($t['table_id']) ? (int) $t['table_id'] : null;
+            $tLabel = (string) ($t['label'] ?? '');
+
+            $hasBookedChair = false;
+            $hasAnyChair = false;
+            foreach ($layout['chairs'] ?? [] as $c) {
+                $belongs = ($tId && isset($c['table_id']) && (int) $c['table_id'] === $tId)
+                    || ($tLabel !== '' && !empty($c['label']) && str_starts_with((string) $c['label'], $tLabel . '-'));
+                if ($belongs) {
+                    $hasAnyChair = true;
+                    if (($chairStatuses[$c['id']] ?? 'available') !== 'available') {
+                        $hasBookedChair = true;
+                    }
+                }
+            }
+
+            if (($tId && isset($bookedWholeTableIds[$tId])) || ($hasAnyChair && $hasBookedChair)) {
+                $bookedTables++;
+            } else {
+                $availableTables++;
+            }
+        }
+
+        return [
+            'chairStatuses' => $chairStatuses,
+            'counts' => [
+                'available_tables' => $availableTables,
+                'booked_tables' => $bookedTables,
+                'available_chairs' => $availableChairs,
+                'booked_chairs' => $bookedChairs,
+                'total_tables' => count($layout['tables'] ?? []),
+                'total_chairs' => count($layout['chairs'] ?? []),
+            ],
+        ];
+    }
 }
