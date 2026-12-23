@@ -50,6 +50,27 @@ class AdminDashboard extends Component
         } elseif ($type === 'todayTotalPeople') {
             $this->detailsModalTitle = 'طلبات الضيوف الموافق عليها';
             $this->detailsModalData = Order::with(['table', 'user'])->whereNotNull('guest_name')->where('manager_approval_status', 'approved')->where('created_at', '>=', $shiftStart)->get()->toArray();
+        } elseif ($type === 'waitersOrders') {
+            $this->detailsModalTitle = 'تفاصيل طلبات الويترية (Order)';
+            $ordersByWaiter = Order::with('user')
+                ->where('created_at', '>=', $shiftStart)
+                ->where('status', '!=', 'cancelled')
+                ->whereNotNull('user_id')
+                ->get()
+                ->groupBy('user_id');
+
+            $rows = [];
+            foreach ($ordersByWaiter as $userId => $userOrders) {
+                $user = $userOrders->first()?->user;
+                $rows[] = [
+                    'user_id' => $userId,
+                    'name' => $user?->name ?? 'موظف #' . $userId,
+                    'orders_count' => $userOrders->count(),
+                    'total_qty' => (int) $userOrders->sum('quantity'),
+                ];
+            }
+            usort($rows, fn ($a, $b) => $b['orders_count'] <=> $a['orders_count']);
+            $this->detailsModalData = $rows;
         }
 
         $this->showDetailsModal = true;
@@ -301,6 +322,11 @@ class AdminDashboard extends Component
             ->where('created_at', '>=', $shiftStart)
             ->count();
 
+        $waitersOrdersTotal = Order::where('created_at', '>=', $shiftStart)
+            ->where('status', '!=', 'cancelled')
+            ->whereNotNull('user_id')
+            ->count();
+
 
         return view('livewire.admin-dashboard', [
             'ordersToday' => $ordersToday,
@@ -328,6 +354,7 @@ class AdminDashboard extends Component
             'todayTicketsActive'    => $todayTicketsActive,
             'todayTicketsUsed'      => $todayTicketsUsed,
             'todayTotalPeople'      => $todayTotalPeople,
+            'waitersOrdersTotal'    => $waitersOrdersTotal,
         ])->layout('components.layouts.admin');
     }
 }

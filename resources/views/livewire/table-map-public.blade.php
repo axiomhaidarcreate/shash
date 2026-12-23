@@ -227,9 +227,9 @@
                 @endif
 
                 <div class="map-legend">
-                    <span><span class="legend-dot" style="background: #ffffff; border: 1px solid #555;"></span>متاح للحجز</span>
+                    <span><span class="legend-dot" style="background: #00c853;"></span>متاح للحجز</span>
                     <span><span class="legend-dot" style="background: #e53935;"></span>محجوز</span>
-                    <span><span class="legend-dot" style="background: #00c853;"></span>حجزك</span>
+                    <span><span class="legend-dot" style="background: #d4af37;"></span>حجزك</span>
                 </div>
             </div>
         </div>
@@ -298,9 +298,9 @@
                     @foreach($chairs as $c)
                         @php
                             $st = $chairStatuses[$c['id']] ?? 'available';
-                            $fill = $st === 'mine' ? '#00c853' : ($st === 'booked' ? '#e53935' : '#ffffff');
-                            $backFill = $st === 'mine' ? '#00a844' : ($st === 'booked' ? '#c62828' : '#f5f5f5');
-                            $textColor = $st === 'booked' ? '#ffffff' : '#000000';
+                            $fill = $st === 'mine' ? '#d4af37' : ($st === 'booked' ? '#e53935' : '#00c853');
+                            $backFill = $st === 'mine' ? '#b38b1d' : ($st === 'booked' ? '#c62828' : '#00a844');
+                            $textColor = $st === 'mine' ? '#000000' : '#ffffff';
                             $cidJs = $c['chair_id'] ?? 'null';
                             $tidJs = $c['table_id'] ?? 'null';
                             $lblJs = addslashes((string) ($c['label'] ?? ''));
@@ -331,7 +331,14 @@
             <div class="mobile-map-view">
                 <div class="mobile-stage-pill">{{ $stage['label'] ?? 'المسرح' }}</div>
                 <div class="mobile-tables-grid">
-                    @foreach($tables as $t)
+                    @php
+                        $sortedMobileTables = collect($tables)->sortBy(function ($t) {
+                            $rowBucket = (int) round(((float) ($t['y'] ?? 0)) / 90);
+                            $xDesc = 100000 - (int) round((float) ($t['x'] ?? 0));
+                            return ($rowBucket * 1000000) + $xDesc;
+                        })->values();
+                    @endphp
+                    @foreach($sortedMobileTables as $t)
                         @php
                             $tId = $t['table_id'] ?? null;
                             $tLabel = (string) ($t['label'] ?? '');
@@ -351,9 +358,9 @@
                                 @foreach($tableChairs as $c)
                                     @php
                                         $st = $chairStatuses[$c['id']] ?? 'available';
-                                        $fill = $st === 'mine' ? '#00c853' : ($st === 'booked' ? '#e53935' : '#ffffff');
-                                        $backFill = $st === 'mine' ? '#00a844' : ($st === 'booked' ? '#c62828' : '#f5f5f5');
-                                        $textColor = $st === 'booked' ? '#ffffff' : '#000000';
+                                        $fill = $st === 'mine' ? '#d4af37' : ($st === 'booked' ? '#e53935' : '#00c853');
+                                        $backFill = $st === 'mine' ? '#b38b1d' : ($st === 'booked' ? '#c62828' : '#00a844');
+                                        $textColor = $st === 'mine' ? '#000000' : '#ffffff';
                                         $cidJs = $c['chair_id'] ?? 'null';
                                         $tidJs = $c['table_id'] ?? 'null';
                                         $lblJs = addslashes((string) ($c['label'] ?? ''));

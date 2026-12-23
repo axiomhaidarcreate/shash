@@ -1,4 +1,4 @@
-<div style="direction: rtl;">
+<div wire:poll.10s style="direction: rtl;">
     <style>
         .map-stats-bar {
             display: grid;
@@ -233,16 +233,21 @@
                 </select>
             @endif
             <span style="font-size: 0.8rem; color: #ddd; display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04); padding: 4px 10px; border-radius: 8px;">
-                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#fff;margin-left:3px;"></span>متاح</span>
+                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#00c853;margin-left:3px;"></span>متاح</span>
                 <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#e53935;margin-left:3px;"></span>محجوز</span>
             </span>
-            @if($isAdmin)
+            @if($canAddDelete)
+                <button type="button" onclick="openTableMapQrModal()" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
+                    <i class="fa-solid fa-qrcode"></i> باركود ورابط العملاء
+                </button>
                 <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
                     <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
                 </button>
                 <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
                     <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
                 </a>
+            @endif
+            @if($isAdmin)
                 <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
                     <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
                 </button>
@@ -318,8 +323,8 @@
         </div>
     </div>
 
-    {{-- Livewire-synced statuses bridge --}}
-    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' style="display: none;"></div>
+    {{-- Livewire-synced statuses & layout bridge --}}
+    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-layout='@json($layout)' style="display: none;"></div>
 
     {{-- Customer Booking Modal --}}
     @if($showBookingModal)
@@ -455,9 +460,9 @@
             function buildChairIcon(label, isSelected, status) {
                 const g = createEl('g');
                 const isBooked = status && status !== 'available';
-                const fill = isBooked ? '#e53935' : '#ffffff';
-                const backFill = isBooked ? '#c62828' : '#f5f5f5';
-                const textColor = isBooked ? '#ffffff' : '#000000';
+                const fill = isBooked ? '#e53935' : '#00c853';
+                const backFill = isBooked ? '#c62828' : '#00a844';
+                const textColor = '#ffffff';
 
                 g.appendChild(createEl('rect', {
                     x: -24, y: -22, width: 48, height: 42, rx: 7,
@@ -997,6 +1002,12 @@
                     if (syncEl) {
                         try {
                             chairStatuses = JSON.parse(syncEl.getAttribute('data-statuses') || '{}');
+                            if (!dragging && !stageAction && !CAN_MOVE_EDIT) {
+                                const freshLayout = JSON.parse(syncEl.getAttribute('data-layout') || 'null');
+                                if (freshLayout && freshLayout.tables && freshLayout.chairs) {
+                                    mapData = freshLayout;
+                                }
+                            }
                             renderMap();
                         } catch (e) {}
                     }
@@ -1006,4 +1017,5 @@
             renderMap();
         })();
     </script>
+    @include('partials.table-map-qr-modal')
 </div>

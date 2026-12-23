@@ -258,7 +258,12 @@
                             <i class="fa-solid fa-user-circle" style="color: #d4af37;"></i>
                             {{ $card['guest_name'] }}
                         </h3>
-                        <div style="display: flex; gap: 5px; flex-shrink: 0; font-size: 0.74rem;">
+                        <div style="display: flex; gap: 5px; flex-shrink: 0; font-size: 0.74rem; flex-wrap: wrap;">
+                            @if(!empty($card['staff_names']))
+                                <span style="background: rgba(156,39,176,0.2); color: #ce93d8; padding: 2px 8px; border-radius: 14px; font-weight: 800;">
+                                    <i class="fa-solid fa-user-pen"></i> {{ implode('، ', $card['staff_names']) }}
+                                </span>
+                            @endif
                             <span style="background: rgba(212,175,55,0.18); color: #d4af37; padding: 2px 8px; border-radius: 14px; font-weight: 800;">
                                 طاولة {{ !empty($card['tables']) ? implode('، ', $card['tables']) : '-' }}
                             </span>
@@ -333,7 +338,7 @@
                                 </div>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #999; margin-top: 2px;">
-                                <span>{{ $ord->target_kitchen ?? '-' }}</span>
+                                <span>{{ $ord->target_kitchen ?? '-' }} @if($ord->user) • <strong style="color: #ce93d8;">{{ $ord->user->name }}</strong>@endif</span>
                                 <span>{{ $ord->created_at->format('Y-m-d h:i A') }}</span>
                             </div>
                         </div>

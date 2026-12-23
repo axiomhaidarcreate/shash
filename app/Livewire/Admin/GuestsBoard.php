@@ -340,7 +340,7 @@ class GuestsBoard extends Component
         if (!$isShiftOpen) {
             $guestCards = collect();
         } else {
-            $ordersQuery = Order::with(['table', 'chair'])
+            $ordersQuery = Order::with(['table', 'chair', 'user'])
                 ->whereNotNull('guest_name')
                 ->where('guest_name', '!=', '')
                 ->where('manager_approval_status', 'approved')
@@ -446,11 +446,15 @@ class GuestsBoard extends Component
                     && (!$hasOrders || $guestOrders->every(fn($o) => $o->guest_settled_at !== null))
                     && (!$hasInvs || $guestInvs->every(fn($inv) => $inv->guest_settled_at !== null));
 
+                $staffNames = $guestOrders->map(fn($o) => $o->user?->name)
+                    ->filter()->unique()->values()->toArray();
+
                 return [
                     'key' => md5($key),
                     'guest_name' => $displayName,
                     'tables' => $tables,
                     'chairs' => $chairs,
+                    'staff_names' => $staffNames,
                     'first_table_id' => $firstOrder?->table_id ?? $firstInv?->table_id,
                     'first_chair_id' => $firstOrder?->chair_id ?? $firstInv?->chair_id,
                     'orders' => $guestOrders,

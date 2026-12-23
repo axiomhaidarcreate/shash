@@ -190,11 +190,16 @@
     @endif
 
     <!-- Stats -->
-    <div class="grid grid-cols-4" style="margin-bottom: 1.5rem; gap: 1rem;">
+    <div class="grid grid-cols-5" style="margin-bottom: 1.5rem; gap: 1rem;">
         <div wire:click="showCounterDetails('ordersToday')" class="card" style="text-align: center; border-top: 3px solid var(--primary-color); padding: clamp(0.7rem, 2vw, 1rem); cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
             <i class="fa-solid fa-receipt" style="color: var(--primary-color); margin-bottom: 0.5rem; font-size: clamp(1rem, 3vw, 1.5rem);"></i>
             <h3 style="color: var(--text-secondary); font-size: clamp(0.7rem, 2vw, 0.85rem);">طلبات اليوم</h3>
             <p style="font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 800; color: var(--primary-color);">{{ $ordersToday }}</p>
+        </div>
+        <div wire:click="showCounterDetails('waitersOrders')" class="card" style="text-align: center; border-top: 3px solid #ab47bc; padding: clamp(0.7rem, 2vw, 1rem); cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
+            <i class="fa-solid fa-user-pen" style="color: #ab47bc; margin-bottom: 0.5rem; font-size: clamp(1rem, 3vw, 1.5rem);"></i>
+            <h3 style="color: var(--text-secondary); font-size: clamp(0.7rem, 2vw, 0.85rem);">طلبات الويترية (Order)</h3>
+            <p style="font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 800; color: #ce93d8;">{{ $waitersOrdersTotal }}</p>
         </div>
         <div wire:click="showCounterDetails('activeOrders')" class="card" style="text-align: center; border-top: 3px solid var(--warning-color); padding: clamp(0.7rem, 2vw, 1rem); cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
             <i class="fa-solid fa-fire-burner" style="color: var(--warning-color); margin-bottom: 0.5rem; font-size: clamp(1rem, 3vw, 1.5rem);"></i>
@@ -537,7 +542,12 @@
                 <table style="width: 100%; border-collapse: collapse; text-align: right; color: var(--text-color);">
                     <thead>
                         <tr style="background: rgba(255,255,255,0.05); border-bottom: 2px solid var(--border-color);">
-                            @if(in_array($detailsModalType, ['todayTickets', 'todayTicketsActive', 'todayTicketsUsed']))
+                            @if($detailsModalType === 'waitersOrders')
+                                <th style="padding: 12px;">#</th>
+                                <th style="padding: 12px;">اسم الويتر (Order)</th>
+                                <th style="padding: 12px;">عدد الطلبات</th>
+                                <th style="padding: 12px;">إجمالي الكمية</th>
+                            @elseif(in_array($detailsModalType, ['todayTickets', 'todayTicketsActive', 'todayTicketsUsed']))
                                 <th style="padding: 12px;">الباركود</th>
                                 <th style="padding: 12px;">النوع</th>
                                 <th style="padding: 12px;">العدد</th>
@@ -560,7 +570,12 @@
                     <tbody>
                         @forelse($detailsModalData as $row)
                             <tr style="border-bottom: 1px solid var(--border-color);">
-                            @if(in_array($detailsModalType, ['todayTickets', 'todayTicketsActive', 'todayTicketsUsed']))
+                            @if($detailsModalType === 'waitersOrders')
+                                <td style="padding: 12px; font-weight: bold;">{{ $loop->iteration }}</td>
+                                <td style="padding: 12px; font-weight: bold; color: #ce93d8;">{{ $row['name'] ?? 'غير معروف' }}</td>
+                                <td style="padding: 12px; font-weight: 800; color: var(--primary-color);">{{ $row['orders_count'] ?? 0 }}</td>
+                                <td style="padding: 12px; font-weight: 800; color: var(--success-color);">{{ $row['total_qty'] ?? 0 }}</td>
+                            @elseif(in_array($detailsModalType, ['todayTickets', 'todayTicketsActive', 'todayTicketsUsed']))
                                 <td style="padding: 12px; font-weight: bold; color: var(--info-color);">{{ $row['barcode'] }}</td>
                                 <td style="padding: 12px;">{{ $row['ticket_template']['name'] ?? 'تذكرة عادية' }}</td>
                                 <td style="padding: 12px;">{{ $row['num_people'] ?? 1 }}</td>
