@@ -19,6 +19,7 @@ class TableMapPublic extends Component
     public string $customerPhone = '';
     public string $customerName = '';
     public string $customerGender = 'male';
+    public array $foundCustomers = [];
 
     public string $selectedDate = '';
     public ?int $selectedEventId = null;
@@ -30,6 +31,9 @@ class TableMapPublic extends Component
     public ?int $bookingChairId = null;
     public string $bookingChairNumber = '';
     public string $bookingChairLabel = '';
+    public ?string $wantsPreOrder = null; // null | 'yes' | 'no'
+    public string $arrivalTime = '';
+    public string $preOrderText = '';
     public string $bookingNotes = '';
     public string $feedbackMessage = '';
     public string $feedbackType = 'success';
@@ -58,17 +62,56 @@ class TableMapPublic extends Component
         }
     }
 
+    public function updatedCustomerName($value): void
+    {
+        $clean = trim((string) $value);
+        if (mb_strlen($clean) >= 2) {
+            $this->foundCustomers = Customer::where('name', 'like', "%{$clean}%")
+                ->orWhere('phone', 'like', "%{$clean}%")
+                ->limit(6)
+                ->get(['id', 'name', 'phone', 'gender'])
+                ->toArray();
+        } else {
+            $this->foundCustomers = [];
+        }
+    }
+
     public function updatedCustomerPhone($value): void
     {
         $clean = trim((string) $value);
-        if (strlen($clean) >= 7) {
+        if (strlen($clean) >= 3) {
+            $this->foundCustomers = Customer::where('phone', 'like', "%{$clean}%")
+                ->orWhere('name', 'like', "%{$clean}%")
+                ->limit(6)
+                ->get(['id', 'name', 'phone', 'gender'])
+                ->toArray();
+
             $existing = Customer::where('phone', $clean)->first();
-            if ($existing && trim($this->customerName) === '') {
-                $this->customerName = $existing->name;
+            if ($existing) {
+                $this->customerId = $existing->id;
+                if (trim($this->customerName) === '') {
+                    $this->customerName = $existing->name;
+                }
                 if (!empty($existing->gender)) {
-                    $this->customerGender = $existing->gender;
+                    $this->customerGender = $existing->gender === 'أنثى' ? 'female' : ($existing->gender === 'female' ? 'female' : 'male');
                 }
             }
+        } else {
+            $this->foundCustomers = [];
+        }
+    }
+
+    public function selectExistingCustomer(int $id): void
+    {
+        $c = Customer::find($id);
+        if ($c) {
+            $this->customerId = $c->id;
+            $this->customerName = (string) $c->name;
+            $this->customerPhone = (string) $c->phone;
+            if (!empty($c->gender)) {
+                $this->customerGender = ($c->gender === 'أنثى' || $c->gender === 'female') ? 'female' : 'male';
+            }
+            $this->foundCustomers = [];
         }
     }
 
@@ -186,6 +229,9 @@ class TableMapPublic extends Component
         $this->bookingChairId = $chairId;
         $this->bookingChairNumber = $chairNumber;
         $this->bookingChairLabel = $label;
+        $this->wantsPreOrder = null;
+        $this->arrivalTime = '';
+        $this->preOrderText = '';
         $this->bookingNotes = '';
         $this->showBookingModal = true;
     }
@@ -194,6 +240,16 @@ class TableMapPublic extends Component
     {
         if (!$this->isRegistered) {
             return;
+        }
+
+        if ($this->wantsPreOrder === 'yes') {
+            $this->validate([
+                'arrivalTime' => 'required|string|max:100',
+                'preOrderText' => 'required|string|max:500',
+            ], [
+                'arrivalTime.required' => 'يرجى تحديد الوقت المتوقع للوصول.',
+                'preOrderText.required' => 'يرجى كتابة طلباتك.',
+            ]);
         }
 
         $status = $this->resolveChairStatus(
@@ -210,6 +266,16 @@ class TableMapPublic extends Component
             return;
         }
 
+        $notesParts = [];
+        if ($this->wantsPreOrder === 'yes') {
+            $notesParts[] = 'وقت الوصول: ' . trim($this->arrivalTime);
+            $notesParts[] = 'الطلبات المسبقة: ' . trim($this->preOrderText);
+        }
+        if (trim($this->bookingNotes) !== '') {
+            $notesParts[] = trim($this->bookingNotes);
+        }
+        $combinedNotes = !empty($notesParts) ? implode(' | ', $notesParts) : null;
+
         $booking = EventBooking::create([
             'event_id' => $this->selectedEventId,
             'booking_date' => $this->selectedDate ?: now()->toDateString(),
@@ -222,12 +288,16 @@ class TableMapPublic extends Component
             'chair_id' => $this->bookingChairId,
             'chair_number' => $this->bookingChairNumber,
             'status' => 'approved',
-            'admin_notes' => trim($this->bookingNotes) !== '' ? trim($this->bookingNotes) : null,
+            'transferred_to_reception' => true,
+            'transferred_at' => now(),
+            'admin_notes' => $combinedNotes,
         ]);
 
         $this->showBookingModal = false;
         $this->feedbackType = 'success';
-        $this->feedbackMessage = "تم حجز الكرسي ({$this->bookingChairLabel}) بنجاح باسم {$this->customerName}! (رقم الحجز #{$booking->id})";
+        $this->feedbackMessage = $this->wantsPreOrder === 'yes'
+            ? "تم إرسال حجز الكرسي ({$this->bookingChairLabel}) مع طلباتك للاستقبال بنجاح! (رقم الحجز #{$booking->id})"
+            : "تم إرسال حجز الكرسي ({$this->bookingChairLabel}) للاستقبال بنجاح باسم {$this->customerName}! (رقم الحجز #{$booking->id})";
     }
 
     public function closeBookingModal(): void

@@ -260,21 +260,34 @@ class TableMapService
         $bookedByChairId = [];
         $bookedByTableChair = [];
         $bookedWholeTableIds = [];
+        $bookingInfoByChairId = [];
+        $bookingInfoByTableChair = [];
 
         foreach ($bookings as $b) {
             $isMine = $viewerPhone !== '' && $b->customer_phone === $viewerPhone;
             $tag = $isMine ? 'mine' : 'booked';
+            $info = [
+                'id' => $b->id,
+                'customer_name' => $b->customer_name,
+                'customer_phone' => $b->customer_phone,
+                'gender' => $b->gender,
+                'admin_notes' => $b->admin_notes,
+            ];
             if ($b->chair_id) {
                 $bookedByChairId[(int) $b->chair_id] = $tag;
+                $bookingInfoByChairId[(int) $b->chair_id] = $info;
             } elseif ($b->table_id && !$b->chair_number) {
                 $bookedWholeTableIds[(int) $b->table_id] = $tag;
             }
             if ($b->table_number && $b->chair_number) {
-                $bookedByTableChair[$b->table_number . '-' . $b->chair_number] = $tag;
+                $tcKey = $b->table_number . '-' . $b->chair_number;
+                $bookedByTableChair[$tcKey] = $tag;
+                $bookingInfoByTableChair[$tcKey] = $info;
             }
         }
 
         $chairStatuses = [];
+        $chairBookings = [];
         $availableChairs = 0;
         $bookedChairs = 0;
 
@@ -285,8 +298,10 @@ class TableMapService
 
             if ($cid && isset($bookedByChairId[$cid])) {
                 $status = $bookedByChairId[$cid];
+                $chairBookings[$c['id']] = $bookingInfoByChairId[$cid] ?? null;
             } elseif ($lbl !== '' && isset($bookedByTableChair[$lbl])) {
                 $status = $bookedByTableChair[$lbl];
+                $chairBookings[$c['id']] = $bookingInfoByTableChair[$lbl] ?? null;
             } elseif ($tid && isset($bookedWholeTableIds[$tid])) {
                 $status = $bookedWholeTableIds[$tid];
             } elseif ($cid && isset($occupiedChairIds[$cid])) {
@@ -331,6 +346,7 @@ class TableMapService
 
         return [
             'chairStatuses' => $chairStatuses,
+            'chairBookings' => $chairBookings,
             'counts' => [
                 'available_tables' => $availableTables,
                 'booked_tables' => $bookedTables,

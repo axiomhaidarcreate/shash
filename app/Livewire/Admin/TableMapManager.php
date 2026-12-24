@@ -20,6 +20,7 @@ class TableMapManager extends Component
 
     // Customer Booking Modal (available to admin, reception_staff, order_staff)
     public bool $showBookingModal = false;
+    public ?int $editingBookingId = null;
     public ?int $bookingTableId = null;
     public string $bookingTableNumber = '';
     public ?int $bookingChairId = null;
@@ -52,15 +53,8 @@ class TableMapManager extends Component
     public function saveLayout(array $layout): void
     {
         $user = Auth::user();
-        if (!$user || !$user->hasAnyRole(['admin', 'reception_staff'])) {
+        if (!$user || !$user->hasRole('admin')) {
             return;
-        }
-
-        // Reception can add/delete tables & chairs, but only Admin can move/edit stage & positions
-        if (!$user->hasRole('admin')) {
-            $existing = TableMapService::getLayout();
-            $layout['stage'] = $existing['stage'] ?? TableMapService::defaultStage();
-            $layout['canvas'] = $existing['canvas'] ?? TableMapService::defaultCanvas(count($layout['tables'] ?? []));
         }
 
         TableMapService::saveLayout($layout);
@@ -154,6 +148,7 @@ class TableMapManager extends Component
             }
         }
 
+        $this->editingBookingId = null;
         $this->bookingTableId = $tableId;
         $this->bookingTableNumber = $tableNumber;
         $this->bookingChairId = $chairId;
@@ -166,6 +161,52 @@ class TableMapManager extends Component
         $this->foundCustomers = [];
         $this->bookingNotes = '';
         $this->showBookingModal = true;
+    }
+
+    public function openBookedChairModal(int $bookingId, string $label = ''): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+
+        $booking = EventBooking::find($bookingId);
+        if (!$booking) {
+            return;
+        }
+
+        $this->editingBookingId = $booking->id;
+        $this->bookingTableId = $booking->table_id;
+        $this->bookingTableNumber = (string) ($booking->table_number ?? '');
+        $this->bookingChairId = $booking->chair_id;
+        $this->bookingChairNumber = (string) ($booking->chair_number ?? '');
+        $this->bookingChairLabel = $label ?: ($this->bookingTableNumber . '-' . $this->bookingChairNumber);
+        $this->bookingCustomerPhone = (string) ($booking->customer_phone ?? '');
+        $this->bookingCustomerName = (string) ($booking->customer_name ?? '');
+        $this->bookingCustomerGender = ($booking->gender === 'female') ? 'أنثى' : 'ذكر';
+        $this->bookingCustomerId = $booking->customer_id;
+        $this->foundCustomers = [];
+        $this->bookingNotes = (string) ($booking->admin_notes ?? '');
+        $this->showBookingModal = true;
+    }
+
+    public function deleteChairBooking(?int $bookingId = null): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+
+        $id = $bookingId ?: $this->editingBookingId;
+        if (!$id) return;
+
+        $booking = EventBooking::find($id);
+        if ($booking) {
+            $booking->delete();
+        }
+
+        $this->showBookingModal = false;
+        $this->editingBookingId = null;
+        session()->flash('success', 'تم حذف الحجز وإتاحة الكرسي بنجاح!');
+        $this->dispatch('statuses-updated');
     }
 
     public function confirmChairBooking(): void
@@ -204,6 +245,24 @@ class TableMapManager extends Component
             ]);
         }
 
+        if ($this->editingBookingId) {
+            $booking = EventBooking::find($this->editingBookingId);
+            if ($booking) {
+                $booking->update([
+                    'customer_id' => $customer->id,
+                    'customer_name' => $this->bookingCustomerName,
+                    'customer_phone' => $this->bookingCustomerPhone,
+                    'gender' => $this->bookingCustomerGender === 'أنثى' ? 'female' : 'male',
+                    'admin_notes' => trim($this->bookingNotes) !== '' ? trim($this->bookingNotes) : null,
+                ]);
+            }
+            $this->showBookingModal = false;
+            $this->editingBookingId = null;
+            session()->flash('success', "تم تعديل حجز الكرسي ({$this->bookingChairLabel}) بنجاح!");
+            $this->dispatch('statuses-updated');
+            return;
+        }
+
         EventBooking::create([
             'event_id' => $this->selectedEventId,
             'booking_date' => $this->selectedDate ?: now()->toDateString(),
@@ -234,8 +293,10 @@ class TableMapManager extends Component
     {
         $user = Auth::user();
         $isAdmin = $user && $user->hasRole('admin');
-        $canAddDelete = $user && $user->hasAnyRole(['admin', 'reception_staff']);
+        $isReception = $user && $user->hasRole('reception_staff');
+        $canAddDelete = $isAdmin; // Only Admin can add/delete tables & chairs on the map
         $canMoveEdit = $isAdmin;
+        $canManageBookings = $user && $user->hasAnyRole(['admin', 'reception_staff']); // Add, edit, delete bookings
         $canBook = $user && $user->hasAnyRole(['admin', 'reception_staff', 'order_staff']);
 
         $statusData = TableMapService::computeStatusesAndCounts(
@@ -255,10 +316,13 @@ class TableMapManager extends Component
         return view('livewire.admin.table-map-manager', [
             'publicUrl' => route('tables.map'),
             'isAdmin' => $isAdmin,
+            'isReception' => $isReception,
             'canAddDelete' => $canAddDelete,
             'canMoveEdit' => $canMoveEdit,
+            'canManageBookings' => $canManageBookings,
             'canBook' => $canBook,
             'chairStatuses' => $statusData['chairStatuses'],
+            'chairBookings' => $statusData['chairBookings'] ?? [],
             'counts' => $statusData['counts'],
             'events' => $events,
         ])->layout($layoutName, ['title' => 'خريطة توزيع الطاولات']);

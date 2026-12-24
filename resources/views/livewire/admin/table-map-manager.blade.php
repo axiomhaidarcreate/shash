@@ -200,6 +200,30 @@
         </div>
     @endif
 
+    @if($isReception)
+        {{-- Inline QR Code Card at Top of Reception Table Map --}}
+        <div wire:ignore style="background: var(--surface-color); border: 2px solid #d4af37; border-radius: 16px; padding: 14px 18px; margin-bottom: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 8px 25px rgba(0,0,0,0.35);">
+            <div style="font-weight: 800; color: #d4af37; font-size: 1rem; margin-bottom: 8px;">
+                <i class="fa-solid fa-qrcode"></i> باركود حجز الطاولات للعملاء
+            </div>
+            <div id="reception-inline-qr-print" style="background: #fff; padding: 10px; border-radius: 12px; border: 3px solid #d4af37; display: inline-flex; flex-direction: column; align-items: center;">
+                <div id="reception-inline-qr-canvas"></div>
+                <div style="color: #000; font-weight: 800; font-size: 0.8rem; margin-top: 4px;">خريطة توزيع الطاولات</div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px;">
+                <button type="button" onclick="printReceptionInlineQr()" class="btn btn-sm" style="background: rgba(76,175,80,0.2); color: #81c784; border: 1px solid rgba(76,175,80,0.5); font-weight: 800;">
+                    <i class="fa-solid fa-print"></i> طباعة
+                </button>
+                <button type="button" onclick="copyReceptionInlineUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1px solid rgba(33,150,243,0.5); font-weight: 800;">
+                    <i class="fa-solid fa-copy"></i> نسخ الرابط
+                </button>
+                <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; text-decoration: none;">
+                    <i class="fa-solid fa-up-right-from-square"></i> فتح صفحة العملاء
+                </a>
+            </div>
+        </div>
+    @endif
+
     {{-- Top Utility Bar --}}
     <div class="map-admin-toolbar">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -210,16 +234,13 @@
                 <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
                     <i class="fa-solid fa-circle-check"></i> جاهز
                 </span>
-            @elseif($canAddDelete)
+            @elseif($canManageBookings)
                 <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                    <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات (الاستقبال: إضافة / حذف / حجز للعملاء)
-                </span>
-                <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
-                    <i class="fa-solid fa-circle-check"></i> جاهز
+                    <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات (الاستقبال: إضافة / تعديل / حذف حجز)
                 </span>
             @else
                 <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                    <i class="fa-solid fa-calendar-check"></i> خريطة الطاولات — اضغط على أي كرسي أبيض متاح للحجز
+                    <i class="fa-solid fa-calendar-check"></i> خريطة الطاولات — اضغط على أي كرسي أخضر متاح للحجز
                 </span>
             @endif
         </div>
@@ -236,7 +257,7 @@
                 <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#00c853;margin-left:3px;"></span>متاح</span>
                 <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#e53935;margin-left:3px;"></span>محجوز</span>
             </span>
-            @if($canAddDelete)
+            @if($isAdmin)
                 <button type="button" onclick="openTableMapQrModal()" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
                     <i class="fa-solid fa-qrcode"></i> باركود ورابط العملاء
                 </button>
@@ -246,8 +267,6 @@
                 <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
                     <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
                 </a>
-            @endif
-            @if($isAdmin)
                 <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
                     <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
                 </button>
@@ -263,7 +282,7 @@
         <div class="map-header-row">
             <h1 class="map-title">خريطة توزيع الطاولات</h1>
 
-            {{-- Admin & Reception Control Buttons (Order staff cannot add/delete) --}}
+            {{-- Admin Only Control Buttons --}}
             @if($canAddDelete)
             <div class="map-action-grid">
                 <button type="button" class="map-btn-add" onclick="mapAddTable()">اضافة طاولة</button>
@@ -324,15 +343,16 @@
     </div>
 
     {{-- Livewire-synced statuses & layout bridge --}}
-    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-layout='@json($layout)' style="display: none;"></div>
+    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-bookings='@json($chairBookings)' data-layout='@json($layout)' style="display: none;"></div>
 
-    {{-- Customer Booking Modal --}}
+    {{-- Customer Booking Modal (Add / Edit / Delete) --}}
     @if($showBookingModal)
         <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
             <div class="card" style="width: 100%; max-width: 430px; border: 2px solid #d4af37; border-radius: 16px; padding: 1.4rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <h3 style="margin: 0; color: #d4af37; font-size: 1.2rem; font-weight: 800;">
-                        <i class="fa-solid fa-chair"></i> حجز كرسي للعميل ({{ $bookingChairLabel }})
+                        <i class="fa-solid fa-chair"></i>
+                        {{ $editingBookingId ? "تعديل / حذف حجز ({$bookingChairLabel})" : "حجز كرسي للعميل ({$bookingChairLabel})" }}
                     </h3>
                     <button type="button" wire:click="closeBookingModal" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
                 </div>
@@ -377,10 +397,15 @@
                     <input type="text" wire:model="bookingNotes" class="form-control" placeholder="ملاحظة للحجز...">
                 </div>
 
-                <div style="display: flex; gap: 8px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button type="button" wire:click="confirmChairBooking" class="btn btn-success" style="flex: 2;">
-                        <i class="fa-solid fa-check"></i> تأكيد الحجز
+                        <i class="fa-solid fa-check"></i> {{ $editingBookingId ? 'حفظ التعديل' : 'تأكيد الحجز' }}
                     </button>
+                    @if($editingBookingId && $canManageBookings)
+                        <button type="button" wire:click="deleteChairBooking" wire:confirm="هل أنت متأكد من حذف هذا الحجز؟" class="btn btn-danger" style="flex: 1;">
+                            <i class="fa-solid fa-trash"></i> حذف
+                        </button>
+                    @endif
                     <button type="button" wire:click="closeBookingModal" class="btn btn-outline" style="flex: 1;">
                         إلغاء
                     </button>
@@ -394,9 +419,11 @@
             const SVG_NS = 'http://www.w3.org/2000/svg';
             const CAN_MOVE_EDIT = @json($canMoveEdit);
             const CAN_ADD_DELETE = @json($canAddDelete);
+            const CAN_MANAGE_BOOKINGS = @json($canManageBookings);
             const CAN_BOOK = @json($canBook);
             let mapData = @json($layout);
             let chairStatuses = @json($chairStatuses);
+            let chairBookings = @json($chairBookings);
             let selected = null; // { type: 'table'|'chair'|'stage', id: string }
             let deleteMode = null; // null | 'table' | 'chair'
             let dragging = null; // { type, id, offsetX, offsetY }
@@ -665,14 +692,19 @@
                     return;
                 }
 
-                // Non-admin (Reception / Order staff): clicking an available chair opens customer booking modal
+                // Non-admin (Reception / Order staff):
                 if (!CAN_MOVE_EDIT) {
                     if (CAN_BOOK && type === 'chair') {
                         const c = findItem('chair', id);
                         if (!c) return;
                         const st = chairStatuses[c.id] || 'available';
                         if (st !== 'available') {
-                            alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
+                            const bInfo = chairBookings[c.id];
+                            if (CAN_MANAGE_BOOKINGS && bInfo && bInfo.id) {
+                                @this.call('openBookedChairModal', bInfo.id, c.label || '');
+                            } else {
+                                alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
+                            }
                             return;
                         }
                         @this.call('openBookingModalForChair', c.chair_id ?? null, c.table_id ?? null, c.label || '');
@@ -1002,6 +1034,7 @@
                     if (syncEl) {
                         try {
                             chairStatuses = JSON.parse(syncEl.getAttribute('data-statuses') || '{}');
+                            chairBookings = JSON.parse(syncEl.getAttribute('data-bookings') || '{}');
                             if (!dragging && !stageAction && !CAN_MOVE_EDIT) {
                                 const freshLayout = JSON.parse(syncEl.getAttribute('data-layout') || 'null');
                                 if (freshLayout && freshLayout.tables && freshLayout.chairs) {
@@ -1013,6 +1046,43 @@
                     }
                 });
             });
+
+            // Render inline QR for Reception if present
+            function renderReceptionInlineQr() {
+                const box = document.getElementById('reception-inline-qr-canvas');
+                if (!box || typeof QRCode === 'undefined') return;
+                box.innerHTML = '';
+                new QRCode(box, {
+                    text: @json($publicUrl),
+                    width: 165,
+                    height: 165,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            }
+            window.copyReceptionInlineUrl = function () {
+                const url = @json($publicUrl);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(() => alert('تم نسخ الرابط:\n' + url));
+                } else {
+                    prompt('انسخ الرابط:', url);
+                }
+            };
+            window.printReceptionInlineQr = function () {
+                const area = document.getElementById('reception-inline-qr-print');
+                if (!area) return;
+                const w = window.open('', '_blank', 'width=420,height=520');
+                w.document.write('<html dir="rtl"><head><title>باركود خريطة الطاولات</title></head><body style="display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:Tajawal,sans-serif;margin:0;">' + area.outerHTML + '</body></html>');
+                w.document.close();
+                w.focus();
+                setTimeout(() => { w.print(); w.close(); }, 250);
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', renderReceptionInlineQr);
+            } else {
+                setTimeout(renderReceptionInlineQr, 150);
+            }
 
             renderMap();
         })();

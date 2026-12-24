@@ -174,16 +174,27 @@
                 </div>
 
                 <form wire:submit.prevent="registerCustomer" style="display: flex; flex-direction: column; gap: 14px;">
-                    <div>
-                        <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">رقم الجوال *</label>
-                        <input type="tel" wire:model.live.debounce.400ms="customerPhone" dir="ltr" class="reg-input" placeholder="05xxxxxxxx" required autofocus>
-                        @error('customerPhone') <div style="color: #ef5350; font-size: 0.8rem; margin-top: 4px;">{{ $message }}</div> @enderror
+                    <div style="position: relative;">
+                        <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">الاسم (اكتب أول الحروف للبحث إذا كنت مسجلاً) *</label>
+                        <input type="text" wire:model.live.debounce.300ms="customerName" class="reg-input" placeholder="اكتب اسمك الكريم..." required autofocus>
+                        @error('customerName') <div style="color: #ef5350; font-size: 0.8rem; margin-top: 4px;">{{ $message }}</div> @enderror
+
+                        @if(!empty($foundCustomers))
+                            <div style="position: absolute; left: 0; right: 0; top: 100%; z-index: 30; background: #1c1c1c; border: 1px solid #d4af37; border-radius: 10px; margin-top: 4px; max-height: 170px; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.6);">
+                                @foreach($foundCustomers as $fc)
+                                    <button type="button" wire:click="selectExistingCustomer({{ $fc['id'] }})" style="width: 100%; text-align: right; padding: 9px 12px; background: none; border: none; border-bottom: 1px solid #2b2b2b; color: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-family: inherit; font-size: 0.9rem;">
+                                        <span><strong>{{ $fc['name'] }}</strong></span>
+                                        <span dir="ltr" style="color: #d4af37; font-size: 0.82rem;">{{ $fc['phone'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
 
                     <div>
-                        <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">الاسم *</label>
-                        <input type="text" wire:model="customerName" class="reg-input" placeholder="اكتب اسمك الكريم..." required>
-                        @error('customerName') <div style="color: #ef5350; font-size: 0.8rem; margin-top: 4px;">{{ $message }}</div> @enderror
+                        <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">رقم الجوال *</label>
+                        <input type="tel" wire:model.live.debounce.400ms="customerPhone" dir="ltr" class="reg-input" placeholder="05xxxxxxxx" required>
+                        @error('customerPhone') <div style="color: #ef5350; font-size: 0.8rem; margin-top: 4px;">{{ $message }}</div> @enderror
                     </div>
 
                     <div>
@@ -395,31 +406,67 @@
 
         {{-- Booking Confirmation Modal --}}
         @if($showBookingModal)
-            <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
-                <div class="reg-card" style="max-width: 400px;">
+            <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.82); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+                <div class="reg-card" style="max-width: 420px;">
                     <h3 style="color: #d4af37; margin: 0 0 10px 0; font-size: 1.25rem; font-weight: 800; text-align: center;">
-                        تأكيد حجز الكرسي
+                        تأكيد حجز الكرسي ({{ $bookingChairLabel }})
                     </h3>
-                    <div style="background: #0a0a0a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 12px; margin-bottom: 14px; font-size: 0.92rem; line-height: 1.8;">
-                        <div><strong>الطاولة / الكرسي:</strong> <span style="color: #d4af37;">{{ $bookingChairLabel }}</span></div>
+                    <div style="background: #0a0a0a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.9rem; line-height: 1.7;">
                         <div><strong>الاسم:</strong> {{ $customerName }}</div>
                         <div><strong>الجوال:</strong> <span dir="ltr">{{ $customerPhone }}</span></div>
                         <div><strong>التاريخ:</strong> {{ $selectedDate }}</div>
                     </div>
 
-                    <div style="margin-bottom: 14px;">
-                        <label style="display: block; color: #bbb; font-size: 0.85rem; margin-bottom: 5px;">ملاحظات إضافية (اختياري)</label>
-                        <input type="text" wire:model="bookingNotes" class="reg-input" placeholder="مثال: طلب خاص أو توقيت الحضور...">
-                    </div>
-
-                    <div style="display: flex; gap: 10px;">
-                        <button type="button" wire:click="confirmBooking" class="reg-btn" style="flex: 2;">
-                            تأكيد الحجز
-                        </button>
-                        <button type="button" wire:click="closeBookingModal" style="flex: 1; background: #262626; color: #fff; border: 1px solid #444; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer;">
+                    @if($wantsPreOrder === null)
+                        <div style="text-align: center; margin-bottom: 16px;">
+                            <div style="color: #fff; font-weight: 800; font-size: 1.05rem; margin-bottom: 12px;">
+                                هل تريد حجز الطلبات مسبقاً؟
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button type="button" wire:click="$set('wantsPreOrder', 'yes')" style="flex: 1; background: linear-gradient(135deg, #00c853, #00a844); color: #fff; border: none; border-radius: 10px; padding: 11px; font-family: inherit; font-weight: 800; cursor: pointer;">
+                                    نعم، أريد إضافة طلبات
+                                </button>
+                                <button type="button" wire:click="$set('wantsPreOrder', 'no')" style="flex: 1; background: #2a2a2a; color: #fff; border: 1px solid #444; border-radius: 10px; padding: 11px; font-family: inherit; font-weight: 800; cursor: pointer;">
+                                    لا، حجز الكرسي فقط
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" wire:click="closeBookingModal" style="width: 100%; background: transparent; color: #aaa; border: 1px solid #333; border-radius: 10px; padding: 9px; font-family: inherit; font-weight: 700; cursor: pointer;">
                             إلغاء
                         </button>
-                    </div>
+                    @elseif($wantsPreOrder === 'yes')
+                        <div style="margin-bottom: 12px;">
+                            <label style="display: block; color: #d4af37; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">كم الوقت المتوقع للوصول؟ *</label>
+                            <input type="text" wire:model="arrivalTime" class="reg-input" placeholder="مثال: خلال 30 دقيقة أو الساعة 10:30 مساءً">
+                            @error('arrivalTime') <div style="color: #ef5350; font-size: 0.78rem; margin-top: 4px;">{{ $message }}</div> @enderror
+                        </div>
+                        <div style="margin-bottom: 12px;">
+                            <label style="display: block; color: #d4af37; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">اكتب طلباتك *</label>
+                            <textarea wire:model="preOrderText" rows="3" class="reg-input" placeholder="مثال: 2 شيشة تفاحتين + 1 موهيتو..."></textarea>
+                            @error('preOrderText') <div style="color: #ef5350; font-size: 0.78rem; margin-top: 4px;">{{ $message }}</div> @enderror
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button type="button" wire:click="confirmBooking" class="reg-btn" style="flex: 2;">
+                                إرسال الحجز والطلبات للاستقبال
+                            </button>
+                            <button type="button" wire:click="$set('wantsPreOrder', null)" style="flex: 1; background: #262626; color: #fff; border: 1px solid #444; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer;">
+                                رجوع
+                            </button>
+                        </div>
+                    @else
+                        <div style="margin-bottom: 14px;">
+                            <label style="display: block; color: #bbb; font-size: 0.85rem; margin-bottom: 5px;">ملاحظات إضافية (اختياري)</label>
+                            <input type="text" wire:model="bookingNotes" class="reg-input" placeholder="مثال: توقيت الحضور...">
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button type="button" wire:click="confirmBooking" class="reg-btn" style="flex: 2;">
+                                تأكيد وإرسال الحجز للاستقبال
+                            </button>
+                            <button type="button" wire:click="$set('wantsPreOrder', null)" style="flex: 1; background: #262626; color: #fff; border: 1px solid #444; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer;">
+                                رجوع
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
         @endif
