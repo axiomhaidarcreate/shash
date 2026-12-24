@@ -258,6 +258,10 @@
                 <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#e53935;margin-left:3px;"></span>محجوز</span>
             </span>
             @if($isAdmin)
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ddd; background: rgba(255,255,255,0.06); padding: 4px 10px; border-radius: 8px; cursor: pointer;">
+                    <input type="checkbox" id="admin-layout-only-toggle" style="accent-color: #d4af37;">
+                    ترتيب الخريطة فقط (بدون فتح الحجز)
+                </label>
                 <button type="button" onclick="openTableMapQrModal()" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
                     <i class="fa-solid fa-qrcode"></i> باركود ورابط العملاء
                 </button>
@@ -728,6 +732,51 @@
                 updateInspector();
             }
 
+            function handleBookingClick(type, id) {
+                if (type === 'table') {
+                    const t = findItem('table', id);
+                    if (!t) return;
+                    const list = tableBookings[id] || [];
+                    const isTableBooked = (tableStatuses[id] === 'booked') || list.length > 0;
+                    if (isTableBooked) {
+                        if (CAN_MANAGE_BOOKINGS && list.length > 0) {
+                            @this.call('openBookedTableModal', t.label || '', list);
+                        } else {
+                            alert('هذه الطاولة (' + (t.label || '') + ') محجوزة حالياً.');
+                        }
+                        return;
+                    }
+                    if (CAN_BOOK) {
+                        @this.call('openBookingModalForTable', t.table_id ?? null, t.label || '');
+                    }
+                    return;
+                }
+                if (CAN_BOOK && type === 'chair') {
+                    const c = findItem('chair', id);
+                    if (!c) return;
+                    const st = chairStatuses[c.id] || 'available';
+                    if (st !== 'available') {
+                        const bInfo = chairBookings[c.id];
+                        if (CAN_MANAGE_BOOKINGS && bInfo && bInfo.id) {
+                            @this.call('openBookedChairModal', bInfo.id, c.label || '');
+                        } else if (CAN_MANAGE_BOOKINGS) {
+                            @this.call(
+                                'openOccupiedChairModal',
+                                (bInfo && bInfo.chair_id) ? bInfo.chair_id : (c.chair_id ?? null),
+                                (bInfo && bInfo.table_id) ? bInfo.table_id : (c.table_id ?? null),
+                                c.label || '',
+                                (bInfo && bInfo.customer_name) ? bInfo.customer_name : '',
+                                (bInfo && bInfo.admin_notes) ? bInfo.admin_notes : ''
+                            );
+                        } else {
+                            alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
+                        }
+                        return;
+                    }
+                    @this.call('openBookingModalForChair', c.chair_id ?? null, c.table_id ?? null, c.label || '');
+                }
+            }
+
             function onItemDown(evt, type, id) {
                 evt.stopPropagation();
                 if (evt.cancelable) evt.preventDefault();
@@ -749,48 +798,7 @@
 
                 // Non-admin (Reception / Order staff):
                 if (!CAN_MOVE_EDIT) {
-                    if (type === 'table') {
-                        const t = findItem('table', id);
-                        if (!t) return;
-                        const list = tableBookings[id] || [];
-                        const isTableBooked = (tableStatuses[id] === 'booked') || list.length > 0;
-                        if (isTableBooked) {
-                            if (CAN_MANAGE_BOOKINGS && list.length > 0) {
-                                @this.call('openBookedTableModal', t.label || '', list);
-                            } else {
-                                alert('هذه الطاولة (' + (t.label || '') + ') محجوزة حالياً.');
-                            }
-                            return;
-                        }
-                        if (CAN_BOOK) {
-                            @this.call('openBookingModalForTable', t.table_id ?? null, t.label || '');
-                        }
-                        return;
-                    }
-                    if (CAN_BOOK && type === 'chair') {
-                        const c = findItem('chair', id);
-                        if (!c) return;
-                        const st = chairStatuses[c.id] || 'available';
-                        if (st !== 'available') {
-                            const bInfo = chairBookings[c.id];
-                            if (CAN_MANAGE_BOOKINGS && bInfo && bInfo.id) {
-                                @this.call('openBookedChairModal', bInfo.id, c.label || '');
-                            } else if (CAN_MANAGE_BOOKINGS) {
-                                @this.call(
-                                    'openOccupiedChairModal',
-                                    (bInfo && bInfo.chair_id) ? bInfo.chair_id : (c.chair_id ?? null),
-                                    (bInfo && bInfo.table_id) ? bInfo.table_id : (c.table_id ?? null),
-                                    c.label || '',
-                                    (bInfo && bInfo.customer_name) ? bInfo.customer_name : '',
-                                    (bInfo && bInfo.admin_notes) ? bInfo.admin_notes : ''
-                                );
-                            } else {
-                                alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
-                            }
-                            return;
-                        }
-                        @this.call('openBookingModalForChair', c.chair_id ?? null, c.table_id ?? null, c.label || '');
-                    }
+                    handleBookingClick(type, id);
                     return;
                 }
 
@@ -803,7 +811,10 @@
                     type,
                     id,
                     offsetX: pt.x - item.x,
-                    offsetY: pt.y - item.y
+                    offsetY: pt.y - item.y,
+                    startX: pt.x,
+                    startY: pt.y,
+                    moved: false
                 };
                 renderMap();
             }
@@ -853,6 +864,10 @@
                 if (!dragging) return;
                 if (evt.cancelable) evt.preventDefault();
                 const pt = getSvgPoint(evt);
+                if (!dragging.moved && Math.hypot(pt.x - dragging.startX, pt.y - dragging.startY) <= 5) {
+                    return;
+                }
+                dragging.moved = true;
                 const item = findItem(dragging.type, dragging.id);
                 if (!item) return;
 
@@ -869,8 +884,16 @@
                     scheduleSave();
                 }
                 if (dragging) {
+                    const finished = dragging;
                     dragging = null;
-                    scheduleSave();
+                    if (finished.moved) {
+                        scheduleSave();
+                    } else if (finished.type === 'table' || finished.type === 'chair') {
+                        const layoutOnly = document.getElementById('admin-layout-only-toggle')?.checked;
+                        if (!layoutOnly) {
+                            handleBookingClick(finished.type, finished.id);
+                        }
+                    }
                 }
             }
 
