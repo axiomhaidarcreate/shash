@@ -21,6 +21,7 @@ class TableMapManager extends Component
     // Customer Booking Modal (available to admin, reception_staff, order_staff)
     public bool $showBookingModal = false;
     public ?int $editingBookingId = null;
+    public bool $isLiveOccupiedMode = false;
     public ?int $bookingTableId = null;
     public string $bookingTableNumber = '';
     public ?int $bookingChairId = null;
@@ -32,6 +33,11 @@ class TableMapManager extends Component
     public ?int $bookingCustomerId = null;
     public array $foundCustomers = [];
     public string $bookingNotes = '';
+
+    // Table Bookings Picker Modal (when clicking a booked table with multiple bookings)
+    public bool $showTableBookingsModal = false;
+    public string $selectedTableModalLabel = '';
+    public array $selectedTableBookingsList = [];
 
     public function mount(): void
     {
@@ -149,11 +155,48 @@ class TableMapManager extends Component
         }
 
         $this->editingBookingId = null;
+        $this->isLiveOccupiedMode = false;
         $this->bookingTableId = $tableId;
         $this->bookingTableNumber = $tableNumber;
         $this->bookingChairId = $chairId;
         $this->bookingChairNumber = $chairNumber;
         $this->bookingChairLabel = $label ?: ($tableNumber . '-' . $chairNumber);
+        $this->bookingCustomerPhone = '';
+        $this->bookingCustomerName = '';
+        $this->bookingCustomerGender = 'ذكر';
+        $this->bookingCustomerId = null;
+        $this->foundCustomers = [];
+        $this->bookingNotes = '';
+        $this->showBookingModal = true;
+    }
+
+    public function openBookingModalForTable(?int $tableId, string $label): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'order_staff'])) {
+            return;
+        }
+
+        $tableNumber = trim($label);
+        if (!$tableId && $tableNumber !== '') {
+            $tbl = Table::where('section', 'صالة الحفلات')->where('number', $tableNumber)->first()
+                ?? Table::where('number', $tableNumber)->first();
+            if ($tbl) {
+                $tableId = $tbl->id;
+            }
+        } elseif ($tableId && $tableNumber === '') {
+            $tbl = Table::find($tableId);
+            if ($tbl) {
+                $tableNumber = (string) $tbl->number;
+            }
+        }
+
+        $this->editingBookingId = null;
+        $this->isLiveOccupiedMode = false;
+        $this->bookingTableId = $tableId;
+        $this->bookingTableNumber = $tableNumber;
+        $this->bookingChairId = null;
+        $this->bookingChairNumber = '';
+        $this->bookingChairLabel = 'طاولة ' . ($tableNumber ?: $label);
         $this->bookingCustomerPhone = '';
         $this->bookingCustomerName = '';
         $this->bookingCustomerGender = 'ذكر';
@@ -175,6 +218,7 @@ class TableMapManager extends Component
         }
 
         $this->editingBookingId = $booking->id;
+        $this->isLiveOccupiedMode = false;
         $this->bookingTableId = $booking->table_id;
         $this->bookingTableNumber = (string) ($booking->table_number ?? '');
         $this->bookingChairId = $booking->chair_id;
@@ -189,6 +233,34 @@ class TableMapManager extends Component
         $this->showBookingModal = true;
     }
 
+    public function openOccupiedChairModal(?int $chairId, ?int $tableId, string $label = '', string $guestName = '', string $notes = ''): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+
+        $tableNumber = '';
+        $chairNumber = '';
+        if (str_contains($label, '-')) {
+            [$tableNumber, $chairNumber] = explode('-', $label, 2);
+        }
+
+        $this->editingBookingId = null;
+        $this->isLiveOccupiedMode = true;
+        $this->bookingTableId = $tableId;
+        $this->bookingTableNumber = $tableNumber;
+        $this->bookingChairId = $chairId;
+        $this->bookingChairNumber = $chairNumber;
+        $this->bookingChairLabel = $label ?: ($tableNumber . '-' . $chairNumber);
+        $this->bookingCustomerPhone = '';
+        $this->bookingCustomerName = $guestName;
+        $this->bookingCustomerGender = 'ذكر';
+        $this->bookingCustomerId = null;
+        $this->foundCustomers = [];
+        $this->bookingNotes = $notes;
+        $this->showBookingModal = true;
+    }
+
     public function deleteChairBooking(?int $bookingId = null): void
     {
         if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
@@ -196,16 +268,132 @@ class TableMapManager extends Component
         }
 
         $id = $bookingId ?: $this->editingBookingId;
-        if (!$id) return;
-
-        $booking = EventBooking::find($id);
-        if ($booking) {
-            $booking->delete();
+        if ($id) {
+            $booking = EventBooking::find($id);
+            if ($booking) {
+                $this->releaseBookingResources($booking);
+                $booking->delete();
+            }
+        } elseif ($this->isLiveOccupiedMode && $this->bookingChairId) {
+            $this->releaseOccupiedChair($this->bookingChairId, $this->bookingChairLabel);
+            $this->showBookingModal = false;
+            $this->isLiveOccupiedMode = false;
+            return;
         }
 
         $this->showBookingModal = false;
         $this->editingBookingId = null;
-        session()->flash('success', 'تم حذف الحجز وإتاحة الكرسي بنجاح!');
+        $this->isLiveOccupiedMode = false;
+        session()->flash('success', 'تم حذف الحجز وتحرير الطاولة والكرسي بنجاح!');
+        $this->dispatch('statuses-updated');
+    }
+
+    public function releaseOccupiedChair(?int $chairId, string $label = ''): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+        if ($chairId) {
+            $chair = Chair::find($chairId);
+            if ($chair) {
+                $chair->update(['status' => 'empty']);
+                if ($chair->table_id && !Chair::where('table_id', $chair->table_id)->where('status', '!=', 'empty')->exists()) {
+                    Table::where('id', $chair->table_id)->update(['status' => 'empty']);
+                }
+            }
+        }
+        session()->flash('success', "تم تحرير الكرسي ({$label}) بنجاح!");
+        $this->dispatch('statuses-updated');
+    }
+
+    private function releaseBookingResources(EventBooking $booking): void
+    {
+        if ($booking->chair_id) {
+            Chair::where('id', $booking->chair_id)->update(['status' => 'empty']);
+        } elseif ($booking->table_id && !$booking->chair_number) {
+            Chair::where('table_id', $booking->table_id)->update(['status' => 'empty']);
+        }
+        if ($booking->table_id) {
+            $hasOccupied = Chair::where('table_id', $booking->table_id)->where('status', '!=', 'empty')->exists();
+            if (!$hasOccupied) {
+                Table::where('id', $booking->table_id)->update(['status' => 'empty']);
+            }
+        }
+    }
+
+    public function openBookedTableModal(string $tableLabel, array $bookingsList): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+        if (count($bookingsList) === 1) {
+            $b = $bookingsList[0];
+            if (!empty($b['id'])) {
+                $this->openBookedChairModal((int) $b['id'], (string) ($b['chair_label'] ?? $tableLabel));
+            } else {
+                $this->openOccupiedChairModal(
+                    isset($b['chair_id']) ? (int) $b['chair_id'] : null,
+                    isset($b['table_id']) ? (int) $b['table_id'] : null,
+                    (string) ($b['chair_label'] ?? $tableLabel),
+                    (string) ($b['customer_name'] ?? ''),
+                    (string) ($b['admin_notes'] ?? '')
+                );
+            }
+            return;
+        }
+        $this->selectedTableModalLabel = $tableLabel;
+        $this->selectedTableBookingsList = $bookingsList;
+        $this->showTableBookingsModal = true;
+    }
+
+    public function closeTableBookingsModal(): void
+    {
+        $this->showTableBookingsModal = false;
+        $this->selectedTableBookingsList = [];
+    }
+
+    public function editBookingFromTableModal(?int $bookingId, string $chairLabel, ?int $chairId = null, ?int $tableId = null, string $guestName = '', string $notes = ''): void
+    {
+        $this->showTableBookingsModal = false;
+        if ($bookingId) {
+            $this->openBookedChairModal($bookingId, $chairLabel);
+        } else {
+            $this->openOccupiedChairModal($chairId, $tableId, $chairLabel, $guestName, $notes);
+        }
+    }
+
+    public function deleteBookingFromTableModal(?int $bookingId, ?int $chairId = null): void
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff'])) {
+            return;
+        }
+        if ($bookingId) {
+            $b = EventBooking::find($bookingId);
+            if ($b) {
+                $this->releaseBookingResources($b);
+                $b->delete();
+            }
+            $this->selectedTableBookingsList = array_values(array_filter(
+                $this->selectedTableBookingsList,
+                fn ($b) => (int) ($b['id'] ?? 0) !== $bookingId
+            ));
+        } elseif ($chairId) {
+            $chair = Chair::find($chairId);
+            if ($chair) {
+                $chair->update(['status' => 'empty']);
+                if ($chair->table_id && !Chair::where('table_id', $chair->table_id)->where('status', '!=', 'empty')->exists()) {
+                    Table::where('id', $chair->table_id)->update(['status' => 'empty']);
+                }
+            }
+            $this->selectedTableBookingsList = array_values(array_filter(
+                $this->selectedTableBookingsList,
+                fn ($b) => (int) ($b['chair_id'] ?? 0) !== $chairId
+            ));
+        }
+        if (empty($this->selectedTableBookingsList)) {
+            $this->showTableBookingsModal = false;
+        }
+        session()->flash('success', 'تم حذف الحجز وتحرير الكرسي بنجاح!');
         $this->dispatch('statuses-updated');
     }
 
@@ -323,6 +511,8 @@ class TableMapManager extends Component
             'canBook' => $canBook,
             'chairStatuses' => $statusData['chairStatuses'],
             'chairBookings' => $statusData['chairBookings'] ?? [],
+            'tableStatuses' => $statusData['tableStatuses'] ?? [],
+            'tableBookings' => $statusData['tableBookings'] ?? [],
             'counts' => $statusData['counts'],
             'events' => $events,
         ])->layout($layoutName, ['title' => 'خريطة توزيع الطاولات']);

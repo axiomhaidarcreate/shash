@@ -343,7 +343,58 @@
     </div>
 
     {{-- Livewire-synced statuses & layout bridge --}}
-    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-bookings='@json($chairBookings)' data-layout='@json($layout)' style="display: none;"></div>
+    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-bookings='@json($chairBookings)' data-table-statuses='@json($tableStatuses)' data-table-bookings='@json($tableBookings)' data-layout='@json($layout)' style="display: none;"></div>
+
+    {{-- Table Bookings List Modal (when clicking a booked table with multiple chair bookings) --}}
+    @if($showTableBookingsModal)
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" style="width: 100%; max-width: 480px; border: 2px solid #d4af37; border-radius: 16px; padding: 1.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.15rem; font-weight: 800;">
+                        <i class="fa-solid fa-list-check"></i> حجوزات طاولة ({{ $selectedTableModalLabel }})
+                    </h3>
+                    <button type="button" wire:click="closeTableBookingsModal" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; margin-bottom: 12px;">
+                    @foreach($selectedTableBookingsList as $tb)
+                        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <div>
+                                <div style="font-weight: 800; color: #fff; font-size: 0.95rem;">
+                                    {{ $tb['customer_name'] }}
+                                    @if(!empty($tb['chair_label']))
+                                        <span style="color: #d4af37; font-size: 0.82rem;">({{ $tb['chair_label'] }})</span>
+                                    @endif
+                                </div>
+                                <div style="font-size: 0.8rem; color: #aaa;" dir="ltr">{{ $tb['customer_phone'] }}</div>
+                                @if(!empty($tb['admin_notes']))
+                                    <div style="font-size: 0.78rem; color: #81c784; margin-top: 2px;">{{ $tb['admin_notes'] }}</div>
+                                @endif
+                            </div>
+                            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                                @php
+                                    $tbId = $tb['id'] ?? 'null';
+                                    $tbChairId = $tb['chair_id'] ?? 'null';
+                                    $tbTableId = $tb['table_id'] ?? 'null';
+                                    $tbChairLabel = addslashes($tb['chair_label'] ?? $selectedTableModalLabel);
+                                    $tbCustName = addslashes($tb['customer_name'] ?? '');
+                                    $tbNotes = addslashes($tb['admin_notes'] ?? '');
+                                @endphp
+                                <button type="button" wire:click="editBookingFromTableModal({{ $tbId }}, '{{ $tbChairLabel }}', {{ $tbChairId }}, {{ $tbTableId }}, '{{ $tbCustName }}', '{{ $tbNotes }}')" class="btn btn-sm btn-warning" title="تعديل">
+                                    <i class="fa-solid fa-pen"></i> تعديل
+                                </button>
+                                <button type="button" wire:click="deleteBookingFromTableModal({{ $tbId }}, {{ $tbChairId }})" wire:confirm="هل أنت متأكد من حذف هذا الحجز وتحرير الكرسي؟" class="btn btn-sm btn-danger" title="حذف">
+                                    <i class="fa-solid fa-trash"></i> حذف
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <button type="button" wire:click="closeTableBookingsModal" class="btn btn-outline" style="width: 100%;">إغلاق</button>
+            </div>
+        </div>
+    @endif
 
     {{-- Customer Booking Modal (Add / Edit / Delete) --}}
     @if($showBookingModal)
@@ -352,7 +403,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <h3 style="margin: 0; color: #d4af37; font-size: 1.2rem; font-weight: 800;">
                         <i class="fa-solid fa-chair"></i>
-                        {{ $editingBookingId ? "تعديل / حذف حجز ({$bookingChairLabel})" : "حجز كرسي للعميل ({$bookingChairLabel})" }}
+                        {{ ($editingBookingId || $isLiveOccupiedMode) ? "تعديل / حذف حجز ({$bookingChairLabel})" : "حجز كرسي للعميل ({$bookingChairLabel})" }}
                     </h3>
                     <button type="button" wire:click="closeBookingModal" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
                 </div>
@@ -399,10 +450,10 @@
 
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button type="button" wire:click="confirmChairBooking" class="btn btn-success" style="flex: 2;">
-                        <i class="fa-solid fa-check"></i> {{ $editingBookingId ? 'حفظ التعديل' : 'تأكيد الحجز' }}
+                        <i class="fa-solid fa-check"></i> {{ ($editingBookingId || $isLiveOccupiedMode) ? 'حفظ التعديل' : 'تأكيد الحجز' }}
                     </button>
-                    @if($editingBookingId && $canManageBookings)
-                        <button type="button" wire:click="deleteChairBooking" wire:confirm="هل أنت متأكد من حذف هذا الحجز؟" class="btn btn-danger" style="flex: 1;">
+                    @if(($editingBookingId || $isLiveOccupiedMode) && $canManageBookings)
+                        <button type="button" wire:click="deleteChairBooking" wire:confirm="هل أنت متأكد من حذف هذا الحجز وتحرير الكرسي؟" class="btn btn-danger" style="flex: 1;">
                             <i class="fa-solid fa-trash"></i> حذف
                         </button>
                     @endif
@@ -424,6 +475,8 @@
             let mapData = @json($layout);
             let chairStatuses = @json($chairStatuses);
             let chairBookings = @json($chairBookings);
+            let tableStatuses = @json($tableStatuses);
+            let tableBookings = @json($tableBookings);
             let selected = null; // { type: 'table'|'chair'|'stage', id: string }
             let deleteMode = null; // null | 'table' | 'chair'
             let dragging = null; // { type, id, offsetX, offsetY }
@@ -620,15 +673,17 @@
                 // 2. Tables
                 mapData.tables.forEach((t) => {
                     const isSel = selected && selected.type === 'table' && selected.id === t.id;
+                    const isTableBooked = (tableStatuses[t.id] === 'booked') || !!(tableBookings[t.id] && tableBookings[t.id].length > 0);
                     const g = createEl('g', {
-                        class: 'map-draggable',
+                        class: CAN_MOVE_EDIT ? 'map-draggable' : '',
+                        style: (!CAN_MOVE_EDIT && CAN_BOOK) ? 'cursor: pointer;' : '',
                         transform: `translate(${t.x}, ${t.y})`
                     });
                     g.appendChild(createEl('circle', {
                         cx: 0, cy: 0, r: 36,
-                        fill: '#cca229',
-                        stroke: isSel ? '#00ff3c' : (deleteMode === 'table' ? '#ff4081' : 'none'),
-                        'stroke-width': isSel || deleteMode === 'table' ? 3.5 : 0
+                        fill: isTableBooked ? '#b71c1c' : '#cca229',
+                        stroke: isSel ? '#00ff3c' : (deleteMode === 'table' ? '#ff4081' : (isTableBooked ? '#ff5252' : 'none')),
+                        'stroke-width': (isSel || deleteMode === 'table' || isTableBooked) ? 3.5 : 0
                     }));
                     if (t.label) {
                         const txt = createEl('text', {
@@ -694,6 +749,24 @@
 
                 // Non-admin (Reception / Order staff):
                 if (!CAN_MOVE_EDIT) {
+                    if (type === 'table') {
+                        const t = findItem('table', id);
+                        if (!t) return;
+                        const list = tableBookings[id] || [];
+                        const isTableBooked = (tableStatuses[id] === 'booked') || list.length > 0;
+                        if (isTableBooked) {
+                            if (CAN_MANAGE_BOOKINGS && list.length > 0) {
+                                @this.call('openBookedTableModal', t.label || '', list);
+                            } else {
+                                alert('هذه الطاولة (' + (t.label || '') + ') محجوزة حالياً.');
+                            }
+                            return;
+                        }
+                        if (CAN_BOOK) {
+                            @this.call('openBookingModalForTable', t.table_id ?? null, t.label || '');
+                        }
+                        return;
+                    }
                     if (CAN_BOOK && type === 'chair') {
                         const c = findItem('chair', id);
                         if (!c) return;
@@ -702,6 +775,15 @@
                             const bInfo = chairBookings[c.id];
                             if (CAN_MANAGE_BOOKINGS && bInfo && bInfo.id) {
                                 @this.call('openBookedChairModal', bInfo.id, c.label || '');
+                            } else if (CAN_MANAGE_BOOKINGS) {
+                                @this.call(
+                                    'openOccupiedChairModal',
+                                    (bInfo && bInfo.chair_id) ? bInfo.chair_id : (c.chair_id ?? null),
+                                    (bInfo && bInfo.table_id) ? bInfo.table_id : (c.table_id ?? null),
+                                    c.label || '',
+                                    (bInfo && bInfo.customer_name) ? bInfo.customer_name : '',
+                                    (bInfo && bInfo.admin_notes) ? bInfo.admin_notes : ''
+                                );
                             } else {
                                 alert('هذا الكرسي (' + (c.label || '') + ') محجوز حالياً.');
                             }
@@ -1035,6 +1117,8 @@
                         try {
                             chairStatuses = JSON.parse(syncEl.getAttribute('data-statuses') || '{}');
                             chairBookings = JSON.parse(syncEl.getAttribute('data-bookings') || '{}');
+                            tableStatuses = JSON.parse(syncEl.getAttribute('data-table-statuses') || '{}');
+                            tableBookings = JSON.parse(syncEl.getAttribute('data-table-bookings') || '{}');
                             if (!dragging && !stageAction && !CAN_MOVE_EDIT) {
                                 const freshLayout = JSON.parse(syncEl.getAttribute('data-layout') || 'null');
                                 if (freshLayout && freshLayout.tables && freshLayout.chairs) {

@@ -248,6 +248,14 @@ class TableMapService
             ? \App\Models\Chair::where('status', '!=', 'empty')->pluck('id')->flip()->toArray()
             : [];
 
+        $activeOrdersByChair = $isToday
+            ? \App\Models\Order::whereIn('status', ['pending', 'prep', 'ready'])
+                ->whereNotNull('chair_id')
+                ->orderByDesc('id')
+                ->get()
+                ->keyBy('chair_id')
+            : collect();
+
         $bookings = \App\Models\EventBooking::where('status', '!=', 'rejected')
             ->where(function ($q) use ($date, $eventId) {
                 $q->whereDate('booking_date', $date);
@@ -262,6 +270,8 @@ class TableMapService
         $bookedWholeTableIds = [];
         $bookingInfoByChairId = [];
         $bookingInfoByTableChair = [];
+        $bookingInfoByTableId = [];
+        $bookingInfoByTableNumber = [];
 
         foreach ($bookings as $b) {
             $isMine = $viewerPhone !== '' && $b->customer_phone === $viewerPhone;
@@ -270,9 +280,16 @@ class TableMapService
                 'id' => $b->id,
                 'customer_name' => $b->customer_name,
                 'customer_phone' => $b->customer_phone,
+                'chair_label' => ($b->table_number ? $b->table_number . '-' : '') . ($b->chair_number ?? ''),
                 'gender' => $b->gender,
                 'admin_notes' => $b->admin_notes,
             ];
+            if ($b->table_id) {
+                $bookingInfoByTableId[(int) $b->table_id][] = $info;
+            }
+            if ($b->table_number) {
+                $bookingInfoByTableNumber[(string) $b->table_number][] = $info;
+            }
             if ($b->chair_id) {
                 $bookedByChairId[(int) $b->chair_id] = $tag;
                 $bookingInfoByChairId[(int) $b->chair_id] = $info;
@@ -304,8 +321,21 @@ class TableMapService
                 $chairBookings[$c['id']] = $bookingInfoByTableChair[$lbl] ?? null;
             } elseif ($tid && isset($bookedWholeTableIds[$tid])) {
                 $status = $bookedWholeTableIds[$tid];
+                $chairBookings[$c['id']] = $bookingInfoByTableId[$tid][0] ?? null;
             } elseif ($cid && isset($occupiedChairIds[$cid])) {
                 $status = 'booked';
+                $ord = $activeOrdersByChair->get($cid);
+                $chairBookings[$c['id']] = [
+                    'id' => null,
+                    'chair_id' => $cid,
+                    'table_id' => $tid,
+                    'customer_name' => $ord?->guest_name ?: 'كرسي مشغول (طلب حالي)',
+                    'customer_phone' => '',
+                    'chair_label' => $lbl,
+                    'gender' => 'male',
+                    'admin_notes' => $ord ? ('طلب: ' . $ord->shisha_type) : 'مشغول حالياً في الصالة',
+                    'is_live_occupied' => true,
+                ];
             } else {
                 $status = 'available';
             }
@@ -320,6 +350,8 @@ class TableMapService
 
         $availableTables = 0;
         $bookedTables = 0;
+        $tableBookings = [];
+        $tableStatuses = [];
         foreach ($layout['tables'] ?? [] as $t) {
             $tId = isset($t['table_id']) ? (int) $t['table_id'] : null;
             $tLabel = (string) ($t['label'] ?? '');
@@ -337,16 +369,44 @@ class TableMapService
                 }
             }
 
+            $tBookingsList = [];
+            if ($tId && !empty($bookingInfoByTableId[$tId])) {
+                $tBookingsList = $bookingInfoByTableId[$tId];
+            } elseif ($tLabel !== '' && !empty($bookingInfoByTableNumber[$tLabel])) {
+                $tBookingsList = $bookingInfoByTableNumber[$tLabel];
+            }
+
+            // Also include any live-occupied chairs on this table so clicking a red table always opens the modal
+            $existingBookedChairLabels = array_filter(array_map(fn ($b) => $b['chair_label'] ?? '', $tBookingsList));
+            foreach ($layout['chairs'] ?? [] as $c) {
+                $belongs = ($tId && isset($c['table_id']) && (int) $c['table_id'] === $tId)
+                    || ($tLabel !== '' && !empty($c['label']) && str_starts_with((string) $c['label'], $tLabel . '-'));
+                if ($belongs && ($chairStatuses[$c['id']] ?? 'available') !== 'available') {
+                    $cb = $chairBookings[$c['id']] ?? null;
+                    if ($cb && !empty($cb['is_live_occupied']) && !in_array($cb['chair_label'] ?? '', $existingBookedChairLabels, true)) {
+                        $tBookingsList[] = $cb;
+                    }
+                }
+            }
+
+            if (!empty($tBookingsList)) {
+                $tableBookings[$t['id']] = $tBookingsList;
+            }
+
             if (($tId && isset($bookedWholeTableIds[$tId])) || ($hasAnyChair && $hasBookedChair)) {
                 $bookedTables++;
+                $tableStatuses[$t['id']] = 'booked';
             } else {
                 $availableTables++;
+                $tableStatuses[$t['id']] = 'available';
             }
         }
 
         return [
             'chairStatuses' => $chairStatuses,
             'chairBookings' => $chairBookings,
+            'tableStatuses' => $tableStatuses,
+            'tableBookings' => $tableBookings,
             'counts' => [
                 'available_tables' => $availableTables,
                 'booked_tables' => $bookedTables,
