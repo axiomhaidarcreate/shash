@@ -520,9 +520,11 @@
                 <a href="{{ route('admin.artists') }}" class="sidebar-link {{ request()->routeIs('admin.artists') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-microphone-lines" style="color: #E91E63;"></i> إدارة الحفلات والحجوزات
                 </a>
+                @if(false)
                 <a href="{{ route('admin.bookings') }}" class="sidebar-link {{ request()->routeIs('admin.bookings') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-calendar-check" style="color: #4CAF50;"></i> حجوزات العملاء
                 </a>
+                @endif
                 <a href="{{ route('admin.settings') }}" class="sidebar-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" onclick="closeSidebarOnMobile()">
                     <i class="fa-solid fa-gear"></i> الإعدادات
                 </a>

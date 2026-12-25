@@ -417,6 +417,7 @@
             </div>
         </div>
 
+        @if(false)
         <!-- Add Table -->
         <div class="card">
             <h3 style="margin-bottom: 1.2rem;"><i class="fa-solid fa-plus-circle" style="color: var(--primary-color);"></i> إضافة طاولة جديدة</h3>
@@ -473,8 +474,10 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
+    @if(false)
     <!-- Tables List -->
     <div class="card" style="margin-top: 1.5rem; background: linear-gradient(145deg, #1f1f1f, #252525); border: 1px solid #333;">
         <h3 style="margin-bottom: 1rem;"><i class="fa-solid fa-border-all" style="color: var(--primary-color);"></i> جميع الطاولات</h3>
@@ -705,4 +708,5 @@
         </div>
         @endif
     </div>
+    @endif
 </div>
