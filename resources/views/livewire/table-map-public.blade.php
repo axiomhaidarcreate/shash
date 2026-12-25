@@ -218,6 +218,17 @@
         </div>
     @else
         {{-- Step 2: Interactive Table & Chair Map for Booking --}}
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; background: #151515; border: 1px solid #2a2a2a; border-radius: 12px; padding: 8px 12px;">
+            <span style="color: #d4af37; font-weight: 800; font-size: 0.88rem; margin-left: 4px;">الصالات:</span>
+            @foreach($sections as $sec)
+                <button type="button"
+                        wire:click="switchSection('{{ addslashes($sec) }}')"
+                        style="border-radius: 8px; padding: 6px 12px; font-family: inherit; font-size: 0.85rem; cursor: pointer; {{ $activeSection === $sec ? 'background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;' : 'background: #0a0a0a; color: #ddd; border: 1px solid #333; font-weight: 700;' }}">
+                    {{ $sec }}
+                </button>
+            @endforeach
+        </div>
+
         <div class="public-map-header">
             <div>
                 <h1 class="public-map-title">خريطة توزيع الطاولات</h1>
@@ -412,6 +423,8 @@
                         تأكيد حجز الكرسي ({{ $bookingChairLabel }})
                     </h3>
                     <div style="background: #0a0a0a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.9rem; line-height: 1.7;">
+                        <div><strong>الصالة:</strong> <span style="color: #d4af37;">{{ $activeSection }}</span></div>
+                        <div><strong>الطاولة:</strong> <span style="color: #cca229;">{{ $bookingTableNumber ?: '-' }}</span> — <strong>الكرسي:</strong> <span style="color: #69f0ae;">{{ $bookingChairLabel }}</span></div>
                         <div><strong>الاسم:</strong> {{ $customerName }}</div>
                         <div><strong>الجوال:</strong> <span dir="ltr">{{ $customerPhone }}</span></div>
                         <div><strong>التاريخ:</strong> {{ $selectedDate }}</div>

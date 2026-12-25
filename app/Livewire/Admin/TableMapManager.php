@@ -15,6 +15,9 @@ use Livewire\Component;
 class TableMapManager extends Component
 {
     public array $layout = [];
+    public string $activeSection = 'صالة الحفلات';
+    public bool $showAddSectionModal = false;
+    public string $newSectionName = '';
     public string $selectedDate = '';
     public ?int $selectedEventId = null;
 
@@ -41,7 +44,15 @@ class TableMapManager extends Component
 
     public function mount(): void
     {
-        $this->layout = TableMapService::getLayout();
+        $sections = TableMapService::getSections();
+        $requested = trim((string) request()->query('section', ''));
+        if ($requested !== '' && in_array($requested, $sections, true)) {
+            $this->activeSection = $requested;
+        } elseif (!in_array($this->activeSection, $sections, true) && !empty($sections)) {
+            $this->activeSection = $sections[0];
+        }
+
+        $this->layout = TableMapService::getLayout($this->activeSection);
         $this->selectedDate = now()->format('Y-m-d');
 
         $upcomingEvent = Event::where('is_ended', false)
@@ -56,6 +67,98 @@ class TableMapManager extends Component
         }
     }
 
+    public function switchSection(string $section): void
+    {
+        $this->activeSection = $section;
+        $this->layout = TableMapService::getLayout($this->activeSection);
+        $this->showBookingModal = false;
+        $this->showTableBookingsModal = false;
+
+        $statusData = TableMapService::computeStatusesAndCounts(
+            $this->layout,
+            $this->selectedDate ?: now()->toDateString(),
+            $this->selectedEventId
+        );
+
+        $this->dispatch(
+            'map-reset',
+            layout: $this->layout,
+            chairStatuses: $statusData['chairStatuses'],
+            chairBookings: $statusData['chairBookings'] ?? [],
+            tableStatuses: $statusData['tableStatuses'] ?? [],
+            tableBookings: $statusData['tableBookings'] ?? []
+        );
+    }
+
+    public function openAddSectionModal(): void
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return;
+        }
+        $this->newSectionName = '';
+        $this->showAddSectionModal = true;
+    }
+
+    public function addNewSection(): void
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return;
+        }
+
+        $this->newSectionName = trim($this->newSectionName);
+        $this->validate([
+            'newSectionName' => 'required|string|min:2|max:100',
+        ], [
+            'newSectionName.required' => 'يرجى إدخال اسم الصالة.',
+        ]);
+
+        \App\Models\Section::firstOrCreate(['name' => $this->newSectionName]);
+        $this->showAddSectionModal = false;
+        $this->switchSection($this->newSectionName);
+        session()->flash('success', "تمت إضافة الصالة «{$this->newSectionName}» بنجاح!");
+    }
+
+    public function createDbTableForMap(string $label): ?int
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return null;
+        }
+        $label = trim($label);
+        if ($label === '') return null;
+
+        $table = Table::firstOrCreate(
+            ['section' => $this->activeSection, 'number' => $label],
+            ['status' => 'empty', 'sort_order' => 999]
+        );
+        return $table->id;
+    }
+
+    public function createDbChairForMap(?int $tableId, string $tableLabel, string $chairNumber): array
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return ['table_id' => $tableId, 'chair_id' => null];
+        }
+
+        if (!$tableId && trim($tableLabel) !== '') {
+            $tbl = Table::firstOrCreate(
+                ['section' => $this->activeSection, 'number' => trim($tableLabel)],
+                ['status' => 'empty', 'sort_order' => 999]
+            );
+            $tableId = $tbl->id;
+        }
+
+        $chairId = null;
+        if ($tableId && trim($chairNumber) !== '') {
+            $chair = Chair::firstOrCreate(
+                ['table_id' => $tableId, 'number' => trim($chairNumber)],
+                ['status' => 'empty', 'sort_order' => (int) $chairNumber]
+            );
+            $chairId = $chair->id;
+        }
+
+        return ['table_id' => $tableId, 'chair_id' => $chairId];
+    }
+
     public function saveLayout(array $layout): void
     {
         $user = Auth::user();
@@ -63,25 +166,41 @@ class TableMapManager extends Component
             return;
         }
 
-        TableMapService::saveLayout($layout);
-        $this->layout = TableMapService::getLayout();
+        TableMapService::saveLayout($layout, $this->activeSection);
+        $this->layout = TableMapService::getLayout($this->activeSection);
         $this->dispatch('map-saved');
     }
 
-    public function syncFromDatabase(string $section = 'صالة الحفلات'): void
+    public function syncFromDatabase(?string $section = null): void
     {
         if (!Auth::user()?->hasRole('admin')) {
             return;
         }
-        $synced = TableMapService::buildLayoutFromDatabase($section);
-        TableMapService::saveLayout($synced);
-        $this->layout = TableMapService::getLayout();
-        $this->dispatch('map-reset', layout: $this->layout);
+        $target = $section ?: $this->activeSection;
+        $synced = TableMapService::buildLayoutFromDatabase($target);
+        TableMapService::saveLayout($synced, $target);
+        $this->activeSection = $target;
+        $this->layout = TableMapService::getLayout($target);
+
+        $statusData = TableMapService::computeStatusesAndCounts(
+            $this->layout,
+            $this->selectedDate ?: now()->toDateString(),
+            $this->selectedEventId
+        );
+
+        $this->dispatch(
+            'map-reset',
+            layout: $this->layout,
+            chairStatuses: $statusData['chairStatuses'],
+            chairBookings: $statusData['chairBookings'] ?? [],
+            tableStatuses: $statusData['tableStatuses'] ?? [],
+            tableBookings: $statusData['tableBookings'] ?? []
+        );
     }
 
     public function resetToDefault(): void
     {
-        $this->syncFromDatabase('صالة الحفلات');
+        $this->syncFromDatabase($this->activeSection);
     }
 
     public function updatedBookingCustomerPhone($value): void
@@ -140,7 +259,7 @@ class TableMapManager extends Component
         }
 
         if (!$tableId && $tableNumber !== '') {
-            $tbl = Table::where('section', 'صالة الحفلات')->where('number', $tableNumber)->first()
+            $tbl = Table::where('section', $this->activeSection)->where('number', $tableNumber)->first()
                 ?? Table::where('number', $tableNumber)->first();
             if ($tbl) {
                 $tableId = $tbl->id;
@@ -178,7 +297,7 @@ class TableMapManager extends Component
 
         $tableNumber = trim($label);
         if (!$tableId && $tableNumber !== '') {
-            $tbl = Table::where('section', 'صالة الحفلات')->where('number', $tableNumber)->first()
+            $tbl = Table::where('section', $this->activeSection)->where('number', $tableNumber)->first()
                 ?? Table::where('number', $tableNumber)->first();
             if ($tbl) {
                 $tableId = $tbl->id;
@@ -503,6 +622,8 @@ class TableMapManager extends Component
 
         return view('livewire.admin.table-map-manager', [
             'publicUrl' => route('tables.map'),
+            'sections' => TableMapService::getSections(),
+            'activeSection' => $this->activeSection,
             'isAdmin' => $isAdmin,
             'isReception' => $isReception,
             'canAddDelete' => $canAddDelete,

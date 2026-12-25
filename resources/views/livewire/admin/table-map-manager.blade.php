@@ -200,20 +200,41 @@
         </div>
     @endif
 
+    {{-- Halls / Sections Top Bar --}}
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 14px;">
+        <span style="font-weight: 800; color: var(--primary-color); font-size: 0.9rem; margin-left: 6px;">
+            <i class="fa-solid fa-layer-group"></i> الصالات:
+        </span>
+        @foreach($sections as $sec)
+            <button type="button"
+                    wire:click="switchSection('{{ addslashes($sec) }}')"
+                    class="btn btn-sm"
+                    style="{{ $activeSection === $sec ? 'background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;' : 'background: rgba(255,255,255,0.05); color: #ddd; border: 1px solid rgba(255,255,255,0.14); font-weight: 700;' }}">
+                {{ $sec }}
+            </button>
+        @endforeach
+        @if($isAdmin)
+            <button type="button"
+                    wire:click="openAddSectionModal"
+                    class="btn btn-sm"
+                    style="background: rgba(0,200,83,0.18); color: #69f0ae; border: 1px dashed rgba(0,200,83,0.6); font-weight: 800;">
+                <i class="fa-solid fa-plus"></i> إضافة صالة
+            </button>
+        @endif
+    </div>
+
     @if($isReception)
-        {{-- Inline QR Code Card at Top of Reception Table Map --}}
-        <div wire:ignore style="background: var(--surface-color); border: 2px solid #d4af37; border-radius: 16px; padding: 14px 18px; margin-bottom: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 8px 25px rgba(0,0,0,0.35);">
-            <div style="font-weight: 800; color: #d4af37; font-size: 1rem; margin-bottom: 8px;">
-                <i class="fa-solid fa-qrcode"></i> باركود حجز الطاولات للعملاء
+        {{-- Standalone Customer Link Only (No QR Code in Reception Table Map) --}}
+        <div style="background: var(--surface-color); border: 1px solid rgba(212,175,55,0.45); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="font-weight: 800; color: #d4af37; font-size: 0.95rem;">
+                    <i class="fa-solid fa-link"></i> رابط حجز الطاولات للعملاء:
+                </span>
+                <span dir="ltr" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 5px 10px; font-size: 0.82rem; color: #ddd;">
+                    {{ $publicUrl }}
+                </span>
             </div>
-            <div id="reception-inline-qr-print" style="background: #fff; padding: 10px; border-radius: 12px; border: 3px solid #d4af37; display: inline-flex; flex-direction: column; align-items: center;">
-                <div id="reception-inline-qr-canvas"></div>
-                <div style="color: #000; font-weight: 800; font-size: 0.8rem; margin-top: 4px;">خريطة توزيع الطاولات</div>
-            </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px;">
-                <button type="button" onclick="printReceptionInlineQr()" class="btn btn-sm" style="background: rgba(76,175,80,0.2); color: #81c784; border: 1px solid rgba(76,175,80,0.5); font-weight: 800;">
-                    <i class="fa-solid fa-print"></i> طباعة
-                </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" onclick="copyReceptionInlineUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1px solid rgba(33,150,243,0.5); font-weight: 800;">
                     <i class="fa-solid fa-copy"></i> نسخ الرابط
                 </button>
@@ -405,11 +426,17 @@
         <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
             <div class="card" style="width: 100%; max-width: 430px; border: 2px solid #d4af37; border-radius: 16px; padding: 1.4rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h3 style="margin: 0; color: #d4af37; font-size: 1.2rem; font-weight: 800;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.15rem; font-weight: 800;">
                         <i class="fa-solid fa-chair"></i>
-                        {{ ($editingBookingId || $isLiveOccupiedMode) ? "تعديل / حذف حجز ({$bookingChairLabel})" : "حجز كرسي للعميل ({$bookingChairLabel})" }}
+                        {{ ($editingBookingId || $isLiveOccupiedMode) ? "تعديل / حذف حجز" : "حجز للعميل" }}
                     </h3>
                     <button type="button" wire:click="closeBookingModal" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="background: rgba(212,175,55,0.08); border: 1px solid rgba(212,175,55,0.35); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.86rem; font-weight: 800;">
+                    <span><i class="fa-solid fa-layer-group" style="color: #d4af37;"></i> الصالة: <span style="color: #fff;">{{ $activeSection }}</span></span>
+                    <span><i class="fa-solid fa-circle" style="color: #cca229;"></i> الطاولة: <span style="color: #fff;">{{ $bookingTableNumber ?: '-' }}</span></span>
+                    <span><i class="fa-solid fa-chair" style="color: #69f0ae;"></i> الكرسي: <span style="color: #fff;">{{ $bookingChairNumber !== '' ? ($bookingTableNumber . '-' . $bookingChairNumber) : 'الطاولة كاملة' }}</span></span>
                 </div>
 
                 <div style="margin-bottom: 10px; position: relative;">
@@ -462,6 +489,32 @@
                         </button>
                     @endif
                     <button type="button" wire:click="closeBookingModal" class="btn btn-outline" style="flex: 1;">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if($showAddSectionModal)
+        <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" style="width: 100%; max-width: 390px; border: 2px solid #00c853; border-radius: 16px; padding: 1.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h3 style="margin: 0; color: #69f0ae; font-size: 1.15rem; font-weight: 800;">
+                        <i class="fa-solid fa-plus-circle"></i> إضافة صالة جديدة
+                    </h3>
+                    <button type="button" wire:click="$set('showAddSectionModal', false)" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <label class="form-label">اسم الصالة / القسم *</label>
+                    <input type="text" wire:model="newSectionName" class="form-control" placeholder="مثال: صالة VIP أو التيراس..." autofocus>
+                    @error('newSectionName') <span style="color: #ef5350; font-size: 0.78rem;">{{ $message }}</span> @enderror
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" wire:click="addNewSection" class="btn btn-success" style="flex: 2;">
+                        <i class="fa-solid fa-check"></i> إضافة الصالة
+                    </button>
+                    <button type="button" wire:click="$set('showAddSectionModal', false)" class="btn btn-outline" style="flex: 1;">
                         إلغاء
                     </button>
                 </div>
@@ -1062,49 +1115,106 @@
                     const n = parseInt(t.label, 10);
                     if (!isNaN(n) && n > maxNum) maxNum = n;
                 });
+                const label = String(maxNum + 1);
                 const newId = 't_' + Date.now();
-                const offset = (mapData.tables.length % 5) * 35;
-                mapData.tables.push({
+                const offset = (mapData.tables.length % 5) * 45;
+                const tx = 450 + offset;
+                const ty = 340 + (offset % 90);
+                const tableObj = {
                     id: newId,
-                    label: String(maxNum + 1),
-                    x: 560 + offset,
-                    y: 340 + (offset % 70)
-                });
+                    table_id: null,
+                    label: label,
+                    x: tx,
+                    y: ty
+                };
+                mapData.tables.push(tableObj);
                 selected = { type: 'table', id: newId };
                 renderMap();
-                scheduleSave();
+                @this.call('createDbTableForMap', label).then((dbId) => {
+                    if (dbId) {
+                        tableObj.table_id = dbId;
+                    }
+                    scheduleSave();
+                });
             };
 
             window.mapAddChair = function () {
                 setDeleteMode(null);
-                let baseLabel = '';
-                let cx = 600, cy = 440;
+                let targetTable = null;
                 if (selected && selected.type === 'table') {
-                    const t = findItem('table', selected.id);
-                    if (t) {
-                        cx = t.x;
-                        cy = Math.min(675, t.y + 74);
-                        if (t.label) {
-                            const existingCount = mapData.chairs.filter(c => (c.label || '').startsWith(t.label + '-')).length;
-                            baseLabel = t.label + '-' + (existingCount + 1);
-                        }
+                    targetTable = findItem('table', selected.id);
+                } else if (mapData.tables.length > 0) {
+                    const tNum = prompt('أدخل رقم الطاولة لربط الكرسي بها (مثال: 1):', mapData.tables[mapData.tables.length - 1].label || '1');
+                    if (tNum !== null && tNum.trim() !== '') {
+                        targetTable = mapData.tables.find(t => String(t.label) === tNum.trim()) || null;
                     }
+                }
+
+                let baseLabel = '';
+                let chairNum = '1';
+                let cx = 600, cy = 440;
+                let tableId = null;
+                let tableLabel = '';
+
+                if (targetTable) {
+                    tableId = targetTable.table_id ?? null;
+                    tableLabel = String(targetTable.label || '');
+                    const existingCount = mapData.chairs.filter(c =>
+                        (tableId && c.table_id === tableId) ||
+                        (tableLabel !== '' && (c.label || '').startsWith(tableLabel + '-'))
+                    ).length;
+                    chairNum = String(existingCount + 1);
+                    baseLabel = tableLabel !== '' ? (tableLabel + '-' + chairNum) : chairNum;
+                    const angleOffsets = [
+                        [68, 28, 45],
+                        [0, 70, 0],
+                        [-68, 28, -45],
+                        [68, -28, 120],
+                        [-68, -28, -120]
+                    ];
+                    const off = angleOffsets[existingCount % angleOffsets.length];
+                    cx = Math.round(targetTable.x + off[0]);
+                    cy = Math.round(targetTable.y + off[1]);
                 } else {
                     const offset = (mapData.chairs.length % 6) * 28;
                     cx = 520 + offset;
                     cy = 440;
+                    chairNum = String(mapData.chairs.length + 1);
+                    baseLabel = chairNum;
                 }
+
                 const newId = 'c_' + Date.now();
-                mapData.chairs.push({
+                const chairObj = {
                     id: newId,
+                    chair_id: null,
+                    table_id: tableId,
                     label: baseLabel,
                     x: cx,
                     y: cy,
                     rotation: 0
-                });
+                };
+                mapData.chairs.push(chairObj);
                 selected = { type: 'chair', id: newId };
                 renderMap();
-                scheduleSave();
+
+                if (tableLabel !== '') {
+                    @this.call('createDbChairForMap', tableId, tableLabel, chairNum).then((res) => {
+                        if (res) {
+                            if (res.table_id) {
+                                chairObj.table_id = res.table_id;
+                                if (targetTable && !targetTable.table_id) {
+                                    targetTable.table_id = res.table_id;
+                                }
+                            }
+                            if (res.chair_id) {
+                                chairObj.chair_id = res.chair_id;
+                            }
+                        }
+                        scheduleSave();
+                    });
+                } else {
+                    scheduleSave();
+                }
             };
 
             window.mapDeleteTableAction = function () {
@@ -1127,10 +1237,14 @@
                 Livewire.on('map-reset', (event) => {
                     if (event && event.layout) {
                         mapData = event.layout;
+                        if (event.chairStatuses) chairStatuses = event.chairStatuses;
+                        if (event.chairBookings) chairBookings = event.chairBookings;
+                        if (event.tableStatuses) tableStatuses = event.tableStatuses;
+                        if (event.tableBookings) tableBookings = event.tableBookings;
                         selected = null;
                         setDeleteMode(null);
                         renderMap();
-                        setStatus('<i class="fa-solid fa-circle-check"></i> تم استعادة التصميم الافتراضي', '#81c784');
+                        setStatus('<i class="fa-solid fa-circle-check"></i> تم تحديث الخريطة', '#81c784');
                     }
                 });
 

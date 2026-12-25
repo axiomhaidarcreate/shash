@@ -23,6 +23,7 @@ class TableMapPublic extends Component
 
     public string $selectedDate = '';
     public ?int $selectedEventId = null;
+    public string $activeSection = 'صالة الحفلات';
 
     // Booking modal state
     public bool $showBookingModal = false;
@@ -40,6 +41,14 @@ class TableMapPublic extends Component
 
     public function mount(): void
     {
+        $sections = TableMapService::getSections();
+        $requested = trim((string) request()->query('section', ''));
+        if ($requested !== '' && in_array($requested, $sections, true)) {
+            $this->activeSection = $requested;
+        } elseif (!in_array($this->activeSection, $sections, true) && !empty($sections)) {
+            $this->activeSection = $sections[0];
+        }
+
         $this->selectedDate = now()->format('Y-m-d');
 
         $upcomingEvent = Event::where('is_ended', false)
@@ -174,6 +183,13 @@ class TableMapPublic extends Component
         $this->feedbackMessage = '';
     }
 
+    public function switchSection(string $section): void
+    {
+        $this->activeSection = $section;
+        $this->showBookingModal = false;
+        $this->feedbackMessage = '';
+    }
+
     public function selectChairForBooking(?int $chairId, ?int $tableId, string $label): void
     {
         if (!$this->isRegistered) {
@@ -197,7 +213,7 @@ class TableMapPublic extends Component
         }
 
         if (!$tableId && $tableNumber !== '') {
-            $tbl = Table::where('section', 'صالة الحفلات')->where('number', $tableNumber)->first()
+            $tbl = Table::where('section', $this->activeSection)->where('number', $tableNumber)->first()
                 ?? Table::where('number', $tableNumber)->first();
             if ($tbl) {
                 $tableId = $tbl->id;
@@ -352,58 +368,18 @@ class TableMapPublic extends Component
 
     public function render()
     {
-        $layout = TableMapService::getLayout();
-        $isToday = $this->selectedDate === now()->toDateString();
-
-        // Preload occupied chairs and bookings in bulk for fast rendering
-        $occupiedChairIds = $isToday
-            ? Chair::where('status', '!=', 'empty')->pluck('id')->flip()->toArray()
-            : [];
-
-        $bookings = EventBooking::where('status', '!=', 'rejected')
-            ->where(function ($q) {
-                $q->whereDate('booking_date', $this->selectedDate);
-                if ($this->selectedEventId) {
-                    $q->orWhere('event_id', $this->selectedEventId);
-                }
-            })
-            ->get();
-
-        $bookedByChairId = [];
-        $bookedByTableChair = [];
-        $bookedWholeTableIds = [];
-
-        foreach ($bookings as $b) {
-            $isMine = $this->customerPhone !== '' && $b->customer_phone === $this->customerPhone;
-            $tag = $isMine ? 'mine' : 'booked';
-            if ($b->chair_id) {
-                $bookedByChairId[(int) $b->chair_id] = $tag;
-            } elseif ($b->table_id && !$b->chair_number) {
-                $bookedWholeTableIds[(int) $b->table_id] = $tag;
-            }
-            if ($b->table_number && $b->chair_number) {
-                $bookedByTableChair[$b->table_number . '-' . $b->chair_number] = $tag;
-            }
+        $sections = TableMapService::getSections();
+        if (!in_array($this->activeSection, $sections, true) && !empty($sections)) {
+            $this->activeSection = $sections[0];
         }
-
-        $chairStatuses = [];
-        foreach ($layout['chairs'] ?? [] as $c) {
-            $cid = isset($c['chair_id']) ? (int) $c['chair_id'] : null;
-            $tid = isset($c['table_id']) ? (int) $c['table_id'] : null;
-            $lbl = (string) ($c['label'] ?? '');
-
-            if ($cid && isset($bookedByChairId[$cid])) {
-                $chairStatuses[$c['id']] = $bookedByChairId[$cid];
-            } elseif ($lbl !== '' && isset($bookedByTableChair[$lbl])) {
-                $chairStatuses[$c['id']] = $bookedByTableChair[$lbl];
-            } elseif ($tid && isset($bookedWholeTableIds[$tid])) {
-                $chairStatuses[$c['id']] = $bookedWholeTableIds[$tid];
-            } elseif ($cid && isset($occupiedChairIds[$cid])) {
-                $chairStatuses[$c['id']] = 'booked';
-            } else {
-                $chairStatuses[$c['id']] = 'available';
-            }
-        }
+        $layout = TableMapService::getLayout($this->activeSection);
+        $statusData = TableMapService::computeStatusesAndCounts(
+            $layout,
+            $this->selectedDate ?: now()->toDateString(),
+            $this->selectedEventId,
+            $this->customerPhone
+        );
+        $chairStatuses = $statusData['chairStatuses'];
 
         $events = Event::where('is_ended', false)
             ->whereDate('event_date', '>=', now()->toDateString())
@@ -413,6 +389,8 @@ class TableMapPublic extends Component
 
         return view('livewire.table-map-public', [
             'layout' => $layout,
+            'sections' => $sections,
+            'activeSection' => $this->activeSection,
             'chairStatuses' => $chairStatuses,
             'events' => $events,
         ]);

@@ -29,6 +29,7 @@ class TablesAndCustomersManager extends Component
 
     // Active Tab: tables | customers | reports
     public $activeTab = 'tables';
+    public string $mapSection = 'صالة الحفلات';
 
     // ==================== TAB 1: TABLES & BOOKINGS ====================
     public $filterDate = '';
@@ -119,6 +120,11 @@ class TablesAndCustomersManager extends Component
         $this->bookingDate = now()->format('Y-m-d');
         $this->reportDateFrom = now()->startOfMonth()->format('Y-m-d');
         $this->reportDateTo = now()->endOfMonth()->format('Y-m-d');
+    }
+
+    public function switchMapSection(string $section): void
+    {
+        $this->mapSection = $section;
     }
 
     public function setTab($tab)
@@ -814,6 +820,39 @@ class TablesAndCustomersManager extends Component
             }
         }
 
+        $mapSections = \App\Services\TableMapService::getSections();
+        if (!in_array($this->mapSection, $mapSections, true) && !empty($mapSections)) {
+            $this->mapSection = $mapSections[0];
+        }
+        $mapLayout = \App\Services\TableMapService::getLayout($this->mapSection);
+
+        $bookingsByTableChairKey = [];
+        foreach ($bookings as $b) {
+            if ($b->table_number && $b->chair_number) {
+                $bookingsByTableChairKey[$b->table_number . '-' . $b->chair_number] = $b;
+            }
+        }
+
+        $mapChairStatuses = [];
+        $mapChairBookingIds = [];
+        foreach ($mapLayout['chairs'] ?? [] as $mc) {
+            $cid = isset($mc['chair_id']) ? (int) $mc['chair_id'] : null;
+            $lbl = (string) ($mc['label'] ?? '');
+            $b = ($cid ? $bookingsByChair->get($cid) : null) ?? ($lbl !== '' ? ($bookingsByTableChairKey[$lbl] ?? null) : null);
+            if ($b) {
+                $mapChairBookingIds[$mc['id']] = $b->id;
+                if ($b->status === 'approved') {
+                    $mapChairStatuses[$mc['id']] = 'approved';
+                } elseif ($b->transferred_to_reception) {
+                    $mapChairStatuses[$mc['id']] = 'transferred';
+                } else {
+                    $mapChairStatuses[$mc['id']] = 'local';
+                }
+            } else {
+                $mapChairStatuses[$mc['id']] = 'available';
+            }
+        }
+
         return view('livewire.admin.tables-and-customers-manager', [
             'events' => $events,
             'packages' => $packages,
@@ -821,6 +860,11 @@ class TablesAndCustomersManager extends Component
             'tables' => $tables,
             'filteredTables' => $filteredTables,
             'bookingsByChair' => $bookingsByChair,
+            'mapSections' => $mapSections,
+            'mapSection' => $this->mapSection,
+            'mapLayout' => $mapLayout,
+            'mapChairStatuses' => $mapChairStatuses,
+            'mapChairBookingIds' => $mapChairBookingIds,
             'modalChairs' => $modalChairs,
             'totalTablesCount' => $totalTablesCount,
             'totalChairsCount' => $totalChairsCount,

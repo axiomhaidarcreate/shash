@@ -9,9 +9,41 @@ class TableMapService
 {
     public const SETTING_KEY = 'table_distribution_map';
 
-    public static function getLayout(): array
+    public static function settingKeyForSection(string $section): string
     {
-        $raw = Setting::where('key', self::SETTING_KEY)->value('value');
+        if ($section === '' || $section === 'صالة الحفلات') {
+            return self::SETTING_KEY;
+        }
+        return self::SETTING_KEY . '_' . md5($section);
+    }
+
+    public static function getSections(): array
+    {
+        $excluded = ['طلبات الموظفين', 'الادارة'];
+        $fromSections = \App\Models\Section::orderBy('id')
+            ->whereNotIn('name', $excluded)
+            ->pluck('name')
+            ->toArray();
+
+        $fromTables = Table::select('section')
+            ->whereNotNull('section')
+            ->where('section', '!=', '')
+            ->whereNotIn('section', $excluded)
+            ->distinct()
+            ->pluck('section')
+            ->toArray();
+
+        $merged = array_values(array_unique(array_merge($fromSections, $fromTables)));
+        if (empty($merged)) {
+            return ['صالة الحفلات'];
+        }
+        return $merged;
+    }
+
+    public static function getLayout(string $section = 'صالة الحفلات'): array
+    {
+        $key = self::settingKeyForSection($section);
+        $raw = Setting::where('key', $key)->value('value');
         if ($raw) {
             $decoded = json_decode($raw, true);
             if (is_array($decoded) && isset($decoded['tables']) && isset($decoded['chairs'])) {
@@ -24,10 +56,10 @@ class TableMapService
             }
         }
 
-        return self::buildLayoutFromDatabase();
+        return self::buildLayoutFromDatabase($section);
     }
 
-    public static function saveLayout(array $layout): void
+    public static function saveLayout(array $layout, string $section = 'صالة الحفلات'): void
     {
         $tables = array_values(array_map(function ($t) {
             return [
@@ -81,7 +113,7 @@ class TableMapService
         ];
 
         Setting::updateOrCreate(
-            ['key' => self::SETTING_KEY],
+            ['key' => self::settingKeyForSection($section)],
             ['value' => json_encode($clean, JSON_UNESCAPED_UNICODE)]
         );
     }
@@ -130,7 +162,12 @@ class TableMapService
         })->values();
 
         if ($dbTables->isEmpty()) {
-            return self::getFallbackLayout();
+            return [
+                'canvas' => ['width' => 1800, 'height' => 1100],
+                'stage' => self::defaultStage(),
+                'tables' => [],
+                'chairs' => [],
+            ];
         }
 
         $cols = 7;

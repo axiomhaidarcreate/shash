@@ -296,119 +296,122 @@
             </div>
         </div>
 
-        {{-- Tables & Chairs Visual Matrix --}}
-        <div class="tc-tables-grid">
-            @forelse($filteredTables as $table)
-                @php
-                    $tChairs = $table->chairs;
-                    $tTotal = $tChairs->count();
-                    $tBookings = $tChairs->map(fn($c) => $bookingsByChair->get($c->id))->filter();
-                    $tBooked = $tBookings->count();
-                    $hasUntransferred = $tBookings->where('transferred_to_reception', false)->isNotEmpty();
-
-                    if ($tTotal > 0 && $tBooked >= $tTotal) {
-                        $tBorder = 'rgba(244, 67, 54, 0.55)';
-                        $tHeaderBg = 'linear-gradient(90deg, #b71c1c, #7f0000)';
-                        $tBadge = 'مكتملة الحجز';
-                    } elseif ($tBooked > 0) {
-                        $tBorder = 'rgba(212, 175, 55, 0.55)';
-                        $tHeaderBg = 'linear-gradient(90deg, #b28704, #7a5c00)';
-                        $tBadge = 'محجوزة جزئياً';
-                    } else {
-                        $tBorder = 'rgba(76, 175, 80, 0.45)';
-                        $tHeaderBg = 'linear-gradient(90deg, #2e7d32, #1b5e20)';
-                        $tBadge = 'متاحة';
-                    }
-                @endphp
-
-                <div class="tc-table-card" style="border: 1px solid {{ $tBorder }};" wire:key="tc-table-{{ $table->id }}">
-                    {{-- Table Header --}}
-                    <div style="background: {{ $tHeaderBg }}; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="background: rgba(0,0,0,0.35); color: #fff; font-weight: 900; padding: 4px 10px; border-radius: 10px; font-size: 1rem;">
-                                طاولة {{ $table->number }}
-                            </span>
-                            @if($table->section)
-                                <span style="color: rgba(255,255,255,0.85); font-size: 0.78rem;">({{ $table->section }})</span>
-                            @endif
-                        </div>
-                        <div style="text-align: left;">
-                            <span style="font-size: 0.75rem; font-weight: 800; color: #fff; background: rgba(0,0,0,0.3); padding: 3px 9px; border-radius: 20px;">
-                                {{ $tBadge }} ({{ $tBooked }}/{{ $tTotal }})
-                            </span>
-                        </div>
-                    </div>
-
-                    {{-- Chairs inside Table --}}
-                    <div class="tc-chairs-grid">
-                        @forelse($tChairs as $chair)
-                            @php
-                                $b = $bookingsByChair->get($chair->id);
-                            @endphp
-                            @if($b)
-                                @php
-                                    if ($b->status === 'approved') {
-                                        $cClass = 'tc-chair-approved';
-                                        $cStateText = 'معتمد ✓';
-                                    } elseif ($b->transferred_to_reception) {
-                                        $cClass = 'tc-chair-transferred';
-                                        $cStateText = 'بانتظار الاستقبال';
-                                    } else {
-                                        $cClass = 'tc-chair-local';
-                                        $cStateText = 'محجوز (لم يُحوّل)';
-                                    }
-                                @endphp
-                                <button type="button" wire:click="openDetailModal({{ $b->id }})" class="tc-chair-pill {{ $cClass }}" title="اضغط لعرض التفاصيل أو التحويل">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; font-weight: 800;">
-                                        <span><i class="fa-solid fa-chair"></i> كرسي {{ $chair->number }}</span>
-                                        <span style="font-size: 0.65rem; opacity: 0.9;">{{ $cStateText }}</span>
-                                    </div>
-                                    <div style="font-weight: 800; font-size: 0.85rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        {{ $b->customer_name }}
-                                    </div>
-                                    <div style="font-size: 0.72rem; opacity: 0.85; direction: ltr; text-align: right;">
-                                        {{ $b->customer_phone }}
-                                    </div>
-                                    @if($b->event)
-                                        <div style="font-size: 0.68rem; color: #d4af37; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                            <i class="fa-solid fa-music"></i> {{ $b->event->title }}
-                                        </div>
-                                    @endif
-                                </button>
-                            @else
-                                <button type="button" wire:click="openBookModal({{ $table->id }}, {{ $chair->id }})" class="tc-chair-pill tc-chair-free" title="اضغط لحجز هذا الكرسي">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; font-weight: 800;">
-                                        <span><i class="fa-solid fa-chair"></i> كرسي {{ $chair->number }}</span>
-                                        <i class="fa-solid fa-plus-circle"></i>
-                                    </div>
-                                    <div style="font-size: 0.78rem; font-weight: 700; margin-top: 4px;">متاح للحجز</div>
-                                </button>
-                            @endif
-                        @empty
-                            <div style="grid-column: 1 / -1; text-align: center; color: #777; padding: 1rem; font-size: 0.82rem;">
-                                لا توجد كراسي معرفة لهذه الطاولة
-                            </div>
-                        @endforelse
-                    </div>
-
-                    {{-- Table Footer Actions --}}
-                    <div style="padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.25); display: flex; gap: 8px;">
-                        <button type="button" wire:click="openBookModal({{ $table->id }})" class="btn btn-sm" style="flex: 1; background: rgba(212,175,55,0.15); color: #d4af37; border: 1px solid rgba(212,175,55,0.4); border-radius: 10px; font-weight: 700; font-size: 0.8rem;">
-                            <i class="fa-solid fa-plus"></i> حجز في الطاولة
+        {{-- Tables & Chairs Visual Hall Map (Same Design as Table Map Screen) --}}
+        <div style="background: #0b0b0b; border: 1px solid #222; border-radius: 16px; padding: 16px 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.5);">
+            {{-- Halls / Sections Bar --}}
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #222;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="color: #d4af37; font-weight: 800; font-size: 0.92rem;">
+                        <i class="fa-solid fa-layer-group"></i> الصالات:
+                    </span>
+                    @foreach($mapSections as $msec)
+                        <button type="button"
+                                wire:click="switchMapSection('{{ addslashes($msec) }}')"
+                                class="btn btn-sm"
+                                style="{{ $mapSection === $msec ? 'background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;' : 'background: #181818; color: #ddd; border: 1px solid #333; font-weight: 700;' }}">
+                            {{ $msec }}
                         </button>
-                        @if($hasUntransferred)
-                            <button type="button" wire:click="transferTableToReception({{ $table->id }})" class="btn btn-sm" style="flex: 1; background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45); border-radius: 10px; font-weight: 700; font-size: 0.8rem;">
-                                <i class="fa-solid fa-paper-plane"></i> تحويل للاستقبال
-                            </button>
-                        @endif
-                    </div>
+                    @endforeach
                 </div>
-            @empty
-                <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #888;">
-                    <i class="fa-solid fa-table" style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.5;"></i>
-                    <div>لا توجد طاولات مطابقة لخيارات البحث الحالية</div>
-                </div>
-            @endforelse
+                <h2 style="margin: 0; color: #fff; font-size: 1.25rem; font-weight: 800;">خريطة توزيع الطاولات — {{ $mapSection }}</h2>
+            </div>
+
+            @php
+                $mcw = $mapLayout['canvas']['width'] ?? 1800;
+                $mch = $mapLayout['canvas']['height'] ?? 1650;
+                $mTables = $mapLayout['tables'] ?? [];
+                $mChairs = $mapLayout['chairs'] ?? [];
+                $minY = 260;
+                foreach ($mTables as $mtTmp) {
+                    if (isset($mtTmp['y']) && ($mtTmp['y'] - 60) < $minY) {
+                        $minY = max(60, (int) ($mtTmp['y'] - 60));
+                    }
+                }
+            @endphp
+
+            <div style="width: 100%; overflow-x: auto;">
+                <svg viewBox="0 {{ $minY }} {{ $mcw }} {{ max(600, $mch - $minY + 120) }}" style="width: 100%; min-width: 820px; height: auto; display: block; background: #0b0b0b;" xmlns="http://www.w3.org/2000/svg">
+
+                    {{-- Tables --}}
+                    @foreach($mTables as $mt)
+                        @php
+                            $mtId = $mt['table_id'] ?? null;
+                            $mtLabel = (string) ($mt['label'] ?? '');
+                            $mtHasBooked = false;
+                            foreach ($mChairs as $chkC) {
+                                $belongs = ($mtId && isset($chkC['table_id']) && (int) $chkC['table_id'] === (int) $mtId)
+                                    || ($mtLabel !== '' && !empty($chkC['label']) && str_starts_with((string) $chkC['label'], $mtLabel . '-'));
+                                if ($belongs && ($mapChairStatuses[$chkC['id']] ?? 'available') !== 'available') {
+                                    $mtHasBooked = true;
+                                    break;
+                                }
+                            }
+                        @endphp
+                        <g style="cursor: pointer;"
+                           @if($mtId) wire:click="openBookModal({{ $mtId }})" @endif
+                           transform="translate({{ $mt['x'] ?? 0 }}, {{ $mt['y'] ?? 0 }})">
+                            <circle cx="0" cy="0" r="36"
+                                    fill="{{ $mtHasBooked ? '#b71c1c' : '#cca229' }}"
+                                    stroke="{{ $mtHasBooked ? '#ff5252' : 'none' }}"
+                                    stroke-width="{{ $mtHasBooked ? '3.5' : '0' }}" />
+                            @if(!empty($mt['label']))
+                                <text x="0" y="1"
+                                      text-anchor="middle"
+                                      dominant-baseline="central"
+                                      fill="#ffffff"
+                                      font-size="24"
+                                      font-weight="800"
+                                      font-family="Tajawal, sans-serif">{{ $mt['label'] }}</text>
+                            @endif
+                        </g>
+                    @endforeach
+
+                    {{-- Chairs --}}
+                    @foreach($mChairs as $mc)
+                        @php
+                            $cst = $mapChairStatuses[$mc['id']] ?? 'available';
+                            $cBookingId = $mapChairBookingIds[$mc['id']] ?? null;
+                            $mcTableId = $mc['table_id'] ?? null;
+                            $mcChairId = $mc['chair_id'] ?? null;
+                            if ($cst === 'approved') {
+                                $cFill = '#e53935';
+                                $cBack = '#c62828';
+                            } elseif ($cst === 'transferred') {
+                                $cFill = '#1e88e5';
+                                $cBack = '#1565c0';
+                            } elseif ($cst === 'local') {
+                                $cFill = '#fb8c00';
+                                $cBack = '#ef6c00';
+                            } else {
+                                $cFill = '#00c853';
+                                $cBack = '#00a844';
+                            }
+                        @endphp
+                        <g style="cursor: pointer;"
+                           @if($cBookingId)
+                               wire:click="openDetailModal({{ $cBookingId }})"
+                           @elseif($mcTableId && $mcChairId)
+                               wire:click="openBookModal({{ $mcTableId }}, {{ $mcChairId }})"
+                           @endif
+                           transform="translate({{ $mc['x'] ?? 0 }}, {{ $mc['y'] ?? 0 }}) rotate({{ $mc['rotation'] ?? 0 }})">
+                            <rect x="-24" y="-22" width="48" height="42" rx="7" fill="{{ $cFill }}" stroke="#222222" stroke-width="2" />
+                            <rect x="-26" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                            <rect x="18" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                            <rect x="-20" y="12" width="40" height="10" rx="4" fill="{{ $cBack }}" stroke="#222222" stroke-width="1.8" />
+                            <ellipse cx="4" cy="7" rx="9" ry="5" fill="{{ $cFill }}" stroke="#333333" stroke-width="1.4" />
+                            @if(!empty($mc['label']))
+                                <text x="0" y="-1"
+                                      text-anchor="middle"
+                                      dominant-baseline="central"
+                                      fill="#ffffff"
+                                      font-size="14"
+                                      font-weight="800"
+                                      font-family="Tajawal, sans-serif">{{ $mc['label'] }}</text>
+                            @endif
+                        </g>
+                    @endforeach
+                </svg>
+            </div>
         </div>
     @endif
 
