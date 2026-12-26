@@ -96,66 +96,157 @@
             </div>
             @endif
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 0.5rem;">
-                @foreach($tables as $table)
-                    @php
-                        $isReserved = $table->eventBookings->isNotEmpty();
-                        $reservedFor = $isReserved ? $table->eventBookings->first()->customer_name : null;
-
-                        $borderColor = $selectedTable == $table->id ? 'var(--primary-color)' : 'var(--border-color)';
-                        
-                        if ($isReserved) {
-                            $bgColor = $selectedTable == $table->id ? 'rgba(244, 67, 54, 0.2)' : 'rgba(244, 67, 54, 0.05)';
-                            $borderColor = $selectedTable == $table->id ? 'var(--primary-color)' : 'var(--danger-color)';
-                        } else {
-                            $bgColor = $selectedTable == $table->id ? 'rgba(212, 175, 55, 0.12)' : 'transparent';
-                        }
-
-                        $statusDot = match($table->status) {
-                            'empty' => '#555',
-                            'customer_seated' => 'var(--warning-color)',
-                            'order_prep' => '#2196F3',
-                            'order_ready' => 'var(--success-color)',
-                            'delivered' => '#9e9e9e',
-                        };
-                        if ($isReserved && $table->status == 'empty') {
-                            $statusDot = 'var(--danger-color)';
-                        }
-
-                        $isOccupied = $table->status !== 'empty' && !$editingOrderId;
-                        $opacity = $isOccupied ? '0.5' : '1';
-                        $cursor = $isOccupied ? 'not-allowed' : 'pointer';
-                    @endphp
-                    <div wire:click="selectTable({{ $table->id }})" 
-                          style="border: 2px solid {{ $borderColor }}; 
-                                 padding: 0.5rem 0.2rem; border-radius: var(--radius-sm); text-align: center; cursor: {{ $cursor }}; opacity: {{ $opacity }};
-                                 background-color: {{ $bgColor }};
-                                 transition: all 0.15s ease; position: relative; min-height: 55px;
-                                 display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-                                 touch-action: manipulation; -webkit-tap-highlight-color: transparent;">
-                        <span style="position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: {{ $statusDot }};"></span>
-                        @if($isReserved)
-                            <span style="position: absolute; top: 2px; left: 4px; font-size: 0.7rem; color: var(--danger-color);" title="محجوزة"><i class="fa-solid fa-lock"></i></span>
-                        @endif
-                        <span style="font-size: clamp(1rem, 3vw, 1.3rem); font-weight: 800; line-height: 1;">{{ $table->number }}</span>
-                        @if($isReserved)
-                            <span style="font-size: 0.6rem; color: var(--danger-color); font-weight: bold; margin-top: -2px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ $reservedFor }}</span>
-                        @elseif($table->section)
-                            <span style="font-size: clamp(0.7rem, 2vw, 0.8rem); color: var(--text-secondary); margin-top: -2px;">{{ $table->section }}</span>
-                        @endif
-                        <span style="font-size: clamp(0.65rem, 2vw, 0.75rem); color: var(--text-secondary);"><i class="fa-solid fa-users"></i> {{ $table->capacity }}</span>
-                    </div>
-                @endforeach
-            </div>
             @if($selectedSection === null)
                 <div style="text-align: center; color: var(--warning-color); margin-top: 1.5rem; font-size: 1rem; font-weight: bold; border: 1px dashed var(--warning-color); padding: 1rem; border-radius: var(--radius-sm); background: rgba(255, 152, 0, 0.05);">
                     <i class="fa-solid fa-hand-point-up fa-bounce" style="font-size: 1.5rem; margin-bottom: 0.5rem; display: block;"></i>
                     يرجى تحديد الصالة أولاً من الأزرار العلوية لعرض الطاولات.
                 </div>
+            @elseif($mapLayout && (!empty($mapLayout['tables']) || !empty($mapLayout['chairs'])))
+                @php
+                    $omCw = $mapLayout['canvas']['width'] ?? 1800;
+                    $omCh = $mapLayout['canvas']['height'] ?? 1650;
+                    $omStage = $mapLayout['stage'] ?? ['label' => 'المسرح', 'x' => 450, 'y' => 110, 'width' => 900, 'height' => 110, 'rotation' => 0];
+                    $omTables = $mapLayout['tables'] ?? [];
+                    $omChairs = $mapLayout['chairs'] ?? [];
+                    $omLines = $mapLayout['lines'] ?? [];
+
+                    if ($tableSearch !== '') {
+                        $needle = mb_strtolower(trim($tableSearch));
+                        $omTables = array_values(array_filter($omTables, fn ($t) => str_contains(mb_strtolower((string)($t['label'] ?? '')), $needle)));
+                    }
+
+                    // Compute tight bounding box so the exact Admin design fits on mobile with ZERO horizontal scroll
+                    $minX = 1800; $maxX = 0; $minY = 1650; $maxY = 0;
+                    $stW = (float) ($omStage['width'] ?? 900);
+                    $stH = (float) ($omStage['height'] ?? 110);
+                    $stX = (float) ($omStage['x'] ?? 450);
+                    $stY = (float) ($omStage['y'] ?? 110);
+                    $minX = min($minX, $stX - 20);
+                    $maxX = max($maxX, $stX + $stW + 20);
+                    $minY = min($minY, $stY - 20);
+                    $maxY = max($maxY, $stY + $stH + 20);
+
+                    foreach ($omTables as $tItem) {
+                        $tx = (float) ($tItem['x'] ?? 0);
+                        $ty = (float) ($tItem['y'] ?? 0);
+                        $minX = min($minX, $tx - 55);
+                        $maxX = max($maxX, $tx + 55);
+                        $minY = min($minY, $ty - 55);
+                        $maxY = max($maxY, $ty + 55);
+                    }
+                    foreach ($omChairs as $cItem) {
+                        $cx = (float) ($cItem['x'] ?? 0);
+                        $cy = (float) ($cItem['y'] ?? 0);
+                        $minX = min($minX, $cx - 40);
+                        $maxX = max($maxX, $cx + 40);
+                        $minY = min($minY, $cy - 40);
+                        $maxY = max($maxY, $cy + 40);
+                    }
+                    if ($minX >= $maxX) { $minX = 0; $maxX = $omCw; }
+                    if ($minY >= $maxY) { $minY = 80; $maxY = $omCh; }
+                    $vbW = max(400, round($maxX - $minX));
+                    $vbH = max(350, round($maxY - $minY));
+
+                    $omSw = $stW;
+                    $omSh = $stH;
+                    $omSrot = $omStage['rotation'] ?? 0;
+                    $omScx = $stX + ($omSw / 2);
+                    $omScy = $stY + ($omSh / 2);
+                @endphp
+
+                <div style="background: #0b0b0b; border: 1px solid #222; border-radius: 12px; padding: 8px; width: 100%; overflow: hidden;">
+                    <svg viewBox="{{ round($minX) }} {{ round($minY) }} {{ $vbW }} {{ $vbH }}"
+                         style="width: 100%; max-width: 100%; height: auto; display: block; background: #0b0b0b;"
+                         xmlns="http://www.w3.org/2000/svg">
+                        {{-- Custom Thin Colored Lines --}}
+                        @foreach($omLines as $oln)
+                            <line x1="{{ $oln['x1'] ?? 0 }}" y1="{{ $oln['y1'] ?? 0 }}"
+                                  x2="{{ $oln['x2'] ?? 0 }}" y2="{{ $oln['y2'] ?? 0 }}"
+                                  stroke="{{ $oln['color'] ?? '#d4af37' }}"
+                                  stroke-width="{{ $oln['width'] ?? 2 }}"
+                                  stroke-linecap="round" />
+                        @endforeach
+
+                        {{-- Stage --}}
+                        <g transform="translate({{ $omScx }}, {{ $omScy }}) rotate({{ $omSrot }})">
+                            <rect x="{{ -$omSw / 2 }}" y="{{ -$omSh / 2 }}"
+                                  width="{{ $omSw }}" height="{{ $omSh }}"
+                                  rx="{{ min($omSw, $omSh) / 2 }}" fill="#ff6a00" />
+                            <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
+                                  fill="#ffffff" font-size="{{ max(18, min(46, round($omSh * 0.34))) }}"
+                                  font-weight="800" font-family="Tajawal, sans-serif">{{ $omStage['label'] ?? 'المسرح' }}</text>
+                        </g>
+
+                        {{-- Tables --}}
+                        @foreach($omTables as $omt)
+                            @php
+                                $omtId = $omt['table_id'] ?? null;
+                                $omtLabel = (string) ($omt['label'] ?? '');
+                                $isTblSelected = $omtId && ((int)$selectedTable === (int)$omtId);
+                                $isTblBooked = ($mapTableStatuses[$omt['id']] ?? 'available') === 'booked';
+                            @endphp
+                            <g wire:key="ord-map-t-{{ $omt['id'] }}"
+                               style="cursor: pointer;"
+                               @if($omtId) wire:click="selectTable({{ $omtId }})" @endif
+                               transform="translate({{ $omt['x'] ?? 0 }}, {{ $omt['y'] ?? 0 }})">
+                                <circle cx="0" cy="0" r="36"
+                                        fill="{{ $isTblBooked ? '#b71c1c' : '#cca229' }}"
+                                        stroke="{{ $isTblSelected ? '#00ff3c' : ($isTblBooked ? '#ff5252' : 'none') }}"
+                                        stroke-width="{{ $isTblSelected ? '5' : ($isTblBooked ? '3' : '0') }}" />
+                                @if($omtLabel !== '')
+                                    <text x="0" y="1" text-anchor="middle" dominant-baseline="central"
+                                          fill="#ffffff" font-size="24" font-weight="800"
+                                          font-family="Tajawal, sans-serif">{{ $omtLabel }}</text>
+                                @endif
+                            </g>
+                        @endforeach
+
+                        {{-- Chairs --}}
+                        @foreach($omChairs as $omc)
+                            @php
+                                $omcSt = $mapChairStatuses[$omc['id']] ?? 'available';
+                                $omcCid = $omc['chair_id'] ?? 0;
+                                $omcTid = $omc['table_id'] ?? 0;
+                                $omcLbl = addslashes((string) ($omc['label'] ?? ''));
+                                $isChairSel = $omcCid && ((int)$selectedChair === (int)$omcCid);
+
+                                if ($isChairSel) {
+                                    $cFill = '#d4af37';
+                                    $cBack = '#b38b1d';
+                                    $cTxt = '#000000';
+                                } elseif ($omcSt !== 'available') {
+                                    $cFill = '#e53935';
+                                    $cBack = '#c62828';
+                                    $cTxt = '#ffffff';
+                                } else {
+                                    $cFill = '#00c853';
+                                    $cBack = '#00a844';
+                                    $cTxt = '#ffffff';
+                                }
+                            @endphp
+                            <g wire:key="ord-map-c-{{ $omc['id'] }}"
+                               style="cursor: pointer;"
+                               wire:click="selectMapChair({{ $omcCid }}, {{ $omcTid }}, '{{ $omcLbl }}')"
+                               transform="translate({{ $omc['x'] ?? 0 }}, {{ $omc['y'] ?? 0 }}) rotate({{ $omc['rotation'] ?? 0 }})">
+                                <rect x="-24" y="-22" width="48" height="42" rx="7" fill="{{ $cFill }}" stroke="{{ $isChairSel ? '#ffffff' : '#222222' }}" stroke-width="{{ $isChairSel ? '3' : '2' }}" />
+                                <rect x="-26" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                                <rect x="18" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                                <rect x="-20" y="12" width="40" height="10" rx="4" fill="{{ $cBack }}" stroke="#222222" stroke-width="1.8" />
+                                <ellipse cx="4" cy="7" rx="9" ry="5" fill="{{ $cFill }}" stroke="#333333" stroke-width="1.4" />
+                                @if(!empty($omc['label']))
+                                    <text x="0" y="-1" text-anchor="middle" dominant-baseline="central"
+                                          fill="{{ $cTxt }}" font-size="14" font-weight="800"
+                                          font-family="Tajawal, sans-serif">{{ $omc['label'] }}</text>
+                                @endif
+                            </g>
+                        @endforeach
+                    </svg>
+                </div>
             @elseif($tables->isEmpty())
                 <div style="text-align: center; color: var(--text-secondary); margin-top: 1rem; font-size: 0.9rem;">لا توجد طاولات في هذا القسم حالياً.</div>
             @endif
             @error('selectedTable') <span style="color: var(--danger-color); display: block; margin-top: 8px; font-size: 0.9rem; text-align: center; font-weight: bold;">{{ $message }}</span> @enderror
+            @error('selectedChair') <span style="color: var(--danger-color); display: block; margin-top: 8px; font-size: 0.9rem; text-align: center; font-weight: bold;">{{ $message }}</span> @enderror
         </div>
 
         <!-- Order Details or Chair Selection -->

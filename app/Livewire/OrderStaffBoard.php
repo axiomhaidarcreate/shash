@@ -109,6 +109,39 @@ class OrderStaffBoard extends Component
         $this->selectedChair = $chairId;
     }
 
+    public function selectMapChair($chairId = null, $tableId = null, string $label = '')
+    {
+        if ((!$tableId || !$chairId) && $label !== '' && str_contains($label, '-')) {
+            [$tNum, $cNum] = explode('-', $label, 2);
+            if (!$tableId && $this->selectedSection) {
+                $tbl = Table::where('section', $this->selectedSection)->where('number', trim($tNum))->first()
+                    ?? Table::where('number', trim($tNum))->first();
+                if ($tbl) $tableId = $tbl->id;
+            }
+            if (!$chairId && $tableId) {
+                $ch = \App\Models\Chair::where('table_id', $tableId)->where('number', trim($cNum))->first();
+                if ($ch) $chairId = $ch->id;
+            }
+        }
+
+        if (!$tableId || !$chairId) {
+            $this->addError('selectedChair', 'تعذر تحديد الكرسي، يرجى اختيار الطاولة أولاً.');
+            return;
+        }
+
+        $chair = \App\Models\Chair::find($chairId);
+        if ($chair && $chair->status !== 'empty' && !$this->editingOrderId) {
+            $this->addError('selectedChair', 'هذا الكرسي (' . ($label ?: $chair->number) . ') مشغول حالياً.');
+            return;
+        }
+
+        if ((int)$this->selectedTable !== (int)$tableId) {
+            $this->selectTable($tableId);
+        }
+        $this->resetValidation('selectedChair');
+        $this->selectedChair = (int)$chairId;
+    }
+
     public function backToChairs()
     {
         $this->selectedChair = null;
@@ -863,9 +896,25 @@ class OrderStaffBoard extends Component
         $sections = Section::orderBy('name')->get();
         $categoryImages = Category::whereNotNull('image')->pluck('image', 'name')->toArray();
 
+        $mapLayout = null;
+        $mapChairStatuses = [];
+        $mapTableStatuses = [];
+        if ($this->selectedSection !== null) {
+            $mapLayout = \App\Services\TableMapService::getLayout($this->selectedSection);
+            $statusData = \App\Services\TableMapService::computeStatusesAndCounts(
+                $mapLayout,
+                now()->toDateString()
+            );
+            $mapChairStatuses = $statusData['chairStatuses'];
+            $mapTableStatuses = $statusData['tableStatuses'] ?? [];
+        }
+
         return view('livewire.order-staff-board', [
-            'tables'         => $tables,
-            'products'       => $products,
+            'tables'           => $tables,
+            'mapLayout'        => $mapLayout,
+            'mapChairStatuses' => $mapChairStatuses,
+            'mapTableStatuses' => $mapTableStatuses,
+            'products'         => $products,
             'productGrams'   => $productGrams,
             'recentOrders'   => $recentOrders,
             'delayedOrders'  => $delayedOrders,
