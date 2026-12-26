@@ -208,6 +208,47 @@
 
     {{-- ==================== TAB 1: TABLES & CHAIRS ==================== --}}
     @if($activeTab === 'tables')
+        {{-- Top Notifications: Pending Customer Bookings for Approval --}}
+        @if($canManageBookings && $pendingCustomerBookings->isNotEmpty())
+            <div class="card no-print" style="margin-bottom: 1.25rem; border: 2px solid #ff9800; background: rgba(255,152,0,0.06); border-radius: 16px; padding: 1rem 1.2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                    <h3 style="margin: 0; color: #ffb74d; font-size: 1.08rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-bell fa-shake"></i>
+                        إشعارات وحجوزات العملاء بانتظار الموافقة
+                        <span style="background: #ff9800; color: #000; border-radius: 20px; padding: 2px 10px; font-size: 0.85rem; font-weight: 900;">{{ $pendingCustomerBookings->count() }}</span>
+                    </h3>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px;">
+                    @foreach($pendingCustomerBookings as $pb)
+                        <div style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,152,0,0.35); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;" wire:key="pending-notif-{{ $pb->id }}">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                <strong style="color: #fff; font-size: 0.95rem;">{{ $pb->customer_name }}</strong>
+                                <span dir="ltr" style="color: #d4af37; font-size: 0.82rem; font-weight: 700;">{{ $pb->customer_phone }}</span>
+                            </div>
+                            <div style="font-size: 0.82rem; color: #ccc; display: flex; flex-wrap: wrap; gap: 8px;">
+                                <span><i class="fa-solid fa-chair" style="color: #69f0ae;"></i> طاولة {{ $pb->table_number ?: ($pb->table?->number ?? '-') }} / كرسي {{ $pb->chair_number ?: '-' }}</span>
+                                <span><i class="fa-regular fa-calendar" style="color: #64b5f6;"></i> {{ $pb->booking_date ?: ($pb->event?->event_date ?? '-') }}</span>
+                                @if($pb->event)
+                                    <span><i class="fa-solid fa-music" style="color: #ce93d8;"></i> {{ $pb->event->title }}</span>
+                                @endif
+                            </div>
+                            @if($pb->admin_notes)
+                                <div style="font-size: 0.78rem; color: #81c784; background: rgba(76,175,80,0.1); padding: 4px 8px; border-radius: 6px;">{{ $pb->admin_notes }}</div>
+                            @endif
+                            <div style="display: flex; gap: 6px; margin-top: 4px;">
+                                <button type="button" wire:click="approveBooking({{ $pb->id }})" class="btn btn-sm" style="flex: 1; background: #2e7d32; color: #fff; border: none; font-weight: 800;">
+                                    <i class="fa-solid fa-check"></i> موافقة
+                                </button>
+                                <button type="button" wire:click="rejectBooking({{ $pb->id }})" wire:confirm="رفض هذا الحجز وتحرير الكرسي؟" class="btn btn-sm" style="flex: 1; background: #c62828; color: #fff; border: none; font-weight: 800;">
+                                    <i class="fa-solid fa-xmark"></i> رفض
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         {{-- Quick Stats --}}
         <div class="tc-stat-grid no-print">
             <div class="tc-stat-card">
@@ -288,11 +329,9 @@
             </div>
 
             {{-- Legend --}}
-            <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 0.8rem;">
-                <span style="color: #81c784;"><i class="fa-solid fa-square"></i> كرسي متاح (اضغط للحجز)</span>
-                <span style="color: #ffcc80;"><i class="fa-solid fa-square"></i> محجوز (غير محول للاستقبال)</span>
-                <span style="color: #90caf9;"><i class="fa-solid fa-square"></i> محول للاستقبال (بانتظار الموافقة)</span>
-                <span style="color: #ffe082;"><i class="fa-solid fa-square"></i> معتمد من الاستقبال</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 0.85rem; font-weight: 700;">
+                <span style="color: #00c853;"><i class="fa-solid fa-square"></i> كرسي متاح / فاضي (اضغط للحجز)</span>
+                <span style="color: #e53935;"><i class="fa-solid fa-square"></i> كرسي مشغول / محجوز (اضغط لعرض الاسم أو التعديل والحذف)</span>
             </div>
         </div>
 
@@ -347,8 +386,9 @@
                                 }
                             }
                         @endphp
-                        <g style="cursor: pointer;"
-                           @if($mtId) wire:click="openBookModal({{ $mtId }})" @endif
+                        <g wire:key="tc-map-t-{{ $mt['id'] }}"
+                           style="cursor: pointer;"
+                           wire:click="openBookModal({{ $mtId ?? 0 }}, 0, '{{ addslashes($mtLabel) }}')"
                            transform="translate({{ $mt['x'] ?? 0 }}, {{ $mt['y'] ?? 0 }})">
                             <circle cx="0" cy="0" r="36"
                                     fill="{{ $mtHasBooked ? '#b71c1c' : '#cca229' }}"
@@ -371,27 +411,26 @@
                         @php
                             $cst = $mapChairStatuses[$mc['id']] ?? 'available';
                             $cBookingId = $mapChairBookingIds[$mc['id']] ?? null;
-                            $mcTableId = $mc['table_id'] ?? null;
-                            $mcChairId = $mc['chair_id'] ?? null;
-                            if ($cst === 'approved') {
+                            $cGuestName = $mapChairGuestNames[$mc['id']] ?? '';
+                            $mcTableId = $mc['table_id'] ?? 0;
+                            $mcChairId = $mc['chair_id'] ?? 0;
+                            $mcLabelJs = addslashes((string) ($mc['label'] ?? ''));
+                            if ($cst !== 'available') {
                                 $cFill = '#e53935';
                                 $cBack = '#c62828';
-                            } elseif ($cst === 'transferred') {
-                                $cFill = '#1e88e5';
-                                $cBack = '#1565c0';
-                            } elseif ($cst === 'local') {
-                                $cFill = '#fb8c00';
-                                $cBack = '#ef6c00';
                             } else {
                                 $cFill = '#00c853';
                                 $cBack = '#00a844';
                             }
                         @endphp
-                        <g style="cursor: pointer;"
+                        <g wire:key="tc-map-c-{{ $mc['id'] }}"
+                           style="cursor: pointer;"
                            @if($cBookingId)
                                wire:click="openDetailModal({{ $cBookingId }})"
-                           @elseif($mcTableId && $mcChairId)
-                               wire:click="openBookModal({{ $mcTableId }}, {{ $mcChairId }})"
+                           @elseif($cst !== 'available')
+                               wire:click="openOccupiedPopup('{{ $mcLabelJs }}', '{{ addslashes($cGuestName) }}')"
+                           @else
+                               wire:click="openBookModal({{ $mcTableId }}, {{ $mcChairId }}, '{{ $mcLabelJs }}')"
                            @endif
                            transform="translate({{ $mc['x'] ?? 0 }}, {{ $mc['y'] ?? 0 }}) rotate({{ $mc['rotation'] ?? 0 }})">
                             <rect x="-24" y="-22" width="48" height="42" rx="7" fill="{{ $cFill }}" stroke="#222222" stroke-width="2" />
@@ -413,6 +452,77 @@
                 </svg>
             </div>
         </div>
+
+        {{-- Bottom Bookings List (Visible ONLY to Admin & Reception Staff) --}}
+        @if($isAdminOrReception)
+            <div class="card" style="margin-top: 1.5rem; border-radius: 16px; border: 1px solid rgba(212,175,55,0.35);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.1rem; font-weight: 800;">
+                        <i class="fa-solid fa-list-ul"></i> قائمة الحجوزات ({{ $filterDate ?: 'كل التواريخ' }})
+                    </h3>
+                    <span class="badge badge-active">الإجمالي: {{ $bookings->count() }}</span>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>اسم العميل</th>
+                                <th>رقم الجوال</th>
+                                <th>رقم الطاولة / الكرسي</th>
+                                <th>تاريخ الحجز</th>
+                                <th>اسم الحفلة</th>
+                                <th>الحالة</th>
+                                <th class="no-print">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($bookings as $bk)
+                                <tr wire:key="bk-row-{{ $bk->id }}">
+                                    <td>{{ $loop->iteration }}</td>
+                                    <td style="font-weight: 800; color: #fff;">{{ $bk->customer_name }}</td>
+                                    <td dir="ltr" style="text-align: right;">{{ $bk->customer_phone }}</td>
+                                    <td>
+                                        <span style="color: #d4af37; font-weight: 800;">طاولة {{ $bk->table_number ?: ($bk->table?->number ?? '-') }}</span>
+                                        @if($bk->chair_number)
+                                            <span style="color: #aaa;">/ كرسي {{ $bk->chair_number }}</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $bk->booking_date ?: ($bk->event?->event_date ?? '-') }}</td>
+                                    <td>{{ $bk->event?->title ?? 'حجز مباشر (بدون حفلة)' }}</td>
+                                    <td>
+                                        @if($bk->status === 'approved')
+                                            <span class="badge badge-ready">معتمد</span>
+                                        @else
+                                            <span class="badge badge-pending">بانتظار الموافقة</span>
+                                        @endif
+                                    </td>
+                                    <td class="no-print">
+                                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                            @if($bk->status === 'pending')
+                                                <button type="button" wire:click="approveBooking({{ $bk->id }})" class="btn btn-sm" style="background: #2e7d32; color: #fff; border: none;" title="موافقة">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            @endif
+                                            <button type="button" wire:click="openEditBooking({{ $bk->id }})" class="btn btn-sm btn-warning" title="تعديل">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </button>
+                                            <button type="button" wire:click="cancelBooking({{ $bk->id }})" wire:confirm="هل أنت متأكد من حذف هذا الحجز وتحرير الكرسي؟" class="btn btn-sm btn-danger" title="حذف">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="text-align: center; padding: 1.5rem; color: #888;">لا توجد حجوزات مسجلة لهذا التاريخ / الحفلة</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     @endif
 
     {{-- ==================== TAB 2: CUSTOMERS, PACKAGES, ADS, REMINDERS ==================== --}}
@@ -786,6 +896,22 @@
         </div>
     @endif
 
+    @if($isOccupiedPopupOpen)
+        <div class="tc-modal-backdrop">
+            <div class="tc-modal-box" style="max-width: 400px; text-align: center;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+                    <h3 style="margin: 0; color: #ef5350;"><i class="fa-solid fa-chair"></i> كرسي محجوز ({{ $occupiedPopupLabel }})</h3>
+                    <button type="button" wire:click="$set('isOccupiedPopupOpen', false)" style="background: none; border: none; color: #999; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+                <div style="font-size: 1.05rem; margin-bottom: 1.25rem; color: #fff;">
+                    <div style="color: #aaa; font-size: 0.85rem; margin-bottom: 6px;">الحجز باسم:</div>
+                    <strong style="color: #d4af37; font-size: 1.25rem;">{{ $occupiedPopupGuestName }}</strong>
+                </div>
+                <button type="button" wire:click="$set('isOccupiedPopupOpen', false)" class="btn btn-outline" style="width: 100%;">إغلاق</button>
+            </div>
+        </div>
+    @endif
+
     {{-- 2. BOOKING DETAIL & TRANSFER MODAL --}}
     @if($isDetailModalOpen && $detailBooking)
         <div class="tc-modal-backdrop">
@@ -816,7 +942,13 @@
                     @endif
                 </div>
 
+                @if($canManageBookings)
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    @if($detailBooking->status === 'pending')
+                        <button type="button" wire:click="approveBooking({{ $detailBooking->id }})" class="btn" style="flex: 1; background: linear-gradient(135deg, #2e7d32, #1b5e20); color: #fff; font-weight: 800; border: none;">
+                            <i class="fa-solid fa-check"></i> موافقة
+                        </button>
+                    @endif
                     @if(!$detailBooking->transferred_to_reception)
                         <button type="button" wire:click="transferToReception({{ $detailBooking->id }})" class="btn" style="flex: 1; background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
                             <i class="fa-solid fa-paper-plane"></i> تحويل لموظف الاستقبال
@@ -826,9 +958,10 @@
                         <i class="fa-solid fa-pen"></i> تعديل
                     </button>
                     <button type="button" wire:click="cancelBooking({{ $detailBooking->id }})" wire:confirm="هل تريد إلغاء هذا الحجز وتحرير الكرسي؟" class="btn" style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.4);">
-                        <i class="fa-solid fa-trash"></i> إلغاء الحجز
+                        <i class="fa-solid fa-trash"></i> حذف الحجز
                     </button>
                 </div>
+                @endif
             </div>
         </div>
     @endif

@@ -171,20 +171,48 @@ class TablesAndCustomersManager extends Component
         }
     }
 
-    public function openBookModal($tableId = '', $chairId = '')
+    public function openBookModal($tableId = '', $chairId = '', $label = '')
     {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff', 'order_staff'])) {
+            return;
+        }
+
         $this->resetBookingForm();
+
+        if ((!$tableId || !$chairId) && $label !== '') {
+            if (str_contains($label, '-')) {
+                [$tNum, $cNum] = explode('-', $label, 2);
+                if (!$tableId) {
+                    $tbl = Table::where('section', $this->mapSection)->where('number', trim($tNum))->first()
+                        ?? Table::where('number', trim($tNum))->first();
+                    if ($tbl) $tableId = $tbl->id;
+                }
+                if (!$chairId && $tableId) {
+                    $ch = Chair::where('table_id', $tableId)->where('number', trim($cNum))->first();
+                    if ($ch) $chairId = $ch->id;
+                }
+            } elseif (!$tableId) {
+                $tbl = Table::where('section', $this->mapSection)->where('number', trim($label))->first()
+                    ?? Table::where('number', trim($label))->first();
+                if ($tbl) $tableId = $tbl->id;
+            }
+        }
+
         $this->bookingTableId = $tableId ? (string)$tableId : '';
         if ($chairId) {
             $this->bookingChairIds = [(string)$chairId];
         }
         $this->bookingDate = $this->filterDate ?: now()->format('Y-m-d');
-        $this->bookingEventId = $this->filterEventId ?: '';
+        $this->bookingEventId = ($this->filterEventId && $this->filterEventId !== 'none') ? $this->filterEventId : '';
         $this->isBookingModalOpen = true;
     }
 
     public function openEditBooking($bookingId)
     {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
+            $this->dispatch('notify', ['message' => 'صلاحية التعديل متاحة للإدارة والاستقبال فقط.', 'type' => 'error']);
+            return;
+        }
         $booking = EventBooking::find($bookingId);
         if (!$booking) return;
 
@@ -332,6 +360,17 @@ class TablesAndCustomersManager extends Component
         $this->dispatch('notify', ['message' => $msg, 'type' => 'success']);
     }
 
+    public $occupiedPopupLabel = '';
+    public $occupiedPopupGuestName = '';
+    public $isOccupiedPopupOpen = false;
+
+    public function openOccupiedPopup(string $label, string $guestName): void
+    {
+        $this->occupiedPopupLabel = $label;
+        $this->occupiedPopupGuestName = $guestName ?: 'كرسي مشغول';
+        $this->isOccupiedPopupOpen = true;
+    }
+
     public function openDetailModal($bookingId)
     {
         $this->detailBooking = EventBooking::with(['event', 'customer', 'table'])->find($bookingId);
@@ -377,10 +416,59 @@ class TablesAndCustomersManager extends Component
         $this->dispatch('notify', ['message' => "تم تحويل {$count} حجز من الطاولة إلى موظف الاستقبال!", 'type' => 'success']);
     }
 
-    public function cancelBooking($bookingId)
+    public function approveBooking($bookingId)
     {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
+            $this->dispatch('notify', ['message' => 'لا تملك صلاحية الموافقة على الحجوزات.', 'type' => 'error']);
+            return;
+        }
         $booking = EventBooking::find($bookingId);
         if ($booking) {
+            $booking->update([
+                'status' => 'approved',
+                'transferred_to_reception' => true,
+            ]);
+            if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
+                $this->detailBooking = $booking->fresh(['event', 'customer', 'table']);
+            }
+            $this->dispatch('notify', ['message' => 'تمت الموافقة على الحجز بنجاح!', 'type' => 'success']);
+        }
+    }
+
+    public function rejectBooking($bookingId)
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
+            $this->dispatch('notify', ['message' => 'لا تملك صلاحية رفض الحجوزات.', 'type' => 'error']);
+            return;
+        }
+        $booking = EventBooking::find($bookingId);
+        if ($booking) {
+            $booking->update(['status' => 'rejected']);
+            if ($booking->chair_id) {
+                Chair::where('id', $booking->chair_id)->update(['status' => 'empty']);
+            }
+            if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
+                $this->isDetailModalOpen = false;
+                $this->detailBooking = null;
+            }
+            $this->dispatch('notify', ['message' => 'تم رفض الحجز وتحرير الكرسي.', 'type' => 'info']);
+        }
+    }
+
+    public function cancelBooking($bookingId)
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
+            $this->dispatch('notify', ['message' => 'لا تملك صلاحية حذف الحجوزات.', 'type' => 'error']);
+            return;
+        }
+        $booking = EventBooking::find($bookingId);
+        if ($booking) {
+            if ($booking->chair_id) {
+                Chair::where('id', $booking->chair_id)->update(['status' => 'empty']);
+            }
+            if ($booking->table_id && !Chair::where('table_id', $booking->table_id)->where('status', '!=', 'empty')->exists()) {
+                Table::where('id', $booking->table_id)->update(['status' => 'empty']);
+            }
             $booking->delete();
             $this->isDetailModalOpen = false;
             $this->detailBooking = null;
@@ -678,14 +766,28 @@ class TablesAndCustomersManager extends Component
 
     // ==================== HELPER QUERIES ====================
 
+    public function updatedFilterEventId($value)
+    {
+        if ($value && $value !== 'none') {
+            $ev = Event::find($value);
+            if ($ev && $ev->event_date) {
+                $this->filterDate = Carbon::parse($ev->event_date)->format('Y-m-d');
+            }
+        }
+    }
+
     private function scopedBookingsQuery()
     {
         $q = EventBooking::with(['event', 'customer', 'table'])->where('status', '!=', 'rejected');
 
         if ($this->filterDate) {
-            $q->where(function ($sub) {
-                $sub->whereDate('booking_date', $this->filterDate)
-                    ->orWhereHas('event', fn($eq) => $eq->whereDate('event_date', $this->filterDate));
+            $d = $this->filterDate;
+            $q->where(function ($sub) use ($d) {
+                $sub->whereDate('booking_date', $d)
+                    ->orWhere(function ($sub2) use ($d) {
+                        $sub2->whereNull('booking_date')
+                             ->whereHas('event', fn($eq) => $eq->whereDate('event_date', $d));
+                    });
             });
         }
 
@@ -826,6 +928,18 @@ class TablesAndCustomersManager extends Component
         }
         $mapLayout = \App\Services\TableMapService::getLayout($this->mapSection);
 
+        $isToday = ($this->filterDate === now()->toDateString());
+        $occupiedChairIds = $isToday
+            ? Chair::where('status', '!=', 'empty')->pluck('id')->flip()->toArray()
+            : [];
+        $activeOrdersByChair = $isToday
+            ? \App\Models\Order::whereIn('status', ['pending', 'prep', 'ready'])
+                ->whereNotNull('chair_id')
+                ->orderByDesc('id')
+                ->get()
+                ->keyBy('chair_id')
+            : collect();
+
         $bookingsByTableChairKey = [];
         foreach ($bookings as $b) {
             if ($b->table_number && $b->chair_number) {
@@ -835,12 +949,14 @@ class TablesAndCustomersManager extends Component
 
         $mapChairStatuses = [];
         $mapChairBookingIds = [];
+        $mapChairGuestNames = [];
         foreach ($mapLayout['chairs'] ?? [] as $mc) {
             $cid = isset($mc['chair_id']) ? (int) $mc['chair_id'] : null;
             $lbl = (string) ($mc['label'] ?? '');
             $b = ($cid ? $bookingsByChair->get($cid) : null) ?? ($lbl !== '' ? ($bookingsByTableChairKey[$lbl] ?? null) : null);
             if ($b) {
                 $mapChairBookingIds[$mc['id']] = $b->id;
+                $mapChairGuestNames[$mc['id']] = $b->customer_name;
                 if ($b->status === 'approved') {
                     $mapChairStatuses[$mc['id']] = 'approved';
                 } elseif ($b->transferred_to_reception) {
@@ -848,10 +964,24 @@ class TablesAndCustomersManager extends Component
                 } else {
                     $mapChairStatuses[$mc['id']] = 'local';
                 }
+            } elseif ($cid && isset($occupiedChairIds[$cid])) {
+                $ord = $activeOrdersByChair->get($cid);
+                $mapChairStatuses[$mc['id']] = 'approved';
+                $mapChairGuestNames[$mc['id']] = $ord?->guest_name ?: 'كرسي مشغول بالصالة';
             } else {
                 $mapChairStatuses[$mc['id']] = 'available';
             }
         }
+
+        $pendingCustomerBookings = EventBooking::with(['event', 'table'])
+            ->where('status', 'pending')
+            ->orderByDesc('created_at')
+            ->limit(25)
+            ->get();
+
+        $user = Auth::user();
+        $isAdminOrReception = $user && $user->hasAnyRole(['admin', 'reception_staff']);
+        $canManageBookings = $user && $user->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff']);
 
         return view('livewire.admin.tables-and-customers-manager', [
             'events' => $events,
@@ -859,12 +989,17 @@ class TablesAndCustomersManager extends Component
             'loyaltyOffers' => $loyaltyOffers,
             'tables' => $tables,
             'filteredTables' => $filteredTables,
+            'bookings' => $bookings,
             'bookingsByChair' => $bookingsByChair,
+            'pendingCustomerBookings' => $pendingCustomerBookings,
+            'isAdminOrReception' => $isAdminOrReception,
+            'canManageBookings' => $canManageBookings,
             'mapSections' => $mapSections,
             'mapSection' => $this->mapSection,
             'mapLayout' => $mapLayout,
             'mapChairStatuses' => $mapChairStatuses,
             'mapChairBookingIds' => $mapChairBookingIds,
+            'mapChairGuestNames' => $mapChairGuestNames,
             'modalChairs' => $modalChairs,
             'totalTablesCount' => $totalTablesCount,
             'totalChairsCount' => $totalChairsCount,

@@ -303,7 +303,7 @@ class TableMapPublic extends Component
             'table_number' => $this->bookingTableNumber,
             'chair_id' => $this->bookingChairId,
             'chair_number' => $this->bookingChairNumber,
-            'status' => 'approved',
+            'status' => 'pending',
             'transferred_to_reception' => true,
             'transferred_at' => now(),
             'admin_notes' => $combinedNotes,

@@ -62,37 +62,42 @@
             line-height: 1.3;
         }
         .map-action-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(120px, 148px));
-            gap: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
         }
         .map-btn-add {
-            background: #00ff3c;
+            background: #00e676;
             color: #050505;
             border: none;
+            border-radius: 8px;
             font-family: 'Tajawal', sans-serif;
             font-weight: 800;
-            font-size: 1.02rem;
-            padding: 7px 12px;
+            font-size: 0.92rem;
+            padding: 7px 14px;
             cursor: pointer;
             transition: transform 0.15s ease, filter 0.15s ease;
             text-align: center;
+            white-space: nowrap;
         }
         .map-btn-add:hover {
             filter: brightness(0.92);
             transform: translateY(-1px);
         }
         .map-btn-del {
-            background: #c2185b;
+            background: #d81b60;
             color: #ffffff;
             border: none;
+            border-radius: 8px;
             font-family: 'Tajawal', sans-serif;
             font-weight: 800;
-            font-size: 1.02rem;
-            padding: 7px 12px;
+            font-size: 0.92rem;
+            padding: 7px 14px;
             cursor: pointer;
             transition: transform 0.15s ease, box-shadow 0.15s ease;
             text-align: center;
+            white-space: nowrap;
         }
         .map-btn-del:hover {
             filter: brightness(1.08);
@@ -162,38 +167,6 @@
         }
     </style>
 
-    {{-- Live Counters Header (Available & Booked Tables & Chairs) --}}
-    <div class="map-stats-bar">
-        <div class="map-stat-card" style="border-color: rgba(0,200,83,0.45);">
-            <div>
-                <div class="map-stat-label">الطاولات المتاحة</div>
-                <div class="map-stat-val" style="color: #69f0ae;">{{ $counts['available_tables'] ?? 0 }}</div>
-            </div>
-            <i class="fa-solid fa-circle-check" style="font-size: 1.5rem; color: #69f0ae;"></i>
-        </div>
-        <div class="map-stat-card" style="border-color: rgba(0,200,83,0.45);">
-            <div>
-                <div class="map-stat-label">الكراسي المتاحة</div>
-                <div class="map-stat-val" style="color: #69f0ae;">{{ $counts['available_chairs'] ?? 0 }}</div>
-            </div>
-            <i class="fa-solid fa-chair" style="font-size: 1.5rem; color: #69f0ae;"></i>
-        </div>
-        <div class="map-stat-card" style="border-color: rgba(244,67,54,0.45);">
-            <div>
-                <div class="map-stat-label">الطاولات المحجوزة</div>
-                <div class="map-stat-val" style="color: #ef5350;">{{ $counts['booked_tables'] ?? 0 }}</div>
-            </div>
-            <i class="fa-solid fa-lock" style="font-size: 1.5rem; color: #ef5350;"></i>
-        </div>
-        <div class="map-stat-card" style="border-color: rgba(244,67,54,0.45);">
-            <div>
-                <div class="map-stat-label">الكراسي المحجوزة</div>
-                <div class="map-stat-val" style="color: #ef5350;">{{ $counts['booked_chairs'] ?? 0 }}</div>
-            </div>
-            <i class="fa-solid fa-user-check" style="font-size: 1.5rem; color: #ef5350;"></i>
-        </div>
-    </div>
-
     @if(session()->has('success'))
         <div style="background: rgba(76,175,80,0.12); border: 1px solid #4CAF50; color: #81c784; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 12px; font-weight: 700;">
             <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
@@ -238,9 +211,6 @@
                 <button type="button" onclick="copyReceptionInlineUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1px solid rgba(33,150,243,0.5); font-weight: 800;">
                     <i class="fa-solid fa-copy"></i> نسخ الرابط
                 </button>
-                <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; text-decoration: none;">
-                    <i class="fa-solid fa-up-right-from-square"></i> فتح صفحة العملاء
-                </a>
             </div>
         </div>
     @endif
@@ -283,16 +253,10 @@
                     <input type="checkbox" id="admin-layout-only-toggle" style="accent-color: #d4af37;">
                     ترتيب الخريطة فقط (بدون فتح الحجز)
                 </label>
-                <button type="button" onclick="openTableMapQrModal()" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
-                    <i class="fa-solid fa-qrcode"></i> باركود ورابط العملاء
-                </button>
                 <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
                     <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
                 </button>
-                <a href="{{ $publicUrl }}" target="_blank" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: #d4af37; border: 1px solid rgba(212,175,55,0.5);">
-                    <i class="fa-solid fa-up-right-from-square"></i> معاينة الرابط المستقل
-                </a>
-                <button type="button" wire:click="syncFromDatabase('صالة الحفلات')" wire:confirm="سيتم إعادة ترتيب جميع طاولات صالة الحفلات وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
+                <button type="button" wire:click="syncFromDatabase()" wire:confirm="سيتم إعادة ترتيب جميع طاولات هذه الصالة وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
                     <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
                 </button>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
