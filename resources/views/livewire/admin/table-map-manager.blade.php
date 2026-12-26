@@ -236,6 +236,9 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="applyDefaultMapLayout()" class="btn btn-sm" style="background: rgba(212,175,55,0.18); color: #d4af37; border: 1px solid rgba(212,175,55,0.5); font-weight: 800;">
+                    <i class="fa-solid fa-table-cells"></i> الوضع الافتراضي لترتيب الطاولات
+                </button>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ
                 </button>
@@ -518,6 +521,20 @@
                 setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...', '#ffb74d');
                 @this.call('saveLayout', mapData).then(() => {
                     setStatus('<i class="fa-solid fa-circle-check"></i> تم الحفظ بنجاح', '#81c784');
+                });
+            };
+
+            window.applyDefaultMapLayout = function () {
+                clearTimeout(saveTimeout);
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري تطبيق الترتيب الافتراضي...', '#ffb74d');
+                @this.call('resetToDefault').then((freshLayout) => {
+                    if (freshLayout && freshLayout.tables && freshLayout.chairs) {
+                        mapData = freshLayout;
+                        selected = null;
+                        setDeleteMode(null);
+                        renderMap();
+                        setStatus('<i class="fa-solid fa-circle-check"></i> تم تطبيق الترتيب الافتراضي', '#81c784');
+                    }
                 });
             };
 
@@ -1301,7 +1318,10 @@
                 }
             };
 
-            document.addEventListener('livewire:init', () => {
+            function registerLivewireMapHooks() {
+                if (window.__mapHooksRegistered || typeof Livewire === 'undefined') return;
+                window.__mapHooksRegistered = true;
+
                 Livewire.on('map-reset', (event) => {
                     if (event && event.layout) {
                         mapData = event.layout;
@@ -1334,7 +1354,13 @@
                         } catch (e) {}
                     }
                 });
-            });
+            }
+
+            if (typeof Livewire !== 'undefined') {
+                registerLivewireMapHooks();
+            } else {
+                document.addEventListener('livewire:init', registerLivewireMapHooks);
+            }
 
             // Render inline QR for Reception if present
             function renderReceptionInlineQr() {

@@ -198,9 +198,10 @@ class TableMapManager extends Component
         );
     }
 
-    public function resetToDefault(): void
+    public function resetToDefault(): array
     {
         $this->syncFromDatabase($this->activeSection);
+        return $this->layout;
     }
 
     public function updatedBookingCustomerPhone($value): void

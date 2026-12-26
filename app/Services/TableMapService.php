@@ -134,9 +134,9 @@ class TableMapService
 
     public static function defaultCanvas(int $tableCount = 50): array
     {
-        $cols = 7;
+        $cols = 5;
         $rows = max(4, (int) ceil($tableCount / $cols));
-        $height = max(1450, 320 + ($rows * 195) + 80);
+        $height = max(1450, 330 + ($rows * 220) + 120);
 
         return [
             'width' => 1800,
@@ -184,20 +184,20 @@ class TableMapService
             ];
         }
 
-        $cols = 7;
-        $startX = 180;
-        $colSpacing = 240;
+        $cols = 5;
+        $colXs = [320, 590, 850, 1110, 1460];
         $startY = 330;
-        $rowSpacing = 195;
+        $rowSpacing = 220;
 
         $tables = [];
         $chairs = [];
 
         foreach ($dbTables as $index => $table) {
             $row = intdiv($index, $cols);
-            $col = $index % $cols;
-            // Right-to-left ordering so Table 1 starts on the right side of the hall!
-            $tx = 1800 - ($startX + ($col * $colSpacing));
+            $rawCol = $index % $cols;
+            // Serpentine (snake) ordering: even rows left-to-right (1..5), odd rows right-to-left (6..10)
+            $col = ($row % 2 === 0) ? $rawCol : ($cols - 1 - $rawCol);
+            $tx = $colXs[$col];
             $ty = $startY + ($row * $rowSpacing);
 
             $tables[] = [
@@ -213,39 +213,21 @@ class TableMapService
 
             foreach ($tableChairs as $cIdx => $chair) {
                 $chairLabel = $table->number . '-' . $chair->number;
-                // Position chairs neatly around the table
-                if ($chairCount === 3) {
-                    if ($cIdx === 0) {
-                        $cx = $tx + 68;
-                        $cy = $ty + 28;
-                        $rot = 45;
-                    } elseif ($cIdx === 1) {
-                        $cx = $tx;
-                        $cy = $ty + 70;
-                        $rot = 0;
-                    } else {
-                        $cx = $tx - 68;
-                        $cy = $ty + 28;
-                        $rot = -45;
-                    }
-                } elseif ($chairCount === 2) {
-                    $cx = $cIdx === 0 ? $tx + 36 : $tx - 36;
-                    $cy = $ty + 68;
-                    $rot = 0;
-                } elseif ($chairCount === 4) {
-                    $offsets = [
-                        [68, 0, 90],
-                        [34, 68, 0],
-                        [-34, 68, 0],
-                        [-68, 0, -90],
-                    ];
-                    $cx = $tx + $offsets[$cIdx][0];
-                    $cy = $ty + $offsets[$cIdx][1];
-                    $rot = $offsets[$cIdx][2];
+
+                if ($col === 0) {
+                    // Leftmost column: chairs arranged vertically on the left side
+                    $cx = $tx - 118;
+                    $cy = round($ty + (($cIdx - (($chairCount - 1) / 2)) * 58));
+                    $rot = 90;
+                } elseif ($col === $cols - 1) {
+                    // Rightmost column: chairs arranged vertically on the right side
+                    $cx = $tx + 118;
+                    $cy = round($ty + (($cIdx - (($chairCount - 1) / 2)) * 58));
+                    $rot = -90;
                 } else {
-                    $angle = ($chairCount > 0) ? (($cIdx / $chairCount) * M_PI) : 0;
-                    $cx = round($tx + cos($angle) * 68);
-                    $cy = round($ty + sin($angle) * 68);
+                    // Inner columns: chairs arranged horizontally below the table
+                    $cx = round($tx + (($cIdx - (($chairCount - 1) / 2)) * 62));
+                    $cy = $ty + 85;
                     $rot = 0;
                 }
 
