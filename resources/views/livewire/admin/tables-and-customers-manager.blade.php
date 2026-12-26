@@ -376,19 +376,26 @@
                         @php
                             $mtId = $mt['table_id'] ?? null;
                             $mtLabel = (string) ($mt['label'] ?? '');
-                            $mtHasBooked = false;
-                            foreach ($mChairs as $chkC) {
-                                $belongs = ($mtId && isset($chkC['table_id']) && (int) $chkC['table_id'] === (int) $mtId)
-                                    || ($mtLabel !== '' && !empty($chkC['label']) && str_starts_with((string) $chkC['label'], $mtLabel . '-'));
-                                if ($belongs && ($mapChairStatuses[$chkC['id']] ?? 'available') !== 'available') {
-                                    $mtHasBooked = true;
-                                    break;
+                            $mtWholeBookingId = $mapWholeTableBookingIds[$mt['id']] ?? null;
+                            $mtHasBooked = (bool) $mtWholeBookingId;
+                            if (!$mtHasBooked) {
+                                foreach ($mChairs as $chkC) {
+                                    $belongs = ($mtId && isset($chkC['table_id']) && (int) $chkC['table_id'] === (int) $mtId)
+                                        || ($mtLabel !== '' && !empty($chkC['label']) && str_starts_with((string) $chkC['label'], $mtLabel . '-'));
+                                    if ($belongs && ($mapChairStatuses[$chkC['id']] ?? 'available') !== 'available') {
+                                        $mtHasBooked = true;
+                                        break;
+                                    }
                                 }
                             }
                         @endphp
                         <g wire:key="tc-map-t-{{ $mt['id'] }}"
                            style="cursor: pointer;"
-                           wire:click="openBookModal({{ $mtId ?? 0 }}, 0, '{{ addslashes($mtLabel) }}')"
+                           @if($mtWholeBookingId)
+                               wire:click="openDetailModal({{ $mtWholeBookingId }})"
+                           @else
+                               wire:click="openBookModal({{ $mtId ?? 0 }}, 0, '{{ addslashes($mtLabel) }}')"
+                           @endif
                            transform="translate({{ $mt['x'] ?? 0 }}, {{ $mt['y'] ?? 0 }})">
                             <circle cx="0" cy="0" r="36"
                                     fill="{{ $mtHasBooked ? '#b71c1c' : '#cca229' }}"

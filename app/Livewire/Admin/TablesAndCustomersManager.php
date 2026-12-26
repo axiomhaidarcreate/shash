@@ -787,6 +787,11 @@ class TablesAndCustomersManager extends Component
                     ->orWhere(function ($sub2) use ($d) {
                         $sub2->whereNull('booking_date')
                              ->whereHas('event', fn($eq) => $eq->whereDate('event_date', $d));
+                    })
+                    ->orWhere(function ($sub3) use ($d) {
+                        $sub3->whereNull('booking_date')
+                             ->whereNull('event_id')
+                             ->whereDate('created_at', $d);
                     });
             });
         }
@@ -941,9 +946,18 @@ class TablesAndCustomersManager extends Component
             : collect();
 
         $bookingsByTableChairKey = [];
+        $wholeTableBookingsById = [];
+        $wholeTableBookingsByNum = [];
         foreach ($bookings as $b) {
             if ($b->table_number && $b->chair_number) {
                 $bookingsByTableChairKey[$b->table_number . '-' . $b->chair_number] = $b;
+            } elseif (!$b->chair_id && !$b->chair_number) {
+                if ($b->table_id) {
+                    $wholeTableBookingsById[(int) $b->table_id] = $b;
+                }
+                if ($b->table_number) {
+                    $wholeTableBookingsByNum[(string) $b->table_number] = $b;
+                }
             }
         }
 
@@ -952,8 +966,15 @@ class TablesAndCustomersManager extends Component
         $mapChairGuestNames = [];
         foreach ($mapLayout['chairs'] ?? [] as $mc) {
             $cid = isset($mc['chair_id']) ? (int) $mc['chair_id'] : null;
+            $tid = isset($mc['table_id']) ? (int) $mc['table_id'] : null;
             $lbl = (string) ($mc['label'] ?? '');
-            $b = ($cid ? $bookingsByChair->get($cid) : null) ?? ($lbl !== '' ? ($bookingsByTableChairKey[$lbl] ?? null) : null);
+            $tNumFromLbl = str_contains($lbl, '-') ? explode('-', $lbl, 2)[0] : '';
+
+            $b = ($cid ? $bookingsByChair->get($cid) : null)
+                ?? ($lbl !== '' ? ($bookingsByTableChairKey[$lbl] ?? null) : null)
+                ?? ($tid ? ($wholeTableBookingsById[$tid] ?? null) : null)
+                ?? ($tNumFromLbl !== '' ? ($wholeTableBookingsByNum[$tNumFromLbl] ?? null) : null);
+
             if ($b) {
                 $mapChairBookingIds[$mc['id']] = $b->id;
                 $mapChairGuestNames[$mc['id']] = $b->customer_name;
@@ -970,6 +991,17 @@ class TablesAndCustomersManager extends Component
                 $mapChairGuestNames[$mc['id']] = $ord?->guest_name ?: 'كرسي مشغول بالصالة';
             } else {
                 $mapChairStatuses[$mc['id']] = 'available';
+            }
+        }
+
+        $mapWholeTableBookingIds = [];
+        foreach ($mapLayout['tables'] ?? [] as $mt) {
+            $tid = isset($mt['table_id']) ? (int) $mt['table_id'] : null;
+            $tLbl = (string) ($mt['label'] ?? '');
+            $wb = ($tid ? ($wholeTableBookingsById[$tid] ?? null) : null)
+                ?? ($tLbl !== '' ? ($wholeTableBookingsByNum[$tLbl] ?? null) : null);
+            if ($wb) {
+                $mapWholeTableBookingIds[$mt['id']] = $wb->id;
             }
         }
 
@@ -1000,6 +1032,7 @@ class TablesAndCustomersManager extends Component
             'mapChairStatuses' => $mapChairStatuses,
             'mapChairBookingIds' => $mapChairBookingIds,
             'mapChairGuestNames' => $mapChairGuestNames,
+            'mapWholeTableBookingIds' => $mapWholeTableBookingIds,
             'modalChairs' => $modalChairs,
             'totalTablesCount' => $totalTablesCount,
             'totalChairsCount' => $totalChairsCount,
