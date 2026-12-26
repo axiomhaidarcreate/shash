@@ -236,14 +236,6 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ddd; background: rgba(255,255,255,0.06); padding: 4px 10px; border-radius: 8px; cursor: pointer;">
-                    <input type="checkbox" id="snap-align-toggle" checked style="accent-color: #00e676;">
-                    محاذاة تلقائية (الشبكة)
-                </label>
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ccc;">
-                    مسافة الطاولات:
-                    <input type="range" id="tables-spacing-range" min="150" max="340" step="10" value="240" oninput="applyTablesSpacing(this.value)" style="width: 85px; accent-color: #cca229;">
-                </label>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ
                 </button>
@@ -933,10 +925,6 @@
                 const ch = (mapData.canvas && mapData.canvas.height) ? mapData.canvas.height : 1650;
                 let nx = pt.x - dragging.offsetX;
                 let ny = pt.y - dragging.offsetY;
-                if (document.getElementById('snap-align-toggle')?.checked) {
-                    nx = Math.round(nx / 10) * 10;
-                    ny = Math.round(ny / 10) * 10;
-                }
                 item.x = Math.round(Math.max(30, Math.min(cw - 30, nx)));
                 item.y = Math.round(Math.max(100, Math.min(ch + 40, ny)));
                 renderMap();
@@ -1104,33 +1092,6 @@
                     const angle = (idx / count) * Math.PI; // semi-circle around table front/sides
                     c.x = Math.round(t.x + Math.cos(angle) * r);
                     c.y = Math.round(t.y + Math.sin(angle) * r);
-                });
-                renderMap();
-                scheduleSave();
-            };
-
-            window.applyTablesSpacing = function (colSpacingVal) {
-                const colSpacing = parseFloat(colSpacingVal) || 240;
-                const rowSpacing = Math.round(colSpacing * 0.82);
-                const cols = 7;
-                const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
-                const startX = 180;
-                const startY = 330;
-
-                mapData.tables.forEach((t, idx) => {
-                    const row = Math.floor(idx / cols);
-                    const col = idx % cols;
-                    const oldX = t.x, oldY = t.y;
-                    t.x = Math.round(cw - (startX + col * colSpacing));
-                    t.y = Math.round(startY + row * rowSpacing);
-                    const dx = t.x - oldX;
-                    const dy = t.y - oldY;
-                    mapData.chairs.forEach(c => {
-                        if ((t.table_id && c.table_id === t.table_id) || (t.label && (c.label || '').startsWith(t.label + '-'))) {
-                            c.x = Math.round(c.x + dx);
-                            c.y = Math.round(c.y + dy);
-                        }
-                    });
                 });
                 renderMap();
                 scheduleSave();

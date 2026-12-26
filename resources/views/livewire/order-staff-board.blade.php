@@ -105,7 +105,6 @@
                 @php
                     $omCw = $mapLayout['canvas']['width'] ?? 1800;
                     $omCh = $mapLayout['canvas']['height'] ?? 1650;
-                    $omStage = $mapLayout['stage'] ?? ['label' => 'المسرح', 'x' => 450, 'y' => 110, 'width' => 900, 'height' => 110, 'rotation' => 0];
                     $omTables = $mapLayout['tables'] ?? [];
                     $omChairs = $mapLayout['chairs'] ?? [];
                     $omLines = $mapLayout['lines'] ?? [];
@@ -115,17 +114,15 @@
                         $omTables = array_values(array_filter($omTables, fn ($t) => str_contains(mb_strtolower((string)($t['label'] ?? '')), $needle)));
                     }
 
-                    // Compute tight bounding box so the exact Admin design fits on mobile with ZERO horizontal scroll
+                    // Compute tight bounding box (excluding Stage) so the exact Admin design fits on mobile with ZERO horizontal scroll
                     $minX = 1800; $maxX = 0; $minY = 1650; $maxY = 0;
-                    $stW = (float) ($omStage['width'] ?? 900);
-                    $stH = (float) ($omStage['height'] ?? 110);
-                    $stX = (float) ($omStage['x'] ?? 450);
-                    $stY = (float) ($omStage['y'] ?? 110);
-                    $minX = min($minX, $stX - 20);
-                    $maxX = max($maxX, $stX + $stW + 20);
-                    $minY = min($minY, $stY - 20);
-                    $maxY = max($maxY, $stY + $stH + 20);
 
+                    foreach ($omLines as $lnItem) {
+                        $minX = min($minX, (float)($lnItem['x1'] ?? 0) - 15, (float)($lnItem['x2'] ?? 0) - 15);
+                        $maxX = max($maxX, (float)($lnItem['x1'] ?? 0) + 15, (float)($lnItem['x2'] ?? 0) + 15);
+                        $minY = min($minY, (float)($lnItem['y1'] ?? 0) - 15, (float)($lnItem['y2'] ?? 0) - 15);
+                        $maxY = max($maxY, (float)($lnItem['y1'] ?? 0) + 15, (float)($lnItem['y2'] ?? 0) + 15);
+                    }
                     foreach ($omTables as $tItem) {
                         $tx = (float) ($tItem['x'] ?? 0);
                         $ty = (float) ($tItem['y'] ?? 0);
@@ -146,12 +143,6 @@
                     if ($minY >= $maxY) { $minY = 80; $maxY = $omCh; }
                     $vbW = max(400, round($maxX - $minX));
                     $vbH = max(350, round($maxY - $minY));
-
-                    $omSw = $stW;
-                    $omSh = $stH;
-                    $omSrot = $omStage['rotation'] ?? 0;
-                    $omScx = $stX + ($omSw / 2);
-                    $omScy = $stY + ($omSh / 2);
                 @endphp
 
                 <div style="background: #0b0b0b; border: 1px solid #222; border-radius: 12px; padding: 8px; width: 100%; overflow: hidden;">
@@ -166,16 +157,6 @@
                                   stroke-width="{{ $oln['width'] ?? 2 }}"
                                   stroke-linecap="round" />
                         @endforeach
-
-                        {{-- Stage --}}
-                        <g transform="translate({{ $omScx }}, {{ $omScy }}) rotate({{ $omSrot }})">
-                            <rect x="{{ -$omSw / 2 }}" y="{{ -$omSh / 2 }}"
-                                  width="{{ $omSw }}" height="{{ $omSh }}"
-                                  rx="{{ min($omSw, $omSh) / 2 }}" fill="#ff6a00" />
-                            <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
-                                  fill="#ffffff" font-size="{{ max(18, min(46, round($omSh * 0.34))) }}"
-                                  font-weight="800" font-family="Tajawal, sans-serif">{{ $omStage['label'] ?? 'المسرح' }}</text>
-                        </g>
 
                         {{-- Tables --}}
                         @foreach($omTables as $omt)
