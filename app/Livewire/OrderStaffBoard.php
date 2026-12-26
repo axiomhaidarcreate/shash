@@ -34,6 +34,7 @@ class OrderStaffBoard extends Component
 
     // Table section filtering state
     public $selectedSection = null;
+    public $showMapFullscreen = false;
 
     // Category selection (single — no index needed since one list)
     public $selectedCategory = null;
@@ -140,6 +141,19 @@ class OrderStaffBoard extends Component
         }
         $this->resetValidation('selectedChair');
         $this->selectedChair = (int)$chairId;
+        $this->showMapFullscreen = false;
+    }
+
+    public function openMapFullscreen()
+    {
+        if ($this->selectedSection !== null) {
+            $this->showMapFullscreen = true;
+        }
+    }
+
+    public function closeMapFullscreen()
+    {
+        $this->showMapFullscreen = false;
     }
 
     public function backToChairs()
@@ -559,6 +573,9 @@ class OrderStaffBoard extends Component
     public function selectSection($name)
     {
         $this->selectedSection = $name;
+        $this->selectedTable = null;
+        $this->selectedChair = null;
+        $this->showMapFullscreen = true;
     }
 
     public function submitOrder()
