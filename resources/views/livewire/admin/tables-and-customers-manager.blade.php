@@ -370,6 +370,14 @@
 
             <div style="width: 100%; overflow-x: auto;">
                 <svg viewBox="0 {{ $minY }} {{ $mcw }} {{ max(600, $mch - $minY + 120) }}" style="width: 100%; min-width: 820px; height: auto; display: block; background: #0b0b0b;" xmlns="http://www.w3.org/2000/svg">
+                    {{-- Custom Thin Colored Lines --}}
+                    @foreach(($mapLayout['lines'] ?? []) as $mln)
+                        <line x1="{{ $mln['x1'] ?? 0 }}" y1="{{ $mln['y1'] ?? 0 }}"
+                              x2="{{ $mln['x2'] ?? 0 }}" y2="{{ $mln['y2'] ?? 0 }}"
+                              stroke="{{ $mln['color'] ?? '#d4af37' }}"
+                              stroke-width="{{ $mln['width'] ?? 2 }}"
+                              stroke-linecap="round" />
+                    @endforeach
 
                     {{-- Tables --}}
                     @foreach($mTables as $mt)
@@ -893,11 +901,13 @@
                 <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end;">
                     <button type="button" wire:click="$set('isBookingModalOpen', false)" class="btn btn-outline">إلغاء</button>
                     <button type="button" wire:click="saveBooking(false)" class="btn" style="background: rgba(255,152,0,0.2); color: #ffa726; border: 1px solid rgba(255,152,0,0.5); font-weight: 700;">
-                        <i class="fa-solid fa-save"></i> حفظ الحجز فقط
+                        <i class="fa-solid fa-save"></i> {{ $isReceptionOnly ? 'حفظ الحجز' : 'حفظ الحجز فقط' }}
                     </button>
-                    <button type="button" wire:click="saveBooking(true)" class="btn" style="background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
-                        <i class="fa-solid fa-paper-plane"></i> حفظ وتحويل لموظف الاستقبال
-                    </button>
+                    @if(!$isReceptionOnly)
+                        <button type="button" wire:click="saveBooking(true)" class="btn" style="background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
+                            <i class="fa-solid fa-paper-plane"></i> حفظ وتحويل لموظف الاستقبال
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -956,7 +966,7 @@
                             <i class="fa-solid fa-check"></i> موافقة
                         </button>
                     @endif
-                    @if(!$detailBooking->transferred_to_reception)
+                    @if(!$detailBooking->transferred_to_reception && !$isReceptionOnly)
                         <button type="button" wire:click="transferToReception({{ $detailBooking->id }})" class="btn" style="flex: 1; background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
                             <i class="fa-solid fa-paper-plane"></i> تحويل لموظف الاستقبال
                         </button>

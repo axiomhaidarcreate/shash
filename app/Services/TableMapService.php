@@ -52,6 +52,7 @@ class TableMapService
                     'stage' => $decoded['stage'] ?? self::defaultStage(),
                     'tables' => array_values($decoded['tables']),
                     'chairs' => array_values($decoded['chairs']),
+                    'lines' => array_values($decoded['lines'] ?? []),
                 ];
             }
         }
@@ -83,6 +84,18 @@ class TableMapService
             ];
         }, $layout['chairs'] ?? []));
 
+        $lines = array_values(array_map(function ($l) {
+            return [
+                'id' => (string) ($l['id'] ?? uniqid('l_')),
+                'x1' => (float) ($l['x1'] ?? 0),
+                'y1' => (float) ($l['y1'] ?? 0),
+                'x2' => (float) ($l['x2'] ?? 100),
+                'y2' => (float) ($l['y2'] ?? 100),
+                'color' => (string) ($l['color'] ?? '#d4af37'),
+                'width' => (float) ($l['width'] ?? 2),
+            ];
+        }, $layout['lines'] ?? []));
+
         $maxY = 1550;
         foreach ($tables as $t) {
             if ($t['y'] + 160 > $maxY) {
@@ -110,6 +123,7 @@ class TableMapService
             ],
             'tables' => $tables,
             'chairs' => $chairs,
+            'lines' => $lines,
         ];
 
         Setting::updateOrCreate(
@@ -252,6 +266,7 @@ class TableMapService
             'stage' => self::defaultStage(),
             'tables' => $tables,
             'chairs' => $chairs,
+            'lines' => $lines,
         ];
     }
 

@@ -523,7 +523,6 @@
                 <li><a href="{{ route('reception') }}" class="{{ request()->routeIs('reception') ? 'active' : '' }}"><i class="fa-solid fa-ticket"></i> الاستقبال</a></li>
                 <li><a href="{{ route('guests.board') }}" class="{{ request()->routeIs('guests.board') ? 'active' : '' }}"><i class="fa-solid fa-user-tie"></i> الضيوف</a></li>
                 <li><a href="{{ route('tables_customers.board') }}" class="{{ request()->routeIs('tables_customers.board') ? 'active' : '' }}"><i class="fa-solid fa-crown" style="color: var(--primary-color);"></i> الطاولات والعملاء</a></li>
-                <li><a href="{{ route('admin.tables_map') }}" class="{{ request()->routeIs('admin.tables_map') ? 'active' : '' }}"><i class="fa-solid fa-map-location-dot" style="color: #00ff3c;"></i> خريطة الطاولات</a></li>
             @endif
         </ul>
 

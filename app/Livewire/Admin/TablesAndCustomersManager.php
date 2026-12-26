@@ -807,7 +807,10 @@ class TablesAndCustomersManager extends Component
 
     public function render()
     {
-        $events = Event::where('is_active', true)->orderBy('event_date', 'desc')->get();
+        $events = Event::where('is_active', true)
+            ->whereDate('event_date', '>=', now()->toDateString())
+            ->orderBy('event_date', 'asc')
+            ->get();
         $packages = SubscriptionPackage::where('is_active', true)->get();
         $loyaltyOffers = LoyaltyOffer::all();
 
@@ -945,6 +948,15 @@ class TablesAndCustomersManager extends Component
                 ->keyBy('chair_id')
             : collect();
 
+        $dateOrdersByChair = $this->filterDate
+            ? \App\Models\Order::whereDate('created_at', $this->filterDate)
+                ->where('status', '!=', 'cancelled')
+                ->whereNotNull('chair_id')
+                ->orderByDesc('id')
+                ->get()
+                ->keyBy('chair_id')
+            : collect();
+
         $bookingsByTableChairKey = [];
         $wholeTableBookingsById = [];
         $wholeTableBookingsByNum = [];
@@ -989,6 +1001,10 @@ class TablesAndCustomersManager extends Component
                 $ord = $activeOrdersByChair->get($cid);
                 $mapChairStatuses[$mc['id']] = 'approved';
                 $mapChairGuestNames[$mc['id']] = $ord?->guest_name ?: 'كرسي مشغول بالصالة';
+            } elseif ($cid && $dateOrdersByChair->has($cid)) {
+                $ord = $dateOrdersByChair->get($cid);
+                $mapChairStatuses[$mc['id']] = 'approved';
+                $mapChairGuestNames[$mc['id']] = ($ord?->guest_name ?: 'طلب مسجل') . ' (' . ($ord?->shisha_type ?? '') . ')';
             } else {
                 $mapChairStatuses[$mc['id']] = 'available';
             }
@@ -1013,6 +1029,7 @@ class TablesAndCustomersManager extends Component
 
         $user = Auth::user();
         $isAdminOrReception = $user && $user->hasAnyRole(['admin', 'reception_staff']);
+        $isReceptionOnly = $user && $user->hasRole('reception_staff') && !$user->hasRole('admin');
         $canManageBookings = $user && $user->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff']);
 
         return view('livewire.admin.tables-and-customers-manager', [
@@ -1025,6 +1042,7 @@ class TablesAndCustomersManager extends Component
             'bookingsByChair' => $bookingsByChair,
             'pendingCustomerBookings' => $pendingCustomerBookings,
             'isAdminOrReception' => $isAdminOrReception,
+            'isReceptionOnly' => $isReceptionOnly,
             'canManageBookings' => $canManageBookings,
             'mapSections' => $mapSections,
             'mapSection' => $this->mapSection,

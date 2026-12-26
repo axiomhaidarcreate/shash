@@ -215,56 +215,41 @@
         </div>
     @endif
 
-    {{-- Top Utility Bar --}}
-    <div class="map-admin-toolbar">
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            @if($isAdmin)
-                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                    <i class="fa-solid fa-arrows-up-down-left-right"></i> تحكم الإدارة بالخريطة (سحب وإفلات حر)
-                </span>
-                <span id="map-save-status" style="font-size: 0.82rem; color: #81c784; font-weight: 700;">
-                    <i class="fa-solid fa-circle-check"></i> جاهز
-                </span>
-            @elseif($canManageBookings)
-                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                    <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات (الاستقبال: إضافة / تعديل / حذف حجز)
-                </span>
-            @else
-                <span style="font-weight: 800; color: var(--primary-color); font-size: 1rem;">
-                    <i class="fa-solid fa-calendar-check"></i> خريطة الطاولات — اضغط على أي كرسي أخضر متاح للحجز
-                </span>
-            @endif
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            @if(isset($events) && $events->count() > 0)
-                <select wire:model.live="selectedEventId" class="form-control" style="width: auto; min-height: 36px; padding: 4px 10px; font-size: 0.82rem;">
-                    <option value="">اليوم ({{ $selectedDate }})</option>
-                    @foreach($events as $ev)
-                        <option value="{{ $ev->id }}">{{ $ev->title }} ({{ \Carbon\Carbon::parse($ev->event_date)->format('Y-m-d') }})</option>
-                    @endforeach
-                </select>
-            @endif
-            <span style="font-size: 0.8rem; color: #ddd; display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04); padding: 4px 10px; border-radius: 8px;">
-                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#00c853;margin-left:3px;"></span>متاح</span>
-                <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#e53935;margin-left:3px;"></span>محجوز</span>
-            </span>
-            @if($isAdmin)
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ddd; background: rgba(255,255,255,0.06); padding: 4px 10px; border-radius: 8px; cursor: pointer;">
-                    <input type="checkbox" id="admin-layout-only-toggle" style="accent-color: #d4af37;">
-                    ترتيب الخريطة فقط (بدون فتح الحجز)
+    @if($isAdmin)
+        {{-- Admin Design Controls: Alignment, Spacing, Direction & Thin Colored Line Drawing --}}
+        <div class="map-admin-toolbar" style="gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="btn-draw-line-mode" onclick="toggleLineDrawMode()" class="btn btn-sm" style="background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.2);">
+                    <i class="fa-solid fa-pen-ruler"></i> رسم خط رقيق
+                </button>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ccc;">
+                    لون الخط:
+                    <input type="color" id="line-color-picker" value="#d4af37" style="width: 30px; height: 26px; border: none; background: transparent; cursor: pointer;">
                 </label>
-                <button type="button" onclick="copyPublicMapUrl()" class="btn btn-sm" style="background: rgba(33,150,243,0.18); color: #64b5f6; border: 1px solid rgba(33,150,243,0.45);">
-                    <i class="fa-solid fa-copy"></i> نسخ الرابط المستقل
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ccc;">
+                    السماكة:
+                    <input type="range" id="line-width-picker" min="1" max="8" step="0.5" value="2" style="width: 70px; accent-color: #d4af37;">
+                </label>
+                <button type="button" id="btn-del-line-mode" onclick="setDeleteMode('line')" class="btn btn-sm" style="background: rgba(244,67,54,0.18); color: #ef5350; border: 1px solid rgba(244,67,54,0.4);">
+                    <i class="fa-solid fa-eraser"></i> مسح خط
                 </button>
-                <button type="button" wire:click="syncFromDatabase()" wire:confirm="سيتم إعادة ترتيب جميع طاولات هذه الصالة وكراسيها تلقائياً من النظام. متابعة؟" class="btn btn-sm" style="background: rgba(156,39,176,0.22); color: #ce93d8; border: 1px solid rgba(186,104,200,0.5);">
-                    <i class="fa-solid fa-arrows-rotate"></i> مزامنة وترتيب كل الطاولات
-                </button>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ddd; background: rgba(255,255,255,0.06); padding: 4px 10px; border-radius: 8px; cursor: pointer;">
+                    <input type="checkbox" id="snap-align-toggle" checked style="accent-color: #00e676;">
+                    محاذاة تلقائية (الشبكة)
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #ccc;">
+                    مسافة الطاولات:
+                    <input type="range" id="tables-spacing-range" min="150" max="340" step="10" value="240" oninput="applyTablesSpacing(this.value)" style="width: 85px; accent-color: #cca229;">
+                </label>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ
                 </button>
-            @endif
+            </div>
         </div>
-    </div>
+    @endif
 
     {{-- Main Dark Map Canvas --}}
     <div class="map-canvas-wrapper" wire:ignore>
@@ -323,6 +308,20 @@
                 <button type="button" onclick="setSelectedRotation(0)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">0°</button>
                 <button type="button" onclick="setSelectedRotation(90)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">90°</button>
                 <button type="button" onclick="setSelectedRotation(-90)" class="btn btn-sm" style="background: #2a2a2a; color: #aaa; min-height: 32px; padding: 2px 8px;">-90°</button>
+            </div>
+
+            <div id="inspector-chair-spacing-controls" style="display: none; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="font-size: 0.82rem; color: #ccc;">المسافة بين الكراسي:</label>
+                <input type="range" id="inspector-chair-spacing-range" min="48" max="150" step="2" value="72" oninput="setSelectedTableChairsSpacing(this.value)" style="width: 100px; accent-color: #00e676;">
+                <span id="inspector-chair-spacing-val" style="font-size: 0.8rem; color: #69f0ae; min-width: 34px;">72</span>
+            </div>
+
+            <div id="inspector-nudge-controls" style="display: flex; align-items: center; gap: 4px;">
+                <label style="font-size: 0.82rem; color: #ccc; margin-left: 4px;">الاتجاه:</label>
+                <button type="button" onclick="nudgeSelected(5, 0)" class="btn btn-sm" style="background:#2a2a2a;color:#fff;min-height:30px;padding:2px 8px;" title="يمين"><i class="fa-solid fa-arrow-right"></i></button>
+                <button type="button" onclick="nudgeSelected(-5, 0)" class="btn btn-sm" style="background:#2a2a2a;color:#fff;min-height:30px;padding:2px 8px;" title="يسار"><i class="fa-solid fa-arrow-left"></i></button>
+                <button type="button" onclick="nudgeSelected(0, -5)" class="btn btn-sm" style="background:#2a2a2a;color:#fff;min-height:30px;padding:2px 8px;" title="أعلى"><i class="fa-solid fa-arrow-up"></i></button>
+                <button type="button" onclick="nudgeSelected(0, 5)" class="btn btn-sm" style="background:#2a2a2a;color:#fff;min-height:30px;padding:2px 8px;" title="أسفل"><i class="fa-solid fa-arrow-down"></i></button>
             </div>
 
             <button type="button" id="inspector-delete-btn" onclick="deleteCurrentlySelected()" class="btn btn-sm btn-danger" style="margin-right: auto; min-height: 34px; padding: 4px 12px;">
@@ -613,6 +612,35 @@
                 svg.setAttribute('viewBox', `0 80 ${cw} ${ch}`);
                 svg.innerHTML = '';
 
+                // 0. Custom Thin Colored Lines
+                if (!Array.isArray(mapData.lines)) mapData.lines = [];
+                mapData.lines.forEach((ln) => {
+                    const lineEl = createEl('line', {
+                        x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2,
+                        stroke: ln.color || '#d4af37',
+                        'stroke-width': ln.width || 2,
+                        'stroke-linecap': 'round',
+                        style: (CAN_MOVE_EDIT && deleteMode === 'line') ? 'cursor: pointer;' : ''
+                    });
+                    if (CAN_MOVE_EDIT && deleteMode === 'line') {
+                        lineEl.addEventListener('mousedown', (e) => {
+                            e.stopPropagation();
+                            mapData.lines = mapData.lines.filter(item => item.id !== ln.id);
+                            renderMap();
+                            scheduleSave();
+                        });
+                    }
+                    svg.appendChild(lineEl);
+                });
+
+                if (drawingLine) {
+                    svg.appendChild(createEl('line', {
+                        x1: drawingLine.x1, y1: drawingLine.y1, x2: drawingLine.x2, y2: drawingLine.y2,
+                        stroke: drawingLine.color, 'stroke-width': drawingLine.width,
+                        'stroke-dasharray': '5 4', 'stroke-linecap': 'round', 'pointer-events': 'none'
+                    }));
+                }
+
                 // 1. Stage (centered transform for smooth rotation & corner resizing)
                 const st = mapData.stage;
                 const sw = parseFloat(st.width) || 900;
@@ -837,6 +865,19 @@
             }
 
             let stageAction = null; // null | { mode: 'resize'|'rotate', cx, cy }
+            let drawLineMode = false;
+            let drawingLine = null; // { x1, y1, x2, y2, color, width }
+
+            window.toggleLineDrawMode = function () {
+                drawLineMode = !drawLineMode;
+                if (drawLineMode) setDeleteMode(null);
+                const btn = document.getElementById('btn-draw-line-mode');
+                if (btn) {
+                    btn.style.background = drawLineMode ? '#d4af37' : 'rgba(255,255,255,0.08)';
+                    btn.style.color = drawLineMode ? '#000' : '#fff';
+                }
+                svg.style.cursor = drawLineMode ? 'crosshair' : 'default';
+            };
 
             function onStageHandleDown(evt, mode) {
                 evt.stopPropagation();
@@ -890,12 +931,36 @@
 
                 const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
                 const ch = (mapData.canvas && mapData.canvas.height) ? mapData.canvas.height : 1650;
-                item.x = Math.round(Math.max(30, Math.min(cw - 30, pt.x - dragging.offsetX)));
-                item.y = Math.round(Math.max(100, Math.min(ch + 40, pt.y - dragging.offsetY)));
+                let nx = pt.x - dragging.offsetX;
+                let ny = pt.y - dragging.offsetY;
+                if (document.getElementById('snap-align-toggle')?.checked) {
+                    nx = Math.round(nx / 10) * 10;
+                    ny = Math.round(ny / 10) * 10;
+                }
+                item.x = Math.round(Math.max(30, Math.min(cw - 30, nx)));
+                item.y = Math.round(Math.max(100, Math.min(ch + 40, ny)));
                 renderMap();
             }
 
             function onPointerUp() {
+                if (drawingLine) {
+                    const dist = Math.hypot(drawingLine.x2 - drawingLine.x1, drawingLine.y2 - drawingLine.y1);
+                    if (dist >= 10) {
+                        if (!Array.isArray(mapData.lines)) mapData.lines = [];
+                        mapData.lines.push({
+                            id: 'l_' + Date.now(),
+                            x1: Math.round(drawingLine.x1),
+                            y1: Math.round(drawingLine.y1),
+                            x2: Math.round(drawingLine.x2),
+                            y2: Math.round(drawingLine.y2),
+                            color: drawingLine.color,
+                            width: drawingLine.width
+                        });
+                        scheduleSave();
+                    }
+                    drawingLine = null;
+                    renderMap();
+                }
                 if (stageAction) {
                     stageAction = null;
                     scheduleSave();
@@ -905,18 +970,31 @@
                     dragging = null;
                     if (finished.moved) {
                         scheduleSave();
-                    } else if (finished.type === 'table' || finished.type === 'chair') {
-                        const layoutOnly = document.getElementById('admin-layout-only-toggle')?.checked;
-                        if (!layoutOnly) {
-                            handleBookingClick(finished.type, finished.id);
-                        }
                     }
                 }
             }
 
-            svg.addEventListener('mousedown', () => {
+            svg.addEventListener('mousedown', (e) => {
+                if (CAN_MOVE_EDIT && drawLineMode) {
+                    const pt = getSvgPoint(e);
+                    drawingLine = {
+                        x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y,
+                        color: document.getElementById('line-color-picker')?.value || '#d4af37',
+                        width: parseFloat(document.getElementById('line-width-picker')?.value || '2')
+                    };
+                    renderMap();
+                    return;
+                }
                 if (!dragging) {
                     selected = null;
+                    renderMap();
+                }
+            });
+            svg.addEventListener('mousemove', (e) => {
+                if (drawingLine) {
+                    const pt = getSvgPoint(e);
+                    drawingLine.x2 = pt.x;
+                    drawingLine.y2 = pt.y;
                     renderMap();
                 }
             });
@@ -963,10 +1041,12 @@
                 bar.style.display = 'flex';
                 labelInput.value = item.label || '';
 
+                const chairSpacingCtrl = document.getElementById('inspector-chair-spacing-controls');
                 if (selected.type === 'stage') {
                     typeLabel.textContent = 'تعديل المسرح';
                     sizeControls.style.display = 'flex';
                     rotControls.style.display = 'flex';
+                    if (chairSpacingCtrl) chairSpacingCtrl.style.display = 'none';
                     const sw = Math.round(item.width || 900);
                     const sh = Math.round(item.height || 110);
                     const srot = Math.round(item.rotation || 0);
@@ -981,17 +1061,80 @@
                     typeLabel.textContent = 'تعديل الطاولة';
                     sizeControls.style.display = 'none';
                     rotControls.style.display = 'none';
+                    if (chairSpacingCtrl) chairSpacingCtrl.style.display = 'flex';
                     delBtn.style.display = 'inline-flex';
                 } else if (selected.type === 'chair') {
                     typeLabel.textContent = 'تعديل الكرسي';
                     sizeControls.style.display = 'none';
                     rotControls.style.display = 'flex';
+                    if (chairSpacingCtrl) chairSpacingCtrl.style.display = 'none';
                     const rot = item.rotation || 0;
                     rotRange.value = rot;
                     rotVal.textContent = rot + '°';
                     delBtn.style.display = 'inline-flex';
                 }
             }
+
+            window.nudgeSelected = function (dx, dy) {
+                if (!selected) return;
+                const item = findItem(selected.type, selected.id);
+                if (!item) return;
+                item.x = Math.round((parseFloat(item.x) || 0) + dx);
+                item.y = Math.round((parseFloat(item.y) || 0) + dy);
+                renderMap();
+                scheduleSave();
+            };
+
+            window.setSelectedTableChairsSpacing = function (radiusVal) {
+                if (!selected || selected.type !== 'table') return;
+                const t = findItem('table', selected.id);
+                if (!t) return;
+                const r = parseFloat(radiusVal) || 72;
+                const valEl = document.getElementById('inspector-chair-spacing-val');
+                if (valEl) valEl.textContent = r;
+
+                const tChairs = mapData.chairs.filter(c =>
+                    (t.table_id && c.table_id === t.table_id) ||
+                    (t.label && (c.label || '').startsWith(t.label + '-'))
+                );
+                const count = tChairs.length;
+                if (count === 0) return;
+
+                tChairs.forEach((c, idx) => {
+                    const angle = (idx / count) * Math.PI; // semi-circle around table front/sides
+                    c.x = Math.round(t.x + Math.cos(angle) * r);
+                    c.y = Math.round(t.y + Math.sin(angle) * r);
+                });
+                renderMap();
+                scheduleSave();
+            };
+
+            window.applyTablesSpacing = function (colSpacingVal) {
+                const colSpacing = parseFloat(colSpacingVal) || 240;
+                const rowSpacing = Math.round(colSpacing * 0.82);
+                const cols = 7;
+                const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
+                const startX = 180;
+                const startY = 330;
+
+                mapData.tables.forEach((t, idx) => {
+                    const row = Math.floor(idx / cols);
+                    const col = idx % cols;
+                    const oldX = t.x, oldY = t.y;
+                    t.x = Math.round(cw - (startX + col * colSpacing));
+                    t.y = Math.round(startY + row * rowSpacing);
+                    const dx = t.x - oldX;
+                    const dy = t.y - oldY;
+                    mapData.chairs.forEach(c => {
+                        if ((t.table_id && c.table_id === t.table_id) || (t.label && (c.label || '').startsWith(t.label + '-'))) {
+                            c.x = Math.round(c.x + dx);
+                            c.y = Math.round(c.y + dy);
+                        }
+                    });
+                });
+                renderMap();
+                scheduleSave();
+            };
 
             window.setStageSize = function (prop, val) {
                 if (!selected || selected.type !== 'stage') return;

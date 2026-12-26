@@ -105,15 +105,6 @@
             <a href="{{ route('reception.greetings') }}" class="btn" style="background: linear-gradient(135deg, #9C27B0, #7B1FA2); color: #fff; padding: 0.6rem 1.2rem; border: none; border-radius: var(--radius-sm); font-weight: bold; font-size: 0.9rem; text-decoration: none; display: flex; align-items: center; gap: 6px;">
                 <i class="fa-solid fa-gift"></i> التحايا
             </a>
-            <a href="{{ route('reception.customer-requests') }}" class="btn" style="background: linear-gradient(135deg, #9C27B0, #7B1FA2); color: #fff; padding: 0.6rem 1.2rem; border: none; border-radius: var(--radius-sm); font-weight: bold; font-size: 0.9rem; text-decoration: none; display: flex; align-items: center; gap: 6px;">
-                <i class="fa-solid fa-bell"></i> الحجوزات
-            </a>
-            <a href="{{ route('admin.tables_map') }}" class="btn" style="background: linear-gradient(135deg, #2e7d32, #1b5e20); color: #fff; padding: 0.6rem 1.1rem; border: none; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.9rem; text-decoration: none; display: flex; align-items: center; gap: 6px;">
-                <i class="fa-solid fa-map-location-dot"></i> خريطة الطاولات
-            </a>
-            <button type="button" onclick="openTableMapQrModal()" class="btn" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; padding: 0.6rem 1.2rem; border: none; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.9rem; display: flex; align-items: center; gap: 6px;">
-                <i class="fa-solid fa-qrcode"></i> باركود خريطة الطاولات
-            </button>
             <span style="color: var(--success-color); font-size: 0.8rem;"><i class="fa-solid fa-circle" style="font-size: 6px;"></i> مباشر</span>
         </div>
     </div>
@@ -946,7 +937,6 @@
         </div>
     @endif
 
-    @include('partials.table-map-qr-modal')
     @livewire('create-daily-purchase-request', ['kitchenSource' => 'استقبال'])
 </div>
 
