@@ -159,6 +159,70 @@ class TableMapManager extends Component
         return ['table_id' => $tableId, 'chair_id' => $chairId];
     }
 
+    public function deleteDbChairForMap(?int $chairId): void
+    {
+        if (!Auth::user()?->hasRole('admin') || !$chairId) {
+            return;
+        }
+        try {
+            Chair::where('id', $chairId)->delete();
+        } catch (\Throwable $e) {
+            // Keep safe if referenced by historical orders
+        }
+    }
+
+    public function updateMapChairDetails(?int $chairId, ?int $oldTableId, ?int $newTableId, string $newTableLabel, string $newChairNumber): array
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return ['chair_id' => $chairId, 'table_id' => $newTableId, 'label' => ''];
+        }
+
+        $newTableLabel = trim($newTableLabel);
+        $newChairNumber = trim($newChairNumber);
+
+        $targetTable = null;
+        if ($newTableId) {
+            $targetTable = Table::find($newTableId);
+        }
+        if (!$targetTable && $newTableLabel !== '') {
+            $targetTable = Table::firstOrCreate(
+                ['section' => $this->activeSection, 'number' => $newTableLabel],
+                ['status' => 'empty', 'sort_order' => (int) $newTableLabel]
+            );
+        }
+
+        $resolvedTableId = $targetTable ? $targetTable->id : $oldTableId;
+        $resolvedTableLabel = $targetTable ? (string) $targetTable->number : $newTableLabel;
+        $resolvedChairId = $chairId;
+
+        if ($resolvedTableId && $newChairNumber !== '') {
+            if ($chairId && ($chair = Chair::find($chairId))) {
+                $chair->update([
+                    'table_id' => $resolvedTableId,
+                    'number' => $newChairNumber,
+                    'sort_order' => is_numeric($newChairNumber) ? (int) $newChairNumber : $chair->sort_order,
+                ]);
+                $resolvedChairId = $chair->id;
+            } else {
+                $chair = Chair::firstOrCreate(
+                    ['table_id' => $resolvedTableId, 'number' => $newChairNumber],
+                    ['status' => 'empty', 'sort_order' => is_numeric($newChairNumber) ? (int) $newChairNumber : 999]
+                );
+                $resolvedChairId = $chair->id;
+            }
+        }
+
+        $fullLabel = ($resolvedTableLabel !== '' && $newChairNumber !== '')
+            ? ($resolvedTableLabel . '-' . $newChairNumber)
+            : $newChairNumber;
+
+        return [
+            'chair_id' => $resolvedChairId,
+            'table_id' => $resolvedTableId,
+            'label' => $fullLabel,
+        ];
+    }
+
     public function saveLayout(array $layout): void
     {
         $user = Auth::user();

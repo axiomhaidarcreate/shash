@@ -129,6 +129,7 @@
                         $omTables = $mapLayout['tables'] ?? [];
                         $omChairs = $mapLayout['chairs'] ?? [];
                         $omLines = $mapLayout['lines'] ?? [];
+                        $omShapes = $mapLayout['shapes'] ?? [];
 
                         if ($tableSearch !== '') {
                             $needle = mb_strtolower(trim($tableSearch));
@@ -198,6 +199,28 @@
                                           stroke="{{ $oln['color'] ?? '#d4af37' }}"
                                           stroke-width="{{ $oln['width'] ?? 2 }}"
                                           stroke-linecap="round" />
+                                @endforeach
+
+                                {{-- Custom White Shapes --}}
+                                @foreach($omShapes as $osh)
+                                    @php
+                                        $oshW = (float)($osh['width'] ?? 90);
+                                        $oshH = (float)($osh['height'] ?? 90);
+                                        $oshRot = (float)($osh['rotation'] ?? 0);
+                                        $oshType = $osh['type'] ?? 'circle';
+                                    @endphp
+                                    <g transform="translate({{ $osh['x'] ?? 900 }}, {{ $osh['y'] ?? 450 }}) rotate({{ $oshRot }})">
+                                        @if($oshType === 'circle')
+                                            <circle cx="0" cy="0" r="{{ max(20, min($oshW, $oshH) / 2) }}" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                                        @else
+                                            <rect x="{{ -$oshW / 2 }}" y="{{ -$oshH / 2 }}" width="{{ $oshW }}" height="{{ $oshH }}" rx="8" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                                        @endif
+                                        @if(!empty($osh['label']))
+                                            <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
+                                                  fill="#111111" font-size="{{ max(14, min(26, round(min($oshW, $oshH) * 0.24))) }}"
+                                                  font-weight="800" font-family="Tajawal, sans-serif">{{ $osh['label'] }}</text>
+                                        @endif
+                                    </g>
                                 @endforeach
 
                                 {{-- Tables --}}

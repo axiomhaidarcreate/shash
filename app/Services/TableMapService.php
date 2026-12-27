@@ -47,17 +47,181 @@ class TableMapService
         if ($raw) {
             $decoded = json_decode($raw, true);
             if (is_array($decoded) && isset($decoded['tables']) && isset($decoded['chairs'])) {
-                return [
+                $layout = [
                     'canvas' => $decoded['canvas'] ?? self::defaultCanvas(count($decoded['tables'])),
                     'stage' => $decoded['stage'] ?? self::defaultStage(),
                     'tables' => array_values($decoded['tables']),
                     'chairs' => array_values($decoded['chairs']),
                     'lines' => array_values($decoded['lines'] ?? []),
+                    'shapes' => array_values($decoded['shapes'] ?? []),
                 ];
+
+                return self::deduplicateAndSyncLayout($layout, $section);
             }
         }
 
         return self::buildLayoutFromDatabase($section);
+    }
+
+    /**
+     * Deduplicate chairs and ensure all DB tables/chairs in this section appear on the map.
+     */
+    public static function deduplicateAndSyncLayout(array $layout, string $section = 'صالة الحفلات'): array
+    {
+        $tables = array_values($layout['tables'] ?? []);
+        $rawChairs = array_values($layout['chairs'] ?? []);
+
+        // 1. Deduplicate chairs by chair_id or (table_id/label)
+        $chairs = [];
+        $seenChairIds = [];
+        $seenChairKeys = [];
+        foreach ($rawChairs as $c) {
+            $cid = isset($c['chair_id']) && $c['chair_id'] !== '' ? (int) $c['chair_id'] : null;
+            $tid = isset($c['table_id']) && $c['table_id'] !== '' ? (int) $c['table_id'] : null;
+            $lbl = trim((string) ($c['label'] ?? ''));
+
+            if ($cid !== null) {
+                if (isset($seenChairIds[$cid])) {
+                    continue;
+                }
+                $seenChairIds[$cid] = true;
+            }
+            $key = ($tid ?? '0') . '|' . $lbl;
+            if ($lbl !== '' && isset($seenChairKeys[$key])) {
+                continue;
+            }
+            if ($lbl !== '') {
+                $seenChairKeys[$key] = true;
+            }
+            $chairs[] = $c;
+        }
+
+        // 2. Sync any DB tables/chairs in this section that are not yet on the map
+        $query = Table::with(['chairs' => function ($q) {
+            $q->orderBy('number');
+        }]);
+        if ($section !== '') {
+            $query->where('section', $section);
+        } else {
+            $query->whereNotIn('section', ['طلبات الموظفين', 'الادارة']);
+        }
+        $dbTables = $query->get()->sortBy(function ($t) {
+            return is_numeric($t->number) ? (int) $t->number : 999999;
+        })->values();
+
+        if ($dbTables->isEmpty()) {
+            $layout['tables'] = $tables;
+            $layout['chairs'] = $chairs;
+            return $layout;
+        }
+
+        $tableIdxById = [];
+        $tableIdxByLabel = [];
+        $maxTableY = 330;
+        foreach ($tables as $idx => $t) {
+            if (!empty($t['table_id'])) {
+                $tableIdxById[(int) $t['table_id']] = $idx;
+            }
+            $tLbl = trim((string) ($t['label'] ?? ''));
+            if ($tLbl !== '') {
+                $tableIdxByLabel[$tLbl] = $idx;
+            }
+            if (($t['y'] ?? 0) > $maxTableY) {
+                $maxTableY = (float) $t['y'];
+            }
+        }
+
+        $chairIdxById = [];
+        $chairIdxByKey = [];
+        foreach ($chairs as $idx => $c) {
+            if (!empty($c['chair_id'])) {
+                $chairIdxById[(int) $c['chair_id']] = $idx;
+            }
+            $cTid = !empty($c['table_id']) ? (int) $c['table_id'] : 0;
+            $cLbl = trim((string) ($c['label'] ?? ''));
+            if ($cLbl !== '') {
+                $chairIdxByKey[$cTid . '|' . $cLbl] = $idx;
+            }
+        }
+
+        $addedNewTableCount = 0;
+        foreach ($dbTables as $dbTable) {
+            $tIdx = $tableIdxById[$dbTable->id] ?? ($tableIdxByLabel[(string) $dbTable->number] ?? null);
+            if ($tIdx === null) {
+                $tx = 320 + (($addedNewTableCount % 5) * 270);
+                $ty = $maxTableY + 210 + (intdiv($addedNewTableCount, 5) * 210);
+                $addedNewTableCount++;
+                $tables[] = [
+                    'id' => 'db_t_' . $dbTable->id,
+                    'table_id' => $dbTable->id,
+                    'label' => (string) $dbTable->number,
+                    'x' => $tx,
+                    'y' => $ty,
+                ];
+                $tIdx = count($tables) - 1;
+                $tableIdxById[$dbTable->id] = $tIdx;
+                $tableIdxByLabel[(string) $dbTable->number] = $tIdx;
+            } elseif (empty($tables[$tIdx]['table_id'])) {
+                $tables[$tIdx]['table_id'] = $dbTable->id;
+            }
+
+            $tx = (float) ($tables[$tIdx]['x'] ?? 900);
+            $ty = (float) ($tables[$tIdx]['y'] ?? 400);
+
+            $existingForTable = 0;
+            foreach ($chairs as $c) {
+                if ((!empty($c['table_id']) && (int) $c['table_id'] === $dbTable->id) ||
+                    str_starts_with((string) ($c['label'] ?? ''), $dbTable->number . '-')) {
+                    $existingForTable++;
+                }
+            }
+
+            $offsets = [
+                [68, 28, 45],
+                [0, 70, 0],
+                [-68, 28, -45],
+                [68, -28, 120],
+                [-68, -28, -120],
+                [0, -70, 180],
+            ];
+
+            foreach ($dbTable->chairs as $dbChair) {
+                $fullLabel = $dbTable->number . '-' . $dbChair->number;
+                if (isset($chairIdxById[$dbChair->id])) {
+                    continue;
+                }
+                $keyWithTid = $dbTable->id . '|' . $fullLabel;
+                $keyNoTid = '0|' . $fullLabel;
+                if (isset($chairIdxByKey[$keyWithTid])) {
+                    if (empty($chairs[$chairIdxByKey[$keyWithTid]]['chair_id'])) {
+                        $chairs[$chairIdxByKey[$keyWithTid]]['chair_id'] = $dbChair->id;
+                    }
+                    continue;
+                }
+                if (isset($chairIdxByKey[$keyNoTid])) {
+                    $chairs[$chairIdxByKey[$keyNoTid]]['chair_id'] = $dbChair->id;
+                    $chairs[$chairIdxByKey[$keyNoTid]]['table_id'] = $dbTable->id;
+                    continue;
+                }
+
+                $off = $offsets[$existingForTable % count($offsets)];
+                $existingForTable++;
+                $chairs[] = [
+                    'id' => 'db_c_' . $dbChair->id,
+                    'chair_id' => $dbChair->id,
+                    'table_id' => $dbTable->id,
+                    'label' => $fullLabel,
+                    'x' => round($tx + $off[0]),
+                    'y' => round($ty + $off[1]),
+                    'rotation' => $off[2],
+                ];
+                $chairIdxById[$dbChair->id] = count($chairs) - 1;
+            }
+        }
+
+        $layout['tables'] = $tables;
+        $layout['chairs'] = $chairs;
+        return $layout;
     }
 
     public static function saveLayout(array $layout, string $section = 'صالة الحفلات'): void
@@ -72,7 +236,7 @@ class TableMapService
             ];
         }, $layout['tables'] ?? []));
 
-        $chairs = array_values(array_map(function ($c) {
+        $rawChairs = array_values(array_map(function ($c) {
             return [
                 'id' => (string) ($c['id'] ?? uniqid('c_')),
                 'chair_id' => isset($c['chair_id']) && $c['chair_id'] !== '' ? (int) $c['chair_id'] : null,
@@ -83,6 +247,24 @@ class TableMapService
                 'rotation' => (float) ($c['rotation'] ?? 0),
             ];
         }, $layout['chairs'] ?? []));
+
+        // Deduplicate chairs before saving
+        $chairs = [];
+        $seenChairIds = [];
+        $seenChairKeys = [];
+        foreach ($rawChairs as $c) {
+            $cid = $c['chair_id'];
+            $tid = $c['table_id'] ?? 0;
+            $lbl = trim($c['label']);
+            if ($cid !== null) {
+                if (isset($seenChairIds[$cid])) continue;
+                $seenChairIds[$cid] = true;
+            }
+            $k = $tid . '|' . $lbl;
+            if ($lbl !== '' && isset($seenChairKeys[$k])) continue;
+            if ($lbl !== '') $seenChairKeys[$k] = true;
+            $chairs[] = $c;
+        }
 
         $lines = array_values(array_map(function ($l) {
             return [
@@ -95,6 +277,19 @@ class TableMapService
                 'width' => (float) ($l['width'] ?? 2),
             ];
         }, $layout['lines'] ?? []));
+
+        $shapes = array_values(array_map(function ($s) {
+            return [
+                'id' => (string) ($s['id'] ?? uniqid('sh_')),
+                'type' => (string) ($s['type'] ?? 'circle'),
+                'label' => (string) ($s['label'] ?? ''),
+                'x' => (float) ($s['x'] ?? 900),
+                'y' => (float) ($s['y'] ?? 450),
+                'width' => (float) ($s['width'] ?? 90),
+                'height' => (float) ($s['height'] ?? 90),
+                'rotation' => (float) ($s['rotation'] ?? 0),
+            ];
+        }, $layout['shapes'] ?? []));
 
         $maxY = 1550;
         foreach ($tables as $t) {
@@ -124,6 +319,7 @@ class TableMapService
             'tables' => $tables,
             'chairs' => $chairs,
             'lines' => $lines,
+            'shapes' => $shapes,
         ];
 
         Setting::updateOrCreate(
@@ -249,6 +445,7 @@ class TableMapService
             'tables' => $tables,
             'chairs' => $chairs,
             'lines' => $lines,
+            'shapes' => $shapes,
         ];
     }
 

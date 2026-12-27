@@ -236,9 +236,6 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <button type="button" onclick="applyDefaultMapLayout()" class="btn btn-sm" style="background: rgba(212,175,55,0.18); color: #d4af37; border: 1px solid rgba(212,175,55,0.5); font-weight: 800;">
-                    <i class="fa-solid fa-table-cells"></i> الوضع الافتراضي لترتيب الطاولات
-                </button>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ
                 </button>
@@ -258,8 +255,94 @@
                 <button type="button" class="map-btn-add" onclick="mapAddChair()">اضافة كرسي</button>
                 <button type="button" id="btn-del-table" class="map-btn-del" onclick="mapDeleteTableAction()">حذف طاولة</button>
                 <button type="button" id="btn-del-chair" class="map-btn-del" onclick="mapDeleteChairAction()">حذف كرسي</button>
+                <button type="button" id="btn-edit-chair-mode" onclick="toggleChairEditMode()" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1.5px solid #2196f3; border-radius: 6px; padding: 6px 14px; font-weight: 800; font-size: 0.92rem; cursor: pointer;">
+                    <i class="fa-solid fa-pen-to-square"></i> تعديل
+                </button>
+                <button type="button" onclick="openAddShapeModal()" style="background: rgba(255,255,255,0.16); color: #ffffff; border: 1.5px solid #ffffff; border-radius: 6px; padding: 6px 14px; font-weight: 800; font-size: 0.92rem; cursor: pointer;">
+                    <i class="fa-solid fa-shapes"></i> إضافة شكل
+                </button>
             </div>
             @endif
+        </div>
+
+        <div id="edit-chair-mode-banner" class="delete-mode-banner" style="display: none; background: rgba(33,150,243,0.16); border-color: rgba(33,150,243,0.55); color: #90caf9;">
+            <span><i class="fa-solid fa-pen-to-square"></i> وضع التعديل مفعل — اضغط على أي كرسي لتعديل رقمه أو تغيير رقم طاولته</span>
+            <button type="button" onclick="toggleChairEditMode(false)" style="background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; font-weight: 700;">إغلاق التعديل</button>
+        </div>
+
+        {{-- Chair Edit Modal (Admin Edit Mode) --}}
+        <div id="chair-edit-modal" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #1a1a1a; border: 1px solid #d4af37; border-radius: 14px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 12px 40px rgba(0,0,0,0.65);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.1rem; font-weight: 800;">
+                        <i class="fa-solid fa-chair"></i> تعديل بيانات الكرسي
+                    </h3>
+                    <button type="button" onclick="closeChairEditModal()" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="margin-bottom: 12px;">
+                    <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 5px;">رقم / اسم الكرسي:</label>
+                    <input type="text" id="edit-chair-number-input" class="form-control" placeholder="مثال: 1 أو 2" style="background: #111; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 8px 12px; width: 100%;">
+                </div>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 5px;">رقم الطاولة:</label>
+                    <select id="edit-chair-table-select" class="form-control" style="background: #111; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 8px 12px; width: 100%;"></select>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="saveChairEditModal()" class="btn btn-success" style="flex: 1; font-weight: 800;">
+                        <i class="fa-solid fa-check"></i> حفظ التعديل
+                    </button>
+                    <button type="button" onclick="closeChairEditModal()" class="btn btn-outline" style="flex: 1;">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        {{-- Add Shape Modal (Square / Rectangle / Circle) --}}
+        <div id="add-shape-modal" style="display: none; position: fixed; inset: 0; z-index: 10055; background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #1a1a1a; border: 1px solid #ffffff; border-radius: 14px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 12px 40px rgba(0,0,0,0.65);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                    <h3 style="margin: 0; color: #ffffff; font-size: 1.1rem; font-weight: 800;">
+                        <i class="fa-solid fa-shapes" style="color: #d4af37;"></i> إضافة شكل للخريطة
+                    </h3>
+                    <button type="button" onclick="closeAddShapeModal()" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="margin-bottom: 12px;">
+                    <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px;">اختر نوع الشكل:</label>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                        <button type="button" class="shape-type-btn" data-shape="circle" onclick="selectShapeType('circle')" style="background: #2b2b2b; color: #fff; border: 2px solid #d4af37; border-radius: 8px; padding: 10px 6px; font-weight: 800; cursor: pointer;">
+                            <i class="fa-regular fa-circle" style="display: block; font-size: 1.3rem; margin-bottom: 4px;"></i>
+                            دائرة
+                        </button>
+                        <button type="button" class="shape-type-btn" data-shape="square" onclick="selectShapeType('square')" style="background: #222; color: #ccc; border: 1px solid #444; border-radius: 8px; padding: 10px 6px; font-weight: 800; cursor: pointer;">
+                            <i class="fa-regular fa-square" style="display: block; font-size: 1.3rem; margin-bottom: 4px;"></i>
+                            مربع
+                        </button>
+                        <button type="button" class="shape-type-btn" data-shape="rectangle" onclick="selectShapeType('rectangle')" style="background: #222; color: #ccc; border: 1px solid #444; border-radius: 8px; padding: 10px 6px; font-weight: 800; cursor: pointer;">
+                            <i class="fa-solid fa-rectangle-list" style="display: block; font-size: 1.3rem; margin-bottom: 4px;"></i>
+                            مستطيل
+                        </button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 5px;">الاسم داخل الشكل (مثال: عمود):</label>
+                    <input type="text" id="add-shape-label-input" class="form-control" placeholder="اكتب الاسم هنا..." style="background: #111; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 8px 12px; width: 100%;">
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="confirmAddShape()" class="btn btn-success" style="flex: 1; font-weight: 800;">
+                        <i class="fa-solid fa-plus"></i> إضافة
+                    </button>
+                    <button type="button" onclick="closeAddShapeModal()" class="btn btn-outline" style="flex: 1;">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
         </div>
 
         <div id="delete-mode-banner" class="delete-mode-banner" style="display: none;">
@@ -326,7 +409,7 @@
     </div>
 
     {{-- Livewire-synced statuses & layout bridge --}}
-    <div id="map-statuses-sync" data-statuses='@json($chairStatuses)' data-bookings='@json($chairBookings)' data-table-statuses='@json($tableStatuses)' data-table-bookings='@json($tableBookings)' data-layout='@json($layout)' style="display: none;"></div>
+    <div id="map-statuses-sync" data-section="{{ $activeSection }}" data-statuses='@json($chairStatuses)' data-bookings='@json($chairBookings)' data-table-statuses='@json($tableStatuses)' data-table-bookings='@json($tableBookings)' data-layout='@json($layout)' style="display: none;"></div>
 
     {{-- Table Bookings List Modal (when clicking a booked table with multiple chair bookings) --}}
     @if($showTableBookingsModal)
@@ -488,12 +571,15 @@
             const CAN_MANAGE_BOOKINGS = @json($canManageBookings);
             const CAN_BOOK = @json($canBook);
             let mapData = @json($layout);
+            let currentSection = @json($activeSection);
             let chairStatuses = @json($chairStatuses);
             let chairBookings = @json($chairBookings);
             let tableStatuses = @json($tableStatuses);
             let tableBookings = @json($tableBookings);
             let selected = null; // { type: 'table'|'chair'|'stage', id: string }
             let deleteMode = null; // null | 'table' | 'chair'
+            let chairEditMode = false;
+            let editingChairMapId = null;
             let dragging = null; // { type, id, offsetX, offsetY }
             let saveTimeout = null;
 
@@ -524,17 +610,114 @@
                 });
             };
 
-            window.applyDefaultMapLayout = function () {
-                clearTimeout(saveTimeout);
-                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري تطبيق الترتيب الافتراضي...', '#ffb74d');
-                @this.call('resetToDefault').then((freshLayout) => {
-                    if (freshLayout && freshLayout.tables && freshLayout.chairs) {
-                        mapData = freshLayout;
-                        selected = null;
-                        setDeleteMode(null);
-                        renderMap();
-                        setStatus('<i class="fa-solid fa-circle-check"></i> تم تطبيق الترتيب الافتراضي', '#81c784');
+            window.toggleChairEditMode = function (forceVal) {
+                if (typeof forceVal === 'boolean') {
+                    chairEditMode = forceVal;
+                } else {
+                    chairEditMode = !chairEditMode;
+                }
+                if (chairEditMode) {
+                    setDeleteMode(null);
+                }
+                const btn = document.getElementById('btn-edit-chair-mode');
+                const banner = document.getElementById('edit-chair-mode-banner');
+                if (btn) {
+                    btn.style.background = chairEditMode ? '#2196f3' : 'rgba(33,150,243,0.2)';
+                    btn.style.color = chairEditMode ? '#ffffff' : '#64b5f6';
+                }
+                if (banner) {
+                    banner.style.display = chairEditMode ? 'flex' : 'none';
+                }
+            };
+
+            window.openChairEditModal = function (chairId) {
+                const c = findItem('chair', chairId);
+                if (!c) return;
+                editingChairMapId = chairId;
+
+                const numInput = document.getElementById('edit-chair-number-input');
+                const tblSelect = document.getElementById('edit-chair-table-select');
+                const modal = document.getElementById('chair-edit-modal');
+                if (!numInput || !tblSelect || !modal) return;
+
+                let lbl = String(c.label || '');
+                let currentTablePrefix = '';
+                let chairNum = lbl;
+                if (lbl.includes('-')) {
+                    const parts = lbl.split('-');
+                    currentTablePrefix = parts[0];
+                    chairNum = parts.slice(1).join('-');
+                }
+                numInput.value = chairNum;
+
+                tblSelect.innerHTML = '';
+                const sortedTables = [...(mapData.tables || [])].sort((a, b) => {
+                    const na = parseInt(a.label, 10);
+                    const nb = parseInt(b.label, 10);
+                    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                    return String(a.label || '').localeCompare(String(b.label || ''));
+                });
+
+                sortedTables.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = 'طاولة ' + (t.label || '');
+                    const matchById = c.table_id && t.table_id && Number(c.table_id) === Number(t.table_id);
+                    const matchByLbl = !matchById && currentTablePrefix && String(t.label) === String(currentTablePrefix);
+                    if (matchById || matchByLbl) {
+                        opt.selected = true;
                     }
+                    tblSelect.appendChild(opt);
+                });
+
+                modal.style.display = 'flex';
+            };
+
+            window.closeChairEditModal = function () {
+                const modal = document.getElementById('chair-edit-modal');
+                if (modal) modal.style.display = 'none';
+                editingChairMapId = null;
+            };
+
+            window.saveChairEditModal = function () {
+                if (!editingChairMapId) return;
+                const c = findItem('chair', editingChairMapId);
+                if (!c) return;
+
+                const numInput = document.getElementById('edit-chair-number-input');
+                const tblSelect = document.getElementById('edit-chair-table-select');
+                const newChairNum = (numInput?.value || '').trim();
+                const targetTableMapId = tblSelect?.value || '';
+                const targetTable = findItem('table', targetTableMapId);
+
+                if (!newChairNum) {
+                    alert('يرجى إدخال رقم أو اسم الكرسي');
+                    return;
+                }
+
+                const newTableId = targetTable ? (targetTable.table_id ?? null) : (c.table_id ?? null);
+                const newTableLabel = targetTable ? String(targetTable.label || '') : '';
+
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري تعديل الكرسي...', '#ffb74d');
+                @this.call('updateMapChairDetails', c.chair_id ?? null, c.table_id ?? null, newTableId, newTableLabel, newChairNum).then((res) => {
+                    if (res) {
+                        if (res.chair_id) c.chair_id = res.chair_id;
+                        if (res.table_id) {
+                            c.table_id = res.table_id;
+                            if (targetTable && !targetTable.table_id) {
+                                targetTable.table_id = res.table_id;
+                            }
+                        }
+                        if (res.label) c.label = res.label;
+                    } else if (newTableLabel) {
+                        c.label = newTableLabel + '-' + newChairNum;
+                        c.table_id = newTableId;
+                    } else {
+                        c.label = newChairNum;
+                    }
+                    closeChairEditModal();
+                    renderMap();
+                    scheduleSave();
                 });
             };
 
@@ -640,6 +823,60 @@
                         });
                     }
                     svg.appendChild(lineEl);
+                });
+
+                // 0b. Custom White Shapes (Square / Rectangle / Circle)
+                if (!Array.isArray(mapData.shapes)) mapData.shapes = [];
+                mapData.shapes.forEach((sh) => {
+                    const shW = parseFloat(sh.width) || 90;
+                    const shH = parseFloat(sh.height) || 90;
+                    const shRot = parseFloat(sh.rotation) || 0;
+                    const isShSel = selected && selected.type === 'shape' && selected.id === sh.id;
+                    const shG = createEl('g', {
+                        class: CAN_MOVE_EDIT ? 'map-draggable' : '',
+                        transform: `translate(${sh.x ?? 900}, ${sh.y ?? 450}) rotate(${shRot})`,
+                        style: CAN_MOVE_EDIT ? 'cursor: grab;' : ''
+                    });
+
+                    if (sh.type === 'circle') {
+                        const r = Math.max(20, Math.min(shW, shH) / 2);
+                        shG.appendChild(createEl('circle', {
+                            cx: 0, cy: 0, r: r,
+                            fill: '#ffffff',
+                            stroke: isShSel ? '#00ff3c' : '#222222',
+                            'stroke-width': isShSel ? 4 : 2
+                        }));
+                    } else {
+                        shG.appendChild(createEl('rect', {
+                            x: -shW / 2, y: -shH / 2,
+                            width: shW, height: shH,
+                            rx: 8,
+                            fill: '#ffffff',
+                            stroke: isShSel ? '#00ff3c' : '#222222',
+                            'stroke-width': isShSel ? 4 : 2
+                        }));
+                    }
+
+                    if (sh.label) {
+                        const shTxt = createEl('text', {
+                            x: 0, y: 0,
+                            'text-anchor': 'middle',
+                            'dominant-baseline': 'central',
+                            fill: '#111111',
+                            'font-size': Math.max(14, Math.min(26, Math.round(Math.min(shW, shH) * 0.24))),
+                            'font-weight': '800',
+                            'font-family': 'Tajawal, sans-serif',
+                            'pointer-events': 'none'
+                        });
+                        shTxt.textContent = sh.label;
+                        shG.appendChild(shTxt);
+                    }
+
+                    if (CAN_MOVE_EDIT) {
+                        shG.addEventListener('mousedown', (e) => onItemDown(e, 'shape', sh.id));
+                        shG.addEventListener('touchstart', (e) => onItemDown(e, 'shape', sh.id), { passive: false });
+                    }
+                    svg.appendChild(shG);
                 });
 
                 if (drawingLine) {
@@ -843,10 +1080,20 @@
                     return;
                 }
                 if (CAN_ADD_DELETE && deleteMode === 'chair' && type === 'chair') {
+                    const delC = findItem('chair', id);
+                    if (delC && delC.chair_id) {
+                        @this.call('deleteDbChairForMap', delC.chair_id);
+                    }
                     mapData.chairs = mapData.chairs.filter(c => c.id !== id);
                     if (selected && selected.id === id) selected = null;
                     renderMap();
                     scheduleSave();
+                    return;
+                }
+
+                // Admin Edit Chair Mode
+                if (CAN_MOVE_EDIT && chairEditMode && type === 'chair') {
+                    openChairEditModal(id);
                     return;
                 }
 
@@ -1012,6 +1259,7 @@
                 if (type === 'stage') return mapData.stage;
                 if (type === 'table') return mapData.tables.find(t => t.id === id);
                 if (type === 'chair') return mapData.chairs.find(c => c.id === id);
+                if (type === 'shape') return (mapData.shapes || []).find(s => s.id === id);
                 return null;
             }
 
@@ -1077,6 +1325,21 @@
                     rotRange.value = rot;
                     rotVal.textContent = rot + '°';
                     delBtn.style.display = 'inline-flex';
+                } else if (selected.type === 'shape') {
+                    typeLabel.textContent = 'تعديل الشكل';
+                    sizeControls.style.display = 'flex';
+                    rotControls.style.display = 'flex';
+                    if (chairSpacingCtrl) chairSpacingCtrl.style.display = 'none';
+                    const sw = Math.round(item.width || 90);
+                    const sh = Math.round(item.height || 90);
+                    const srot = Math.round(item.rotation || 0);
+                    widthRange.value = sw;
+                    widthVal.textContent = sw;
+                    heightRange.value = sh;
+                    heightVal.textContent = sh;
+                    rotRange.value = srot;
+                    rotVal.textContent = srot + '°';
+                    delBtn.style.display = 'inline-flex';
                 }
             }
 
@@ -1115,7 +1378,21 @@
             };
 
             window.setStageSize = function (prop, val) {
-                if (!selected || selected.type !== 'stage') return;
+                if (!selected) return;
+                if (selected.type === 'shape') {
+                    const sh = findItem('shape', selected.id);
+                    if (!sh) return;
+                    const num = parseInt(val, 10) || 90;
+                    sh[prop] = num;
+                    if (sh.type === 'circle' || sh.type === 'square') {
+                        sh.width = num;
+                        sh.height = num;
+                    }
+                    renderMap();
+                    scheduleSave();
+                    return;
+                }
+                if (selected.type !== 'stage') return;
                 const st = mapData.stage;
                 const num = parseInt(val, 10) || (prop === 'width' ? 900 : 110);
                 const oldW = parseFloat(st.width) || 900;
@@ -1139,7 +1416,7 @@
             };
 
             window.setSelectedRotation = function (deg) {
-                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage')) return;
+                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage' && selected.type !== 'shape')) return;
                 const item = findItem(selected.type, selected.id);
                 if (!item) return;
                 item.rotation = parseInt(deg, 10) || 0;
@@ -1148,7 +1425,7 @@
             };
 
             window.rotateSelected = function (delta) {
-                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage')) return;
+                if (!selected || (selected.type !== 'chair' && selected.type !== 'stage' && selected.type !== 'shape')) return;
                 const item = findItem(selected.type, selected.id);
                 if (!item) return;
                 let next = ((item.rotation || 0) + delta);
@@ -1164,9 +1441,61 @@
                 if (selected.type === 'table') {
                     mapData.tables = mapData.tables.filter(t => t.id !== selected.id);
                 } else if (selected.type === 'chair') {
+                    const delC = findItem('chair', selected.id);
+                    if (delC && delC.chair_id) {
+                        @this.call('deleteDbChairForMap', delC.chair_id);
+                    }
                     mapData.chairs = mapData.chairs.filter(c => c.id !== selected.id);
+                } else if (selected.type === 'shape') {
+                    mapData.shapes = (mapData.shapes || []).filter(s => s.id !== selected.id);
                 }
                 selected = null;
+                renderMap();
+                scheduleSave();
+            };
+
+            let pendingShapeType = 'circle';
+            window.openAddShapeModal = function () {
+                setDeleteMode(null);
+                if (typeof toggleChairEditMode === 'function') toggleChairEditMode(false);
+                pendingShapeType = 'circle';
+                selectShapeType('circle');
+                const input = document.getElementById('add-shape-label-input');
+                if (input) input.value = '';
+                const modal = document.getElementById('add-shape-modal');
+                if (modal) modal.style.display = 'flex';
+            };
+            window.closeAddShapeModal = function () {
+                const modal = document.getElementById('add-shape-modal');
+                if (modal) modal.style.display = 'none';
+            };
+            window.selectShapeType = function (type) {
+                pendingShapeType = type;
+                document.querySelectorAll('.shape-type-btn').forEach(btn => {
+                    const active = btn.getAttribute('data-shape') === type;
+                    btn.style.border = active ? '2px solid #d4af37' : '1px solid #444';
+                    btn.style.background = active ? '#2b2b2b' : '#222';
+                    btn.style.color = active ? '#ffffff' : '#cccccc';
+                });
+            };
+            window.confirmAddShape = function () {
+                const label = (document.getElementById('add-shape-label-input')?.value || '').trim();
+                const w = pendingShapeType === 'rectangle' ? 160 : 90;
+                const h = pendingShapeType === 'rectangle' ? 80 : 90;
+                if (!Array.isArray(mapData.shapes)) mapData.shapes = [];
+                const newId = 'sh_' + Date.now();
+                mapData.shapes.push({
+                    id: newId,
+                    type: pendingShapeType,
+                    label: label,
+                    x: 900,
+                    y: 420,
+                    width: w,
+                    height: h,
+                    rotation: 0
+                });
+                selected = { type: 'shape', id: newId };
+                closeAddShapeModal();
                 renderMap();
                 scheduleSave();
             };
@@ -1319,10 +1648,10 @@
             };
 
             function registerLivewireMapHooks() {
-                if (window.__mapHooksRegistered || typeof Livewire === 'undefined') return;
-                window.__mapHooksRegistered = true;
+                if (!svg || svg.__mapHooksRegistered || typeof Livewire === 'undefined') return;
+                svg.__mapHooksRegistered = true;
 
-                Livewire.on('map-reset', (event) => {
+                const applyResetPayload = (event) => {
                     if (event && event.layout) {
                         mapData = event.layout;
                         if (event.chairStatuses) chairStatuses = event.chairStatuses;
@@ -1334,7 +1663,9 @@
                         renderMap();
                         setStatus('<i class="fa-solid fa-circle-check"></i> تم تحديث الخريطة', '#81c784');
                     }
-                });
+                };
+
+                Livewire.on('map-reset', applyResetPayload);
 
                 Livewire.hook('morph.updated', () => {
                     const syncEl = document.getElementById('map-statuses-sync');
@@ -1344,10 +1675,14 @@
                             chairBookings = JSON.parse(syncEl.getAttribute('data-bookings') || '{}');
                             tableStatuses = JSON.parse(syncEl.getAttribute('data-table-statuses') || '{}');
                             tableBookings = JSON.parse(syncEl.getAttribute('data-table-bookings') || '{}');
-                            if (!dragging && !stageAction && !CAN_MOVE_EDIT) {
+                            const newSection = syncEl.getAttribute('data-section') || '';
+                            const sectionChanged = newSection !== '' && newSection !== currentSection;
+                            if (sectionChanged || (!dragging && !stageAction && !CAN_MOVE_EDIT)) {
                                 const freshLayout = JSON.parse(syncEl.getAttribute('data-layout') || 'null');
                                 if (freshLayout && freshLayout.tables && freshLayout.chairs) {
                                     mapData = freshLayout;
+                                    currentSection = newSection;
+                                    selected = null;
                                 }
                             }
                             renderMap();
