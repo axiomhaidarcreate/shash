@@ -236,6 +236,9 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="confirmResetAllGreen()" class="btn btn-sm" style="background: rgba(0,200,83,0.18); color: #69f0ae; border: 1px solid rgba(0,200,83,0.5); font-weight: 800;">
+                    <i class="fa-solid fa-rotate-left"></i> إعادة تعيين
+                </button>
                 <button type="button" onclick="manualSaveMap()" class="btn btn-sm btn-success">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ
                 </button>
@@ -611,6 +614,14 @@
                 });
             };
 
+            window.confirmResetAllGreen = function () {
+                if (!confirm('هل تريد إعادة تعيين جميع الطاولات والكراسي في هذه الصالة لتصبح متاحة (خضراء)؟')) {
+                    return;
+                }
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري إعادة التعيين...', '#ffb74d');
+                @this.call('resetSectionStatuses');
+            };
+
             window.toggleChairEditMode = function (forceVal) {
                 if (typeof forceVal === 'boolean') {
                     chairEditMode = forceVal;
@@ -900,6 +911,41 @@
                         shG.addEventListener('mousedown', (e) => onItemDown(e, 'shape', sh.id));
                         shG.addEventListener('touchstart', (e) => onItemDown(e, 'shape', sh.id), { passive: false });
                     }
+                    if (isShSel && CAN_MOVE_EDIT) {
+                        shG.appendChild(createEl('rect', {
+                            x: -shW / 2, y: -shH / 2, width: shW, height: shH,
+                            fill: 'none', stroke: '#00ff3c', 'stroke-width': 2, 'stroke-dasharray': '5 3',
+                            'pointer-events': 'none'
+                        }));
+                        const shCorners = [
+                            { hx: -shW / 2, hy: -shH / 2, cursor: 'nwse-resize' },
+                            { hx: shW / 2, hy: -shH / 2, cursor: 'nesw-resize' },
+                            { hx: -shW / 2, hy: shH / 2, cursor: 'nesw-resize' },
+                            { hx: shW / 2, hy: shH / 2, cursor: 'nwse-resize' }
+                        ];
+                        shCorners.forEach((c) => {
+                            const h = createEl('rect', {
+                                x: c.hx - 8, y: c.hy - 8, width: 16, height: 16, rx: 4,
+                                fill: '#00ff3c', stroke: '#000', 'stroke-width': 2,
+                                style: `cursor: ${c.cursor};`
+                            });
+                            h.addEventListener('mousedown', (e) => onShapeHandleDown(e, sh.id, 'resize'));
+                            h.addEventListener('touchstart', (e) => onShapeHandleDown(e, sh.id, 'resize'), { passive: false });
+                            shG.appendChild(h);
+                        });
+                        shG.appendChild(createEl('line', {
+                            x1: 0, y1: -shH / 2, x2: 0, y2: -shH / 2 - 26,
+                            stroke: '#00ff3c', 'stroke-width': 2, 'pointer-events': 'none'
+                        }));
+                        const shRotHandle = createEl('circle', {
+                            cx: 0, cy: -shH / 2 - 30, r: 9,
+                            fill: '#00ff3c', stroke: '#000', 'stroke-width': 2,
+                            style: 'cursor: grab;'
+                        });
+                        shRotHandle.addEventListener('mousedown', (e) => onShapeHandleDown(e, sh.id, 'rotate'));
+                        shRotHandle.addEventListener('touchstart', (e) => onShapeHandleDown(e, sh.id, 'rotate'), { passive: false });
+                        shG.appendChild(shRotHandle);
+                    }
                     svg.appendChild(shG);
                 });
 
@@ -1152,6 +1198,7 @@
             }
 
             let stageAction = null; // null | { mode: 'resize'|'rotate', cx, cy }
+            let shapeAction = null; // null | { id, mode: 'resize'|'rotate', cx, cy }
             let drawLineMode = false;
             let drawingLine = null; // { x1, y1, x2, y2, color, width }
 
@@ -1179,7 +1226,53 @@
                 };
             }
 
+            function onShapeHandleDown(evt, id, mode) {
+                evt.stopPropagation();
+                if (evt.cancelable) evt.preventDefault();
+                const sh = findItem('shape', id);
+                if (!sh) return;
+                shapeAction = {
+                    id,
+                    mode,
+                    cx: parseFloat(sh.x) || 900,
+                    cy: parseFloat(sh.y) || 450
+                };
+            }
+
             function onPointerMove(evt) {
+                if (shapeAction) {
+                    if (evt.cancelable) evt.preventDefault();
+                    const pt = getSvgPoint(evt);
+                    const sh = findItem('shape', shapeAction.id);
+                    if (!sh) return;
+                    if (shapeAction.mode === 'rotate') {
+                        const rad = Math.atan2(pt.y - shapeAction.cy, pt.x - shapeAction.cx);
+                        let deg = Math.round((rad * 180 / Math.PI) + 90);
+                        if (deg > 180) deg -= 360;
+                        if (deg < -180) deg += 360;
+                        sh.rotation = deg;
+                    } else if (shapeAction.mode === 'resize') {
+                        const rotRad = -((parseFloat(sh.rotation) || 0) * Math.PI / 180);
+                        const dx = pt.x - shapeAction.cx;
+                        const dy = pt.y - shapeAction.cy;
+                        const localX = dx * Math.cos(rotRad) - dy * Math.sin(rotRad);
+                        const localY = dx * Math.sin(rotRad) + dy * Math.cos(rotRad);
+                        if (sh.type === 'circle' || sh.type === 'square') {
+                            const size = Math.round(Math.max(40, Math.min(800, Math.max(Math.abs(localX), Math.abs(localY)) * 2)));
+                            sh.width = size;
+                            sh.height = size;
+                        } else {
+                            sh.width = Math.round(Math.max(50, Math.min(1200, Math.abs(localX) * 2)));
+                            sh.height = Math.round(Math.max(40, Math.min(800, Math.abs(localY) * 2)));
+                        }
+                    }
+                    renderMap();
+                    return;
+                }
+                if (shapeAction) {
+                    shapeAction = null;
+                    scheduleSave();
+                }
                 if (stageAction) {
                     if (evt.cancelable) evt.preventDefault();
                     const pt = getSvgPoint(evt);
@@ -1243,6 +1336,10 @@
                     }
                     drawingLine = null;
                     renderMap();
+                }
+                if (shapeAction) {
+                    shapeAction = null;
+                    scheduleSave();
                 }
                 if (stageAction) {
                     stageAction = null;

@@ -268,6 +268,58 @@ class TableMapManager extends Component
         return $this->layout;
     }
 
+    public function resetSectionStatuses(): void
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return;
+        }
+
+        $sectionTables = Table::where('section', $this->activeSection)->get();
+        $tableIds = $sectionTables->pluck('id')->toArray();
+        $tableNumbers = $sectionTables->pluck('number')->map(fn ($n) => (string) $n)->toArray();
+
+        if (!empty($tableIds)) {
+            Table::whereIn('id', $tableIds)->update(['status' => 'empty']);
+            Chair::whereIn('table_id', $tableIds)->update(['status' => 'empty']);
+        }
+
+        $date = $this->selectedDate ?: now()->toDateString();
+        $eventId = $this->selectedEventId;
+
+        \App\Models\EventBooking::where('status', '!=', 'rejected')
+            ->where(function ($q) use ($date, $eventId) {
+                $q->whereDate('booking_date', $date);
+                if ($eventId) {
+                    $q->orWhere('event_id', $eventId);
+                }
+            })
+            ->where(function ($q) use ($tableIds, $tableNumbers) {
+                if (!empty($tableIds)) {
+                    $q->whereIn('table_id', $tableIds);
+                }
+                if (!empty($tableNumbers)) {
+                    $q->orWhereIn('table_number', $tableNumbers);
+                }
+            })
+            ->update(['status' => 'rejected']);
+
+        $this->layout = TableMapService::getLayout($this->activeSection);
+        $statusData = TableMapService::computeStatusesAndCounts(
+            $this->layout,
+            $date,
+            $eventId
+        );
+
+        $this->dispatch(
+            'map-reset',
+            layout: $this->layout,
+            chairStatuses: $statusData['chairStatuses'],
+            chairBookings: $statusData['chairBookings'] ?? [],
+            tableStatuses: $statusData['tableStatuses'] ?? [],
+            tableBookings: $statusData['tableBookings'] ?? []
+        );
+    }
+
     public function updatedBookingCustomerPhone($value): void
     {
         $clean = trim((string) $value);
