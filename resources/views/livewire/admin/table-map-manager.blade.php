@@ -261,6 +261,7 @@
                 <button type="button" onclick="openAddShapeModal()" style="background: rgba(255,255,255,0.16); color: #ffffff; border: 1.5px solid #ffffff; border-radius: 6px; padding: 6px 14px; font-weight: 800; font-size: 0.92rem; cursor: pointer;">
                     <i class="fa-solid fa-shapes"></i> إضافة شكل
                 </button>
+                <button type="button" id="btn-del-shape" class="map-btn-del" onclick="mapDeleteShapeAction()">حذف شكل</button>
             </div>
             @endif
         </div>
@@ -1113,6 +1114,13 @@
                     scheduleSave();
                     return;
                 }
+                if (CAN_ADD_DELETE && deleteMode === 'shape' && type === 'shape') {
+                    mapData.shapes = (mapData.shapes || []).filter(s => s.id !== id);
+                    if (selected && selected.id === id) selected = null;
+                    renderMap();
+                    scheduleSave();
+                    return;
+                }
 
                 // Admin Edit Chair Mode
                 if (CAN_MOVE_EDIT && chairEditMode && type === 'chair') {
@@ -1527,11 +1535,13 @@
                 deleteMode = deleteMode === mode ? null : mode;
                 const btnT = document.getElementById('btn-del-table');
                 const btnC = document.getElementById('btn-del-chair');
+                const btnS = document.getElementById('btn-del-shape');
                 const banner = document.getElementById('delete-mode-banner');
                 const bannerText = document.getElementById('delete-mode-text');
 
-                btnT.classList.toggle('active-mode', deleteMode === 'table');
-                btnC.classList.toggle('active-mode', deleteMode === 'chair');
+                if (btnT) btnT.classList.toggle('active-mode', deleteMode === 'table');
+                if (btnC) btnC.classList.toggle('active-mode', deleteMode === 'chair');
+                if (btnS) btnS.classList.toggle('active-mode', deleteMode === 'shape');
 
                 if (deleteMode === 'table') {
                     banner.style.display = 'flex';
@@ -1539,6 +1549,9 @@
                 } else if (deleteMode === 'chair') {
                     banner.style.display = 'flex';
                     bannerText.textContent = 'وضع حذف الكراسي مفعل — اضغط على أي كرسي لحذفه';
+                } else if (deleteMode === 'shape') {
+                    banner.style.display = 'flex';
+                    bannerText.textContent = 'وضع حذف الأشكال مفعل — اضغط على أي شكل أبيض لحذفه';
                 } else {
                     banner.style.display = 'none';
                 }
@@ -1667,6 +1680,14 @@
                     deleteCurrentlySelected();
                 } else {
                     setDeleteMode('chair');
+                }
+            };
+
+            window.mapDeleteShapeAction = function () {
+                if (selected && selected.type === 'shape') {
+                    deleteCurrentlySelected();
+                } else {
+                    setDeleteMode('shape');
                 }
             };
 

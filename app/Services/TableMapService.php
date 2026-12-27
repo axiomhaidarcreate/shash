@@ -377,6 +377,8 @@ class TableMapService
                 'stage' => self::defaultStage(),
                 'tables' => [],
                 'chairs' => [],
+                'lines' => [],
+                'shapes' => [],
             ];
         }
 
@@ -444,8 +446,8 @@ class TableMapService
             'stage' => self::defaultStage(),
             'tables' => $tables,
             'chairs' => $chairs,
-            'lines' => $lines,
-            'shapes' => $shapes,
+            'lines' => [],
+            'shapes' => [],
         ];
     }
 
