@@ -801,7 +801,30 @@
             function renderMap() {
                 const cw = (mapData.canvas && mapData.canvas.width) ? mapData.canvas.width : 1800;
                 const ch = (mapData.canvas && mapData.canvas.height) ? mapData.canvas.height : 1650;
-                svg.setAttribute('viewBox', `0 80 ${cw} ${ch}`);
+                let vbMinX = 0, vbMaxX = cw, vbMinY = 80, vbMaxY = 80 + ch;
+                (mapData.tables || []).forEach(t => {
+                    const tx = parseFloat(t.x) || 0, ty = parseFloat(t.y) || 0;
+                    vbMinX = Math.min(vbMinX, tx - 60);
+                    vbMaxX = Math.max(vbMaxX, tx + 60);
+                    vbMinY = Math.min(vbMinY, ty - 60);
+                    vbMaxY = Math.max(vbMaxY, ty + 60);
+                });
+                (mapData.chairs || []).forEach(c => {
+                    const cx = parseFloat(c.x) || 0, cy = parseFloat(c.y) || 0;
+                    vbMinX = Math.min(vbMinX, cx - 50);
+                    vbMaxX = Math.max(vbMaxX, cx + 50);
+                    vbMinY = Math.min(vbMinY, cy - 50);
+                    vbMaxY = Math.max(vbMaxY, cy + 50);
+                });
+                (mapData.shapes || []).forEach(s => {
+                    const sx = parseFloat(s.x) || 0, sy = parseFloat(s.y) || 0;
+                    const sw = (parseFloat(s.width) || 90) / 2 + 20, sh = (parseFloat(s.height) || 90) / 2 + 20;
+                    vbMinX = Math.min(vbMinX, sx - sw);
+                    vbMaxX = Math.max(vbMaxX, sx + sw);
+                    vbMinY = Math.min(vbMinY, sy - sh);
+                    vbMaxY = Math.max(vbMaxY, sy + sh);
+                });
+                svg.setAttribute('viewBox', `${Math.round(vbMinX)} ${Math.round(vbMinY)} ${Math.round(vbMaxX - vbMinX)} ${Math.round(vbMaxY - vbMinY)}`);
                 svg.innerHTML = '';
 
                 // 0. Custom Thin Colored Lines
