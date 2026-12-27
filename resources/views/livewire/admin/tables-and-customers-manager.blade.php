@@ -360,10 +360,17 @@
                 $mch = $mapLayout['canvas']['height'] ?? 1650;
                 $mTables = $mapLayout['tables'] ?? [];
                 $mChairs = $mapLayout['chairs'] ?? [];
+                $mShapes = $mapLayout['shapes'] ?? [];
                 $minY = 260;
                 foreach ($mTables as $mtTmp) {
                     if (isset($mtTmp['y']) && ($mtTmp['y'] - 60) < $minY) {
                         $minY = max(60, (int) ($mtTmp['y'] - 60));
+                    }
+                }
+                foreach ($mShapes as $msTmp) {
+                    $shHalf = ((float) ($msTmp['height'] ?? 90)) / 2 + 20;
+                    if (isset($msTmp['y']) && ($msTmp['y'] - $shHalf) < $minY) {
+                        $minY = max(60, (int) ($msTmp['y'] - $shHalf));
                     }
                 }
             @endphp
@@ -377,6 +384,28 @@
                               stroke="{{ $mln['color'] ?? '#d4af37' }}"
                               stroke-width="{{ $mln['width'] ?? 2 }}"
                               stroke-linecap="round" />
+                    @endforeach
+
+                    {{-- Custom White Shapes --}}
+                    @foreach($mShapes as $msh)
+                        @php
+                            $mshW = (float)($msh['width'] ?? 90);
+                            $mshH = (float)($msh['height'] ?? 90);
+                            $mshRot = (float)($msh['rotation'] ?? 0);
+                            $mshType = $msh['type'] ?? 'circle';
+                        @endphp
+                        <g transform="translate({{ $msh['x'] ?? 900 }}, {{ $msh['y'] ?? 450 }}) rotate({{ $mshRot }})">
+                            @if($mshType === 'circle')
+                                <circle cx="0" cy="0" r="{{ max(20, min($mshW, $mshH) / 2) }}" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                            @else
+                                <rect x="{{ -$mshW / 2 }}" y="{{ -$mshH / 2 }}" width="{{ $mshW }}" height="{{ $mshH }}" rx="8" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                            @endif
+                            @if(!empty($msh['label']))
+                                <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
+                                      fill="#111111" font-size="{{ max(14, min(26, round(min($mshW, $mshH) * 0.24))) }}"
+                                      font-weight="800" font-family="Tajawal, sans-serif">{{ $msh['label'] }}</text>
+                            @endif
+                        </g>
                     @endforeach
 
                     {{-- Tables --}}
