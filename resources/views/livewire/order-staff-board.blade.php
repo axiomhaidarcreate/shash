@@ -148,18 +148,18 @@
                         foreach ($omTables as $tItem) {
                             $tx = (float) ($tItem['x'] ?? 0);
                             $ty = (float) ($tItem['y'] ?? 0);
-                            $minX = min($minX, $tx - 55);
-                            $maxX = max($maxX, $tx + 55);
-                            $minY = min($minY, $ty - 55);
-                            $maxY = max($maxY, $ty + 55);
+                            $minX = min($minX, $tx - 65);
+                            $maxX = max($maxX, $tx + 65);
+                            $minY = min($minY, $ty - 65);
+                            $maxY = max($maxY, $ty + 65);
                         }
                         foreach ($omChairs as $cItem) {
                             $cx = (float) ($cItem['x'] ?? 0);
                             $cy = (float) ($cItem['y'] ?? 0);
-                            $minX = min($minX, $cx - 40);
-                            $maxX = max($maxX, $cx + 40);
-                            $minY = min($minY, $cy - 40);
-                            $maxY = max($maxY, $cy + 40);
+                            $minX = min($minX, $cx - 50);
+                            $maxX = max($maxX, $cx + 50);
+                            $minY = min($minY, $cy - 50);
+                            $maxY = max($maxY, $cy + 50);
                         }
                         if ($minX >= $maxX) { $minX = 0; $maxX = $omCw; }
                         if ($minY >= $maxY) { $minY = 80; $maxY = $omCh; }
@@ -235,13 +235,13 @@
                                        style="cursor: pointer;"
                                        @if($omtId) wire:click="selectTable({{ $omtId }})" @endif
                                        transform="translate({{ $omt['x'] ?? 0 }}, {{ $omt['y'] ?? 0 }})">
-                                        <circle cx="0" cy="0" r="36"
+                                        <circle cx="0" cy="0" r="44"
                                                 fill="{{ $isTblBooked ? '#b71c1c' : '#cca229' }}"
                                                 stroke="{{ $isTblSelected ? '#00ff3c' : ($isTblBooked ? '#ff5252' : 'none') }}"
                                                 stroke-width="{{ $isTblSelected ? '5' : ($isTblBooked ? '3' : '0') }}" />
                                         @if($omtLabel !== '')
                                             <text x="0" y="1" text-anchor="middle" dominant-baseline="central"
-                                                  fill="#ffffff" font-size="24" font-weight="800"
+                                                  fill="#ffffff" font-size="28" font-weight="800"
                                                   font-family="Tajawal, sans-serif">{{ $omtLabel }}</text>
                                         @endif
                                     </g>
@@ -273,7 +273,7 @@
                                     <g wire:key="ord-map-c-{{ $omc['id'] }}"
                                        style="cursor: pointer;"
                                        wire:click="selectMapChair({{ $omcCid }}, {{ $omcTid }}, '{{ $omcLbl }}')"
-                                       transform="translate({{ $omc['x'] ?? 0 }}, {{ $omc['y'] ?? 0 }}) rotate({{ $omc['rotation'] ?? 0 }})">
+                                       transform="translate({{ $omc['x'] ?? 0 }}, {{ $omc['y'] ?? 0 }}) rotate({{ $omc['rotation'] ?? 0 }}) scale(1.22)">
                                         <rect x="-24" y="-22" width="48" height="42" rx="7" fill="{{ $cFill }}" stroke="{{ $isChairSel ? '#ffffff' : '#222222' }}" stroke-width="{{ $isChairSel ? '3' : '2' }}" />
                                         <rect x="-26" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
                                         <rect x="18" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
@@ -281,7 +281,7 @@
                                         <ellipse cx="4" cy="7" rx="9" ry="5" fill="{{ $cFill }}" stroke="#333333" stroke-width="1.4" />
                                         @if(!empty($omc['label']))
                                             <text x="0" y="-1" text-anchor="middle" dominant-baseline="central"
-                                                  fill="{{ $cTxt }}" font-size="14" font-weight="800"
+                                                  fill="{{ $cTxt }}" font-size="15" font-weight="800"
                                                   font-family="Tajawal, sans-serif">{{ $omc['label'] }}</text>
                                         @endif
                                     </g>
