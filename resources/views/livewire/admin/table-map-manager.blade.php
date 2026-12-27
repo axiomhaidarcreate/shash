@@ -1143,6 +1143,14 @@
                 if (evt.cancelable) evt.preventDefault();
 
                 if (CAN_ADD_DELETE && deleteMode === 'table' && type === 'table') {
+                    const delT = findItem('table', id);
+                    if (delT) {
+                        @this.call('deleteDbTableForMap', delT.table_id ?? null, delT.label || '');
+                        mapData.chairs = mapData.chairs.filter(c =>
+                            !((delT.table_id && c.table_id === delT.table_id) ||
+                              (delT.label && String(c.label || '').startsWith(String(delT.label) + '-')))
+                        );
+                    }
                     mapData.tables = mapData.tables.filter(t => t.id !== id);
                     if (selected && selected.id === id) selected = null;
                     renderMap();
@@ -1567,6 +1575,14 @@
             window.deleteCurrentlySelected = function () {
                 if (!selected || selected.type === 'stage') return;
                 if (selected.type === 'table') {
+                    const delT = findItem('table', selected.id);
+                    if (delT) {
+                        @this.call('deleteDbTableForMap', delT.table_id ?? null, delT.label || '');
+                        mapData.chairs = mapData.chairs.filter(c =>
+                            !((delT.table_id && c.table_id === delT.table_id) ||
+                              (delT.label && String(c.label || '').startsWith(String(delT.label) + '-')))
+                        );
+                    }
                     mapData.tables = mapData.tables.filter(t => t.id !== selected.id);
                 } else if (selected.type === 'chair') {
                     const delC = findItem('chair', selected.id);

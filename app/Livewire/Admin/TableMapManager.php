@@ -159,6 +159,28 @@ class TableMapManager extends Component
         return ['table_id' => $tableId, 'chair_id' => $chairId];
     }
 
+    public function deleteDbTableForMap(?int $tableId, string $tableLabel = ''): void
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return;
+        }
+        $table = $tableId
+            ? Table::find($tableId)
+            : (trim($tableLabel) !== '' ? Table::where('section', $this->activeSection)->where('number', trim($tableLabel))->first() : null);
+
+        if (!$table) {
+            return;
+        }
+
+        try {
+            Chair::where('table_id', $table->id)->delete();
+            $table->delete();
+        } catch (\Throwable $e) {
+            // If referenced by historical orders/bookings, detach it from this section so it won't re-sync
+            $table->update(['section' => '__archived_map__']);
+        }
+    }
+
     public function deleteDbChairForMap(?int $chairId): void
     {
         if (!Auth::user()?->hasRole('admin') || !$chairId) {
