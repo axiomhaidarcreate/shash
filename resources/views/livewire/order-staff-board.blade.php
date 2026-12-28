@@ -201,7 +201,7 @@
                                     <i class="fa-solid fa-chair"></i> اختر الكرسي — {{ $selectedSection }}
                                 </span>
                                 <span style="font-size: 0.78rem; color: #aaa;">
-                                    <span style="color: #00e676;">● متاح</span> &nbsp;|&nbsp; <span style="color: #ef5350;">● محجوز</span>
+                                    <span style="color: #00e676;">● متاح</span> &nbsp;|&nbsp; <span style="color: #ff9800;">● محجوز</span> &nbsp;|&nbsp; <span style="color: #ef5350;">● طلب</span>
                                 </span>
                             </div>
                             <button type="button" wire:click="closeMapFullscreen" class="btn btn-sm" style="background: rgba(244,67,54,0.2); color: #ff6b6b; border: 1px solid rgba(244,67,54,0.45); font-weight: 800;">
@@ -275,8 +275,8 @@
                                         $omtSt = $mapTableStatuses[$omt['id']] ?? 'available';
                                         $isTblOrdered = $omtSt === 'ordered';
                                         $isTblBooked = $omtSt === 'booked';
-                                        $tblFill = $isTblOrdered ? '#ff9800' : ($isTblBooked ? '#b71c1c' : '#cca229');
-                                        $tblStroke = $isTblSelected ? '#00ff3c' : ($isTblOrdered ? '#ffb74d' : ($isTblBooked ? '#ff5252' : 'none'));
+                                        $tblFill = $isTblOrdered ? '#b71c1c' : ($isTblBooked ? '#ff9800' : '#cca229');
+                                        $tblStroke = $isTblSelected ? '#00ff3c' : ($isTblOrdered ? '#ff5252' : ($isTblBooked ? '#ffb74d' : 'none'));
                                     @endphp
                                     <g wire:key="ord-map-t-{{ $omt['id'] }}"
                                        style="cursor: pointer;"
@@ -308,12 +308,12 @@
                                             $cBack = '#b38b1d';
                                             $cTxt = '#000000';
                                         } elseif ($omcSt === 'ordered') {
-                                            $cFill = '#ff9800';
-                                            $cBack = '#e65100';
+                                            $cFill = '#e53935';
+                                            $cBack = '#c62828';
                                             $cTxt = '#ffffff';
                                         } elseif ($omcSt !== 'available') {
-                                            $cFill = '#b71c1c';
-                                            $cBack = '#8e0000';
+                                            $cFill = '#ff9800';
+                                            $cBack = '#e65100';
                                             $cTxt = '#ffffff';
                                         } else {
                                             $cFill = '#00c853';

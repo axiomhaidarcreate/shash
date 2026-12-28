@@ -435,8 +435,8 @@
                                     }
                                 }
                             }
-                            $mtFill = $mtHasBooked ? '#b71c1c' : ($mtHasOrdered ? '#ff9800' : '#cca229');
-                            $mtStroke = $mtHasBooked ? '#ff5252' : ($mtHasOrdered ? '#ffb74d' : 'none');
+                            $mtFill = $mtHasOrdered ? '#b71c1c' : ($mtHasBooked ? '#ff9800' : '#cca229');
+                            $mtStroke = $mtHasOrdered ? '#ff5252' : ($mtHasBooked ? '#ffb74d' : 'none');
                         @endphp
                         <g wire:key="tc-map-t-{{ $mt['id'] }}"
                            style="cursor: pointer;"
@@ -472,11 +472,11 @@
                             $mcChairId = $mc['chair_id'] ?? 0;
                             $mcLabelJs = addslashes((string) ($mc['label'] ?? ''));
                             if ($cst === 'ordered') {
+                                $cFill = '#e53935';
+                                $cBack = '#c62828';
+                            } elseif ($cst !== 'available') {
                                 $cFill = '#ff9800';
                                 $cBack = '#e65100';
-                            } elseif ($cst !== 'available') {
-                                $cFill = '#b71c1c';
-                                $cBack = '#8e0000';
                             } else {
                                 $cFill = '#00c853';
                                 $cBack = '#00a844';

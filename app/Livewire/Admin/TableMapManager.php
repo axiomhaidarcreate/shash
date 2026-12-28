@@ -308,22 +308,10 @@ class TableMapManager extends Component
         $date = $this->selectedDate ?: now()->toDateString();
         $eventId = $this->selectedEventId;
 
-        \App\Models\EventBooking::where('status', '!=', 'rejected')
-            ->where(function ($q) use ($date, $eventId) {
-                $q->whereDate('booking_date', $date);
-                if ($eventId) {
-                    $q->orWhere('event_id', $eventId);
-                }
-            })
-            ->where(function ($q) use ($tableIds, $tableNumbers) {
-                if (!empty($tableIds)) {
-                    $q->whereIn('table_id', $tableIds);
-                }
-                if (!empty($tableNumbers)) {
-                    $q->orWhereIn('table_number', $tableNumbers);
-                }
-            })
-            ->update(['status' => 'rejected']);
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'table_map_reset_at_' . md5($this->activeSection)],
+            ['value' => now()->toDateTimeString()]
+        );
 
         $this->layout = TableMapService::getLayout($this->activeSection);
         $statusData = TableMapService::computeStatusesAndCounts(

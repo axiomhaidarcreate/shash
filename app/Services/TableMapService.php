@@ -492,7 +492,8 @@ class TableMapService
 
         $bookings = \App\Models\EventBooking::where('status', '!=', 'rejected')
             ->where(function ($q) use ($date, $eventId) {
-                $q->whereDate('booking_date', $date);
+                $q->whereDate('booking_date', $date)
+                  ->orWhereHas('event', fn ($qe) => $qe->whereDate('event_date', $date));
                 if ($eventId) {
                     $q->orWhere('event_id', $eventId);
                 }
@@ -547,7 +548,25 @@ class TableMapService
             $tid = isset($c['table_id']) ? (int) $c['table_id'] : null;
             $lbl = (string) ($c['label'] ?? '');
 
-            if ($cid && isset($bookedByChairId[$cid])) {
+            // Priority 1: Active order on chair -> 'ordered' (Red), even if the chair was booked
+            if ($cid && isset($occupiedChairIds[$cid])) {
+                $status = 'ordered';
+                $ord = $activeOrdersByChair->get($cid);
+                $chairBookings[$c['id']] = $bookingInfoByChairId[$cid]
+                    ?? ($lbl !== '' ? ($bookingInfoByTableChair[$lbl] ?? null) : null)
+                    ?? [
+                        'id' => null,
+                        'chair_id' => $cid,
+                        'table_id' => $tid,
+                        'customer_name' => $ord?->guest_name ?: 'كرسي مشغول (طلب حالي)',
+                        'customer_phone' => '',
+                        'chair_label' => $lbl,
+                        'gender' => 'male',
+                        'admin_notes' => $ord ? ('طلب: ' . $ord->shisha_type) : 'مشغول حالياً في الصالة',
+                        'is_live_occupied' => true,
+                    ];
+            // Priority 2: Booked without active order -> 'booked' (Orange)
+            } elseif ($cid && isset($bookedByChairId[$cid])) {
                 $status = $bookedByChairId[$cid];
                 $chairBookings[$c['id']] = $bookingInfoByChairId[$cid] ?? null;
             } elseif ($lbl !== '' && isset($bookedByTableChair[$lbl])) {
@@ -556,20 +575,6 @@ class TableMapService
             } elseif ($tid && isset($bookedWholeTableIds[$tid])) {
                 $status = $bookedWholeTableIds[$tid];
                 $chairBookings[$c['id']] = $bookingInfoByTableId[$tid][0] ?? null;
-            } elseif ($cid && isset($occupiedChairIds[$cid])) {
-                $status = 'ordered';
-                $ord = $activeOrdersByChair->get($cid);
-                $chairBookings[$c['id']] = [
-                    'id' => null,
-                    'chair_id' => $cid,
-                    'table_id' => $tid,
-                    'customer_name' => $ord?->guest_name ?: 'كرسي مشغول (طلب حالي)',
-                    'customer_phone' => '',
-                    'chair_label' => $lbl,
-                    'gender' => 'male',
-                    'admin_notes' => $ord ? ('طلب: ' . $ord->shisha_type) : 'مشغول حالياً في الصالة',
-                    'is_live_occupied' => true,
-                ];
             } else {
                 $status = 'available';
             }
@@ -631,12 +636,12 @@ class TableMapService
                 $tableBookings[$t['id']] = $tBookingsList;
             }
 
-            if (($tId && isset($bookedWholeTableIds[$tId])) || ($hasAnyChair && $hasBookedChair)) {
-                $bookedTables++;
-                $tableStatuses[$t['id']] = 'booked';
-            } elseif ($hasAnyChair && $hasOrderedChair) {
+            if ($hasAnyChair && $hasOrderedChair) {
                 $bookedTables++;
                 $tableStatuses[$t['id']] = 'ordered';
+            } elseif (($tId && isset($bookedWholeTableIds[$tId])) || ($hasAnyChair && $hasBookedChair)) {
+                $bookedTables++;
+                $tableStatuses[$t['id']] = 'booked';
             } else {
                 $availableTables++;
                 $tableStatuses[$t['id']] = 'available';

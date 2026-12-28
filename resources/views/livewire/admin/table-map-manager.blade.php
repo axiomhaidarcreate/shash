@@ -763,8 +763,8 @@
                 const g = createEl('g');
                 const isOrdered = status === 'ordered';
                 const isBooked = status && status !== 'available' && !isOrdered;
-                const fill = isOrdered ? '#ff9800' : (isBooked ? '#b71c1c' : '#00c853');
-                const backFill = isOrdered ? '#e65100' : (isBooked ? '#8e0000' : '#00a844');
+                const fill = isOrdered ? '#e53935' : (isBooked ? '#ff9800' : '#00c853');
+                const backFill = isOrdered ? '#c62828' : (isBooked ? '#e65100' : '#00a844');
                 const textColor = '#ffffff';
 
                 g.appendChild(createEl('rect', {
@@ -1046,8 +1046,8 @@
                     const tSt = tableStatuses[t.id] || 'available';
                     const isTableOrdered = tSt === 'ordered';
                     const isTableBooked = (tSt === 'booked') || !!(tableBookings[t.id] && tableBookings[t.id].length > 0 && !isTableOrdered);
-                    const tblFill = isTableOrdered ? '#ff9800' : (isTableBooked ? '#b71c1c' : '#cca229');
-                    const tblStroke = isSel ? '#00ff3c' : (deleteMode ? '#ff4081' : (isTableOrdered ? '#ffb74d' : (isTableBooked ? '#ff5252' : 'none')));
+                    const tblFill = isTableOrdered ? '#b71c1c' : (isTableBooked ? '#ff9800' : '#cca229');
+                    const tblStroke = isSel ? '#00ff3c' : (deleteMode ? '#ff4081' : (isTableOrdered ? '#ff5252' : (isTableBooked ? '#ffb74d' : 'none')));
                     const g = createEl('g', {
                         class: CAN_MOVE_EDIT ? 'map-draggable' : '',
                         style: (!CAN_MOVE_EDIT && CAN_BOOK) ? 'cursor: pointer;' : '',

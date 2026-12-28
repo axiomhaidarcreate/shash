@@ -948,10 +948,15 @@ class TablesAndCustomersManager extends Component
                 ->keyBy('chair_id')
             : collect();
 
+        $mapResetAt = $isToday
+            ? \App\Models\Setting::where('key', 'table_map_reset_at_' . md5($this->mapSection))->value('value')
+            : null;
+
         $dateOrdersByChair = $this->filterDate
             ? \App\Models\Order::whereDate('created_at', $this->filterDate)
                 ->where('status', '!=', 'cancelled')
                 ->whereNotNull('chair_id')
+                ->when($isToday && $mapResetAt, fn ($q) => $q->where('created_at', '>=', $mapResetAt))
                 ->orderByDesc('id')
                 ->get()
                 ->keyBy('chair_id')
@@ -990,6 +995,21 @@ class TablesAndCustomersManager extends Component
             if ($b) {
                 $mapChairBookingIds[$mc['id']] = $b->id;
                 $mapChairGuestNames[$mc['id']] = $b->customer_name;
+            }
+
+            if ($cid && isset($occupiedChairIds[$cid])) {
+                $ord = $activeOrdersByChair->get($cid);
+                $mapChairStatuses[$mc['id']] = 'ordered';
+                if (!$b) {
+                    $mapChairGuestNames[$mc['id']] = $ord?->guest_name ?: 'كرسي مشغول بالصالة';
+                }
+            } elseif ($cid && $dateOrdersByChair->has($cid) && (!$isToday || isset($occupiedChairIds[$cid]))) {
+                $ord = $dateOrdersByChair->get($cid);
+                $mapChairStatuses[$mc['id']] = 'ordered';
+                if (!$b) {
+                    $mapChairGuestNames[$mc['id']] = ($ord?->guest_name ?: 'طلب مسجل') . ' (' . ($ord?->shisha_type ?? '') . ')';
+                }
+            } elseif ($b) {
                 if ($b->status === 'approved') {
                     $mapChairStatuses[$mc['id']] = 'approved';
                 } elseif ($b->transferred_to_reception) {
@@ -997,14 +1017,6 @@ class TablesAndCustomersManager extends Component
                 } else {
                     $mapChairStatuses[$mc['id']] = 'local';
                 }
-            } elseif ($cid && isset($occupiedChairIds[$cid])) {
-                $ord = $activeOrdersByChair->get($cid);
-                $mapChairStatuses[$mc['id']] = 'approved';
-                $mapChairGuestNames[$mc['id']] = $ord?->guest_name ?: 'كرسي مشغول بالصالة';
-            } elseif ($cid && $dateOrdersByChair->has($cid)) {
-                $ord = $dateOrdersByChair->get($cid);
-                $mapChairStatuses[$mc['id']] = 'approved';
-                $mapChairGuestNames[$mc['id']] = ($ord?->guest_name ?: 'طلب مسجل') . ' (' . ($ord?->shisha_type ?? '') . ')';
             } else {
                 $mapChairStatuses[$mc['id']] = 'available';
             }
