@@ -256,15 +256,13 @@
             <div class="map-action-grid">
                 <button type="button" class="map-btn-add" onclick="mapAddTable()">اضافة طاولة</button>
                 <button type="button" class="map-btn-add" onclick="mapAddChair()">اضافة كرسي</button>
-                <button type="button" id="btn-del-table" class="map-btn-del" onclick="mapDeleteTableAction()">حذف طاولة</button>
-                <button type="button" id="btn-del-chair" class="map-btn-del" onclick="mapDeleteChairAction()">حذف كرسي</button>
+                <button type="button" id="btn-del-any" class="map-btn-del" onclick="mapDeleteAnyAction()">حذف</button>
                 <button type="button" id="btn-edit-chair-mode" onclick="toggleChairEditMode()" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1.5px solid #2196f3; border-radius: 6px; padding: 6px 14px; font-weight: 800; font-size: 0.92rem; cursor: pointer;">
                     <i class="fa-solid fa-pen-to-square"></i> تعديل
                 </button>
                 <button type="button" onclick="openAddShapeModal()" style="background: rgba(255,255,255,0.16); color: #ffffff; border: 1.5px solid #ffffff; border-radius: 6px; padding: 6px 14px; font-weight: 800; font-size: 0.92rem; cursor: pointer;">
                     <i class="fa-solid fa-shapes"></i> إضافة شكل
                 </button>
-                <button type="button" id="btn-del-shape" class="map-btn-del" onclick="mapDeleteShapeAction()">حذف شكل</button>
             </div>
             @endif
         </div>
@@ -763,9 +761,10 @@
 
             function buildChairIcon(label, isSelected, status) {
                 const g = createEl('g');
-                const isBooked = status && status !== 'available';
-                const fill = isBooked ? '#e53935' : '#00c853';
-                const backFill = isBooked ? '#c62828' : '#00a844';
+                const isOrdered = status === 'ordered';
+                const isBooked = status && status !== 'available' && !isOrdered;
+                const fill = isOrdered ? '#ff9800' : (isBooked ? '#b71c1c' : '#00c853');
+                const backFill = isOrdered ? '#e65100' : (isBooked ? '#8e0000' : '#00a844');
                 const textColor = '#ffffff';
 
                 g.appendChild(createEl('rect', {
@@ -893,12 +892,16 @@
                     }
 
                     if (sh.label) {
+                        const lblLen = Math.max(1, String(sh.label).length);
+                        const maxByH = shH * 0.42;
+                        const maxByW = (shW * 0.85) / (lblLen * 0.62);
+                        const dynSize = Math.max(8, Math.min(96, Math.round(Math.min(maxByH, maxByW))));
                         const shTxt = createEl('text', {
                             x: 0, y: 0,
                             'text-anchor': 'middle',
                             'dominant-baseline': 'central',
                             fill: '#111111',
-                            'font-size': Math.max(14, Math.min(26, Math.round(Math.min(shW, shH) * 0.24))),
+                            'font-size': dynSize,
                             'font-weight': '800',
                             'font-family': 'Tajawal, sans-serif',
                             'pointer-events': 'none'
@@ -959,6 +962,7 @@
 
                 // 1. Stage (centered transform for smooth rotation & corner resizing)
                 const st = mapData.stage;
+                if (st && !st.hidden) {
                 const sw = parseFloat(st.width) || 900;
                 const sh = parseFloat(st.height) || 110;
                 const srot = parseFloat(st.rotation) || 0;
@@ -1034,11 +1038,16 @@
                 }
 
                 svg.appendChild(stageG);
+                }
 
                 // 2. Tables
                 mapData.tables.forEach((t) => {
                     const isSel = selected && selected.type === 'table' && selected.id === t.id;
-                    const isTableBooked = (tableStatuses[t.id] === 'booked') || !!(tableBookings[t.id] && tableBookings[t.id].length > 0);
+                    const tSt = tableStatuses[t.id] || 'available';
+                    const isTableOrdered = tSt === 'ordered';
+                    const isTableBooked = (tSt === 'booked') || !!(tableBookings[t.id] && tableBookings[t.id].length > 0 && !isTableOrdered);
+                    const tblFill = isTableOrdered ? '#ff9800' : (isTableBooked ? '#b71c1c' : '#cca229');
+                    const tblStroke = isSel ? '#00ff3c' : (deleteMode ? '#ff4081' : (isTableOrdered ? '#ffb74d' : (isTableBooked ? '#ff5252' : 'none')));
                     const g = createEl('g', {
                         class: CAN_MOVE_EDIT ? 'map-draggable' : '',
                         style: (!CAN_MOVE_EDIT && CAN_BOOK) ? 'cursor: pointer;' : '',
@@ -1046,9 +1055,9 @@
                     });
                     g.appendChild(createEl('circle', {
                         cx: 0, cy: 0, r: 36,
-                        fill: isTableBooked ? '#b71c1c' : '#cca229',
-                        stroke: isSel ? '#00ff3c' : (deleteMode === 'table' ? '#ff4081' : (isTableBooked ? '#ff5252' : 'none')),
-                        'stroke-width': (isSel || deleteMode === 'table' || isTableBooked) ? 3.5 : 0
+                        fill: tblFill,
+                        stroke: tblStroke,
+                        'stroke-width': (isSel || deleteMode || isTableOrdered || isTableBooked) ? 3.5 : 0
                     }));
                     if (t.label) {
                         const txt = createEl('text', {
@@ -1142,34 +1151,28 @@
                 evt.stopPropagation();
                 if (evt.cancelable) evt.preventDefault();
 
-                if (CAN_ADD_DELETE && deleteMode === 'table' && type === 'table') {
-                    const delT = findItem('table', id);
-                    if (delT) {
-                        @this.call('deleteDbTableForMap', delT.table_id ?? null, delT.label || '');
-                        mapData.chairs = mapData.chairs.filter(c =>
-                            !((delT.table_id && c.table_id === delT.table_id) ||
-                              (delT.label && String(c.label || '').startsWith(String(delT.label) + '-')))
-                        );
+                if (CAN_ADD_DELETE && deleteMode) {
+                    if (type === 'table') {
+                        const delT = findItem('table', id);
+                        if (delT) {
+                            @this.call('deleteDbTableForMap', delT.table_id ?? null, delT.label || '');
+                            mapData.chairs = mapData.chairs.filter(c =>
+                                !((delT.table_id && c.table_id === delT.table_id) ||
+                                  (delT.label && String(c.label || '').startsWith(String(delT.label) + '-')))
+                            );
+                        }
+                        mapData.tables = mapData.tables.filter(t => t.id !== id);
+                    } else if (type === 'chair') {
+                        const delC = findItem('chair', id);
+                        if (delC && delC.chair_id) {
+                            @this.call('deleteDbChairForMap', delC.chair_id);
+                        }
+                        mapData.chairs = mapData.chairs.filter(c => c.id !== id);
+                    } else if (type === 'shape') {
+                        mapData.shapes = (mapData.shapes || []).filter(s => s.id !== id);
+                    } else if (type === 'stage' && mapData.stage) {
+                        mapData.stage.hidden = true;
                     }
-                    mapData.tables = mapData.tables.filter(t => t.id !== id);
-                    if (selected && selected.id === id) selected = null;
-                    renderMap();
-                    scheduleSave();
-                    return;
-                }
-                if (CAN_ADD_DELETE && deleteMode === 'chair' && type === 'chair') {
-                    const delC = findItem('chair', id);
-                    if (delC && delC.chair_id) {
-                        @this.call('deleteDbChairForMap', delC.chair_id);
-                    }
-                    mapData.chairs = mapData.chairs.filter(c => c.id !== id);
-                    if (selected && selected.id === id) selected = null;
-                    renderMap();
-                    scheduleSave();
-                    return;
-                }
-                if (CAN_ADD_DELETE && deleteMode === 'shape' && type === 'shape') {
-                    mapData.shapes = (mapData.shapes || []).filter(s => s.id !== id);
                     if (selected && selected.id === id) selected = null;
                     renderMap();
                     scheduleSave();
@@ -1265,12 +1268,12 @@
                         const dy = pt.y - shapeAction.cy;
                         const localX = dx * Math.cos(rotRad) - dy * Math.sin(rotRad);
                         const localY = dx * Math.sin(rotRad) + dy * Math.cos(rotRad);
-                        if (sh.type === 'circle' || sh.type === 'square') {
+                        if (sh.type === 'circle') {
                             const size = Math.round(Math.max(40, Math.min(800, Math.max(Math.abs(localX), Math.abs(localY)) * 2)));
                             sh.width = size;
                             sh.height = size;
                         } else {
-                            sh.width = Math.round(Math.max(50, Math.min(1200, Math.abs(localX) * 2)));
+                            sh.width = Math.round(Math.max(40, Math.min(1200, Math.abs(localX) * 2)));
                             sh.height = Math.round(Math.max(40, Math.min(800, Math.abs(localY) * 2)));
                         }
                     }
@@ -1445,7 +1448,7 @@
                     heightVal.textContent = sh;
                     rotRange.value = srot;
                     rotVal.textContent = srot + '°';
-                    delBtn.style.display = 'none';
+                    delBtn.style.display = 'inline-flex';
                 } else if (selected.type === 'table') {
                     typeLabel.textContent = 'تعديل الطاولة';
                     sizeControls.style.display = 'none';
@@ -1520,7 +1523,7 @@
                     if (!sh) return;
                     const num = parseInt(val, 10) || 90;
                     sh[prop] = num;
-                    if (sh.type === 'circle' || sh.type === 'square') {
+                    if (sh.type === 'circle') {
                         sh.width = num;
                         sh.height = num;
                     }
@@ -1573,8 +1576,10 @@
             };
 
             window.deleteCurrentlySelected = function () {
-                if (!selected || selected.type === 'stage') return;
-                if (selected.type === 'table') {
+                if (!selected) return;
+                if (selected.type === 'stage') {
+                    if (mapData.stage) mapData.stage.hidden = true;
+                } else if (selected.type === 'table') {
                     const delT = findItem('table', selected.id);
                     if (delT) {
                         @this.call('deleteDbTableForMap', delT.table_id ?? null, delT.label || '');
@@ -1646,25 +1651,18 @@
 
             window.setDeleteMode = function (mode) {
                 deleteMode = deleteMode === mode ? null : mode;
-                const btnT = document.getElementById('btn-del-table');
-                const btnC = document.getElementById('btn-del-chair');
-                const btnS = document.getElementById('btn-del-shape');
+                const btnAny = document.getElementById('btn-del-any');
                 const banner = document.getElementById('delete-mode-banner');
                 const bannerText = document.getElementById('delete-mode-text');
 
-                if (btnT) btnT.classList.toggle('active-mode', deleteMode === 'table');
-                if (btnC) btnC.classList.toggle('active-mode', deleteMode === 'chair');
-                if (btnS) btnS.classList.toggle('active-mode', deleteMode === 'shape');
+                if (btnAny) btnAny.classList.toggle('active-mode', deleteMode === 'any');
 
-                if (deleteMode === 'table') {
+                if (deleteMode === 'any') {
                     banner.style.display = 'flex';
-                    bannerText.textContent = 'وضع حذف الطاولات مفعل — اضغط على أي طاولة لحذفها';
-                } else if (deleteMode === 'chair') {
+                    bannerText.textContent = 'وضع الحذف مفعل — اضغط على أي طاولة أو كرسي أو شكل أو المسرح لحذفه';
+                } else if (deleteMode === 'line') {
                     banner.style.display = 'flex';
-                    bannerText.textContent = 'وضع حذف الكراسي مفعل — اضغط على أي كرسي لحذفه';
-                } else if (deleteMode === 'shape') {
-                    banner.style.display = 'flex';
-                    bannerText.textContent = 'وضع حذف الأشكال مفعل — اضغط على أي شكل أبيض لحذفه';
+                    bannerText.textContent = 'وضع مسح الخطوط مفعل — اضغط على أي خط لمسحه';
                 } else {
                     banner.style.display = 'none';
                 }
@@ -1780,27 +1778,11 @@
                 }
             };
 
-            window.mapDeleteTableAction = function () {
-                if (selected && selected.type === 'table') {
+            window.mapDeleteAnyAction = function () {
+                if (selected) {
                     deleteCurrentlySelected();
                 } else {
-                    setDeleteMode('table');
-                }
-            };
-
-            window.mapDeleteChairAction = function () {
-                if (selected && selected.type === 'chair') {
-                    deleteCurrentlySelected();
-                } else {
-                    setDeleteMode('chair');
-                }
-            };
-
-            window.mapDeleteShapeAction = function () {
-                if (selected && selected.type === 'shape') {
-                    deleteCurrentlySelected();
-                } else {
-                    setDeleteMode('shape');
+                    setDeleteMode('any');
                 }
             };
 

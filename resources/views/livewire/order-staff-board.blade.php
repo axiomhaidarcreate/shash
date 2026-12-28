@@ -139,14 +139,17 @@
 
                         // Compute tight bounding box (including Stage & Shapes) so the exact Admin design fills the screen with ZERO scroll
                         $minX = 1800; $maxX = 0; $minY = 1650; $maxY = 0;
+                        $stageVisible = empty($omStage['hidden']);
                         $stW = (float) ($omStage['width'] ?? 900);
                         $stH = (float) ($omStage['height'] ?? 110);
                         $stX = (float) ($omStage['x'] ?? 450);
                         $stY = (float) ($omStage['y'] ?? 110);
-                        $minX = min($minX, $stX - 20);
-                        $maxX = max($maxX, $stX + $stW + 20);
-                        $minY = min($minY, $stY - 20);
-                        $maxY = max($maxY, $stY + $stH + 20);
+                        if ($stageVisible) {
+                            $minX = min($minX, $stX - 20);
+                            $maxX = max($maxX, $stX + $stW + 20);
+                            $minY = min($minY, $stY - 20);
+                            $maxY = max($maxY, $stY + $stH + 20);
+                        }
 
                         foreach ($omLines as $lnItem) {
                             $minX = min($minX, (float)($lnItem['x1'] ?? 0) - 15, (float)($lnItem['x2'] ?? 0) - 15);
@@ -240,14 +243,19 @@
                                             <rect x="{{ -$oshW / 2 }}" y="{{ -$oshH / 2 }}" width="{{ $oshW }}" height="{{ $oshH }}" rx="8" fill="#ffffff" stroke="#222222" stroke-width="2" />
                                         @endif
                                         @if(!empty($osh['label']))
+                                            @php
+                                                $oshLen = max(1, mb_strlen((string)$osh['label']));
+                                                $oshDynSize = max(8, min(96, round(min($oshH * 0.42, ($oshW * 0.85) / ($oshLen * 0.62)))));
+                                            @endphp
                                             <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
-                                                  fill="#111111" font-size="{{ max(14, min(26, round(min($oshW, $oshH) * 0.24))) }}"
+                                                  fill="#111111" font-size="{{ $oshDynSize }}"
                                                   font-weight="800" font-family="Tajawal, sans-serif">{{ $osh['label'] }}</text>
                                         @endif
                                     </g>
                                 @endforeach
 
                                 {{-- Stage --}}
+                                @if($stageVisible)
                                 <g transform="translate({{ $omScx }}, {{ $omScy }}) rotate({{ $omSrot }})">
                                     <rect x="{{ -$omSw / 2 }}" y="{{ -$omSh / 2 }}"
                                           width="{{ $omSw }}" height="{{ $omSh }}"
@@ -256,6 +264,7 @@
                                           fill="#ffffff" font-size="{{ max(18, min(46, round($omSh * 0.34))) }}"
                                           font-weight="800" font-family="Tajawal, sans-serif">{{ $omStage['label'] ?? 'المسرح' }}</text>
                                 </g>
+                                @endif
 
                                 {{-- Tables --}}
                                 @foreach($omTables as $omt)
@@ -263,16 +272,20 @@
                                         $omtId = $omt['table_id'] ?? null;
                                         $omtLabel = (string) ($omt['label'] ?? '');
                                         $isTblSelected = $omtId && ((int)$selectedTable === (int)$omtId);
-                                        $isTblBooked = ($mapTableStatuses[$omt['id']] ?? 'available') === 'booked';
+                                        $omtSt = $mapTableStatuses[$omt['id']] ?? 'available';
+                                        $isTblOrdered = $omtSt === 'ordered';
+                                        $isTblBooked = $omtSt === 'booked';
+                                        $tblFill = $isTblOrdered ? '#ff9800' : ($isTblBooked ? '#b71c1c' : '#cca229');
+                                        $tblStroke = $isTblSelected ? '#00ff3c' : ($isTblOrdered ? '#ffb74d' : ($isTblBooked ? '#ff5252' : 'none'));
                                     @endphp
                                     <g wire:key="ord-map-t-{{ $omt['id'] }}"
                                        style="cursor: pointer;"
                                        @if($omtId) wire:click="selectTable({{ $omtId }})" @endif
                                        transform="translate({{ $omt['x'] ?? 0 }}, {{ $omt['y'] ?? 0 }})">
                                         <circle cx="0" cy="0" r="44"
-                                                fill="{{ $isTblBooked ? '#b71c1c' : '#cca229' }}"
-                                                stroke="{{ $isTblSelected ? '#00ff3c' : ($isTblBooked ? '#ff5252' : 'none') }}"
-                                                stroke-width="{{ $isTblSelected ? '5' : ($isTblBooked ? '3' : '0') }}" />
+                                                fill="{{ $tblFill }}"
+                                                stroke="{{ $tblStroke }}"
+                                                stroke-width="{{ ($isTblSelected || $isTblOrdered || $isTblBooked) ? '4' : '0' }}" />
                                         @if($omtLabel !== '')
                                             <text x="0" y="1" text-anchor="middle" dominant-baseline="central"
                                                   fill="#ffffff" font-size="28" font-weight="800"
@@ -294,9 +307,13 @@
                                             $cFill = '#d4af37';
                                             $cBack = '#b38b1d';
                                             $cTxt = '#000000';
+                                        } elseif ($omcSt === 'ordered') {
+                                            $cFill = '#ff9800';
+                                            $cBack = '#e65100';
+                                            $cTxt = '#ffffff';
                                         } elseif ($omcSt !== 'available') {
-                                            $cFill = '#e53935';
-                                            $cBack = '#c62828';
+                                            $cFill = '#b71c1c';
+                                            $cBack = '#8e0000';
                                             $cTxt = '#ffffff';
                                         } else {
                                             $cFill = '#00c853';

@@ -315,6 +315,7 @@ class TableMapService
                 'width' => (float) ($layout['stage']['width'] ?? 900),
                 'height' => (float) ($layout['stage']['height'] ?? 110),
                 'rotation' => (float) ($layout['stage']['rotation'] ?? 0),
+                'hidden' => !empty($layout['stage']['hidden']),
             ],
             'tables' => $tables,
             'chairs' => $chairs,
@@ -556,7 +557,7 @@ class TableMapService
                 $status = $bookedWholeTableIds[$tid];
                 $chairBookings[$c['id']] = $bookingInfoByTableId[$tid][0] ?? null;
             } elseif ($cid && isset($occupiedChairIds[$cid])) {
-                $status = 'booked';
+                $status = 'ordered';
                 $ord = $activeOrdersByChair->get($cid);
                 $chairBookings[$c['id']] = [
                     'id' => null,
@@ -590,13 +591,17 @@ class TableMapService
             $tLabel = (string) ($t['label'] ?? '');
 
             $hasBookedChair = false;
+            $hasOrderedChair = false;
             $hasAnyChair = false;
             foreach ($layout['chairs'] ?? [] as $c) {
                 $belongs = ($tId && isset($c['table_id']) && (int) $c['table_id'] === $tId)
                     || ($tLabel !== '' && !empty($c['label']) && str_starts_with((string) $c['label'], $tLabel . '-'));
                 if ($belongs) {
                     $hasAnyChair = true;
-                    if (($chairStatuses[$c['id']] ?? 'available') !== 'available') {
+                    $cSt = $chairStatuses[$c['id']] ?? 'available';
+                    if ($cSt === 'ordered') {
+                        $hasOrderedChair = true;
+                    } elseif ($cSt !== 'available') {
                         $hasBookedChair = true;
                     }
                 }
@@ -629,6 +634,9 @@ class TableMapService
             if (($tId && isset($bookedWholeTableIds[$tId])) || ($hasAnyChair && $hasBookedChair)) {
                 $bookedTables++;
                 $tableStatuses[$t['id']] = 'booked';
+            } elseif ($hasAnyChair && $hasOrderedChair) {
+                $bookedTables++;
+                $tableStatuses[$t['id']] = 'ordered';
             } else {
                 $availableTables++;
                 $tableStatuses[$t['id']] = 'available';

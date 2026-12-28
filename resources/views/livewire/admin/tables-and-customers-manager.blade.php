@@ -401,8 +401,12 @@
                                 <rect x="{{ -$mshW / 2 }}" y="{{ -$mshH / 2 }}" width="{{ $mshW }}" height="{{ $mshH }}" rx="8" fill="#ffffff" stroke="#222222" stroke-width="2" />
                             @endif
                             @if(!empty($msh['label']))
+                                @php
+                                    $mshLen = max(1, mb_strlen((string)$msh['label']));
+                                    $mshDynSize = max(8, min(96, round(min($mshH * 0.42, ($mshW * 0.85) / ($mshLen * 0.62)))));
+                                @endphp
                                 <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
-                                      fill="#111111" font-size="{{ max(14, min(26, round(min($mshW, $mshH) * 0.24))) }}"
+                                      fill="#111111" font-size="{{ $mshDynSize }}"
                                       font-weight="800" font-family="Tajawal, sans-serif">{{ $msh['label'] }}</text>
                             @endif
                         </g>
@@ -415,16 +419,24 @@
                             $mtLabel = (string) ($mt['label'] ?? '');
                             $mtWholeBookingId = $mapWholeTableBookingIds[$mt['id']] ?? null;
                             $mtHasBooked = (bool) $mtWholeBookingId;
+                            $mtHasOrdered = false;
                             if (!$mtHasBooked) {
                                 foreach ($mChairs as $chkC) {
                                     $belongs = ($mtId && isset($chkC['table_id']) && (int) $chkC['table_id'] === (int) $mtId)
                                         || ($mtLabel !== '' && !empty($chkC['label']) && str_starts_with((string) $chkC['label'], $mtLabel . '-'));
-                                    if ($belongs && ($mapChairStatuses[$chkC['id']] ?? 'available') !== 'available') {
-                                        $mtHasBooked = true;
-                                        break;
+                                    if ($belongs) {
+                                        $chkSt = $mapChairStatuses[$chkC['id']] ?? 'available';
+                                        if ($chkSt === 'ordered') {
+                                            $mtHasOrdered = true;
+                                        } elseif ($chkSt !== 'available') {
+                                            $mtHasBooked = true;
+                                            break;
+                                        }
                                     }
                                 }
                             }
+                            $mtFill = $mtHasBooked ? '#b71c1c' : ($mtHasOrdered ? '#ff9800' : '#cca229');
+                            $mtStroke = $mtHasBooked ? '#ff5252' : ($mtHasOrdered ? '#ffb74d' : 'none');
                         @endphp
                         <g wire:key="tc-map-t-{{ $mt['id'] }}"
                            style="cursor: pointer;"
@@ -435,9 +447,9 @@
                            @endif
                            transform="translate({{ $mt['x'] ?? 0 }}, {{ $mt['y'] ?? 0 }})">
                             <circle cx="0" cy="0" r="36"
-                                    fill="{{ $mtHasBooked ? '#b71c1c' : '#cca229' }}"
-                                    stroke="{{ $mtHasBooked ? '#ff5252' : 'none' }}"
-                                    stroke-width="{{ $mtHasBooked ? '3.5' : '0' }}" />
+                                    fill="{{ $mtFill }}"
+                                    stroke="{{ $mtStroke }}"
+                                    stroke-width="{{ ($mtHasBooked || $mtHasOrdered) ? '3.5' : '0' }}" />
                             @if(!empty($mt['label']))
                                 <text x="0" y="1"
                                       text-anchor="middle"
@@ -459,9 +471,12 @@
                             $mcTableId = $mc['table_id'] ?? 0;
                             $mcChairId = $mc['chair_id'] ?? 0;
                             $mcLabelJs = addslashes((string) ($mc['label'] ?? ''));
-                            if ($cst !== 'available') {
-                                $cFill = '#e53935';
-                                $cBack = '#c62828';
+                            if ($cst === 'ordered') {
+                                $cFill = '#ff9800';
+                                $cBack = '#e65100';
+                            } elseif ($cst !== 'available') {
+                                $cFill = '#b71c1c';
+                                $cBack = '#8e0000';
                             } else {
                                 $cFill = '#00c853';
                                 $cBack = '#00a844';
