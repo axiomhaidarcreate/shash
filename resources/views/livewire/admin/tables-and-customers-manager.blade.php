@@ -361,22 +361,50 @@
                 $mTables = $mapLayout['tables'] ?? [];
                 $mChairs = $mapLayout['chairs'] ?? [];
                 $mShapes = $mapLayout['shapes'] ?? [];
-                $minY = 260;
-                foreach ($mTables as $mtTmp) {
-                    if (isset($mtTmp['y']) && ($mtTmp['y'] - 60) < $minY) {
-                        $minY = max(60, (int) ($mtTmp['y'] - 60));
-                    }
+                $mLines = $mapLayout['lines'] ?? [];
+
+                // Compute tight bounding box across all elements so everything fits on mobile with ZERO horizontal scroll and nothing clipped
+                $minX = 1800; $maxX = 0; $minY = 1650; $maxY = 0;
+                foreach ($mLines as $lnItem) {
+                    $minX = min($minX, (float)($lnItem['x1'] ?? 0) - 15, (float)($lnItem['x2'] ?? 0) - 15);
+                    $maxX = max($maxX, (float)($lnItem['x1'] ?? 0) + 15, (float)($lnItem['x2'] ?? 0) + 15);
+                    $minY = min($minY, (float)($lnItem['y1'] ?? 0) - 15, (float)($lnItem['y2'] ?? 0) - 15);
+                    $maxY = max($maxY, (float)($lnItem['y1'] ?? 0) + 15, (float)($lnItem['y2'] ?? 0) + 15);
                 }
                 foreach ($mShapes as $msTmp) {
-                    $shHalf = ((float) ($msTmp['height'] ?? 90)) / 2 + 20;
-                    if (isset($msTmp['y']) && ($msTmp['y'] - $shHalf) < $minY) {
-                        $minY = max(60, (int) ($msTmp['y'] - $shHalf));
-                    }
+                    $sx = (float) ($msTmp['x'] ?? 900);
+                    $sy = (float) ($msTmp['y'] ?? 450);
+                    $swHalf = ((float) ($msTmp['width'] ?? 90)) / 2 + 25;
+                    $shHalf = ((float) ($msTmp['height'] ?? 90)) / 2 + 25;
+                    $minX = min($minX, $sx - $swHalf);
+                    $maxX = max($maxX, $sx + $swHalf);
+                    $minY = min($minY, $sy - $shHalf);
+                    $maxY = max($maxY, $sy + $shHalf);
                 }
+                foreach ($mTables as $mtTmp) {
+                    $tx = (float) ($mtTmp['x'] ?? 0);
+                    $ty = (float) ($mtTmp['y'] ?? 0);
+                    $minX = min($minX, $tx - 60);
+                    $maxX = max($maxX, $tx + 60);
+                    $minY = min($minY, $ty - 60);
+                    $maxY = max($maxY, $ty + 60);
+                }
+                foreach ($mChairs as $mcTmp) {
+                    $cx = (float) ($mcTmp['x'] ?? 0);
+                    $cy = (float) ($mcTmp['y'] ?? 0);
+                    $minX = min($minX, $cx - 48);
+                    $maxX = max($maxX, $cx + 48);
+                    $minY = min($minY, $cy - 48);
+                    $maxY = max($maxY, $cy + 48);
+                }
+                if ($minX >= $maxX) { $minX = 0; $maxX = $mcw; }
+                if ($minY >= $maxY) { $minY = 80; $maxY = $mch; }
+                $vbW = max(400, round($maxX - $minX));
+                $vbH = max(350, round($maxY - $minY));
             @endphp
 
-            <div style="width: 100%; overflow-x: auto;">
-                <svg viewBox="0 {{ $minY }} {{ $mcw }} {{ max(600, $mch - $minY + 120) }}" style="width: 100%; min-width: 820px; height: auto; display: block; background: #0b0b0b;" xmlns="http://www.w3.org/2000/svg">
+            <div style="width: 100%; overflow: hidden;">
+                <svg viewBox="{{ round($minX) }} {{ round($minY) }} {{ $vbW }} {{ $vbH }}" style="width: 100%; max-width: 100%; height: auto; display: block; background: #0b0b0b;" xmlns="http://www.w3.org/2000/svg">
                     {{-- Custom Thin Colored Lines --}}
                     @foreach(($mapLayout['lines'] ?? []) as $mln)
                         <line x1="{{ $mln['x1'] ?? 0 }}" y1="{{ $mln['y1'] ?? 0 }}"
