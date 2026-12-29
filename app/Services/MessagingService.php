@@ -134,6 +134,7 @@ class MessagingService
                             ])
                             ->attach('file', $fileBytes, $fileName)
                             ->post("{$baseUrl}/api/v1/send-media/{$token}", [
+                                'to'      => $phone,
                                 'contact' => $contact,
                                 'caption' => $message,
                                 'message' => $message,
@@ -147,6 +148,7 @@ class MessagingService
                                 ])
                                 ->attach('file', $fileBytes, $fileName)
                                 ->post("{$baseUrl}/api/v1/send-file/{$token}", [
+                                    'to'      => $phone,
                                     'contact' => $contact,
                                     'caption' => $message,
                                     'message' => $message,
@@ -160,6 +162,7 @@ class MessagingService
                                 'Content-Type' => 'application/json',
                             ])
                             ->post("{$baseUrl}/api/v1/send-media/{$token}", [
+                                'to'       => $phone,
                                 'contact'  => $contact,
                                 'file_url' => $imagePublicUrl,
                                 'caption'  => $message,
@@ -173,6 +176,7 @@ class MessagingService
                                 'Content-Type' => 'application/json',
                             ])
                             ->post("{$baseUrl}/api/v1/send-message/{$token}", [
+                                'to'      => $phone,
                                 'contact' => $contact,
                                 'message' => $message,
                             ]);

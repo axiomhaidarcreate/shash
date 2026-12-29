@@ -329,6 +329,7 @@ class TablesAndCustomersManager extends Component
 
         // Create booking(s) for each selected chair
         $createdCount = 0;
+        $bookedChairNumbers = [];
         foreach ($this->bookingChairIds as $chairId) {
             $chair = Chair::find($chairId);
             if (!$chair) continue;
@@ -350,7 +351,52 @@ class TablesAndCustomersManager extends Component
                 'created_by' => Auth::id(),
                 'admin_notes' => $this->bookingNotes ?: null,
             ]);
+            $bookedChairNumbers[] = $chair->number;
             $createdCount++;
+        }
+
+        // Send classy WhatsApp confirmation message automatically to customer
+        if ($createdCount > 0 && !empty(trim($this->bookingCustomerPhone))) {
+            try {
+                $custName = trim($this->bookingCustomerName);
+                $chairsText = implode('، ', $bookedChairNumbers);
+                $eventObj = $eventId ? Event::find($eventId) : null;
+                $eventTitle = $eventObj?->title;
+                $targetDate = $effectiveDate ?: ($eventObj?->event_date ? $eventObj->event_date->format('Y-m-d') : null);
+
+                $artistNames = \App\Models\ArtistBooking::with('artist')
+                    ->whereNotNull('artist_id')
+                    ->where('status', '!=', 'cancelled')
+                    ->where(function ($q) use ($eventId, $targetDate) {
+                        if ($eventId && $targetDate) {
+                            $q->where('event_id', $eventId)
+                              ->orWhereDate('booking_date', $targetDate);
+                        } elseif ($eventId) {
+                            $q->where('event_id', $eventId);
+                        } elseif ($targetDate) {
+                            $q->whereDate('booking_date', $targetDate);
+                        }
+                    })
+                    ->get()
+                    ->map(fn ($ab) => trim((string) ($ab->artist?->stage_name ?: $ab->artist?->real_name ?: '')))
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->toArray();
+
+                $waMsg = "أهلاً بك ضيفنا الكريم *{$custName}* ✨\n\n"
+                    . "يسعدنا تأكيد حجزك لدينا بكل سرور:\n"
+                    . "🪑 *رقم الطاولة:* {$table->number}\n"
+                    . "💺 *رقم الكرسي:* {$chairsText}\n"
+                    . ($targetDate ? "📅 *التاريخ:* {$targetDate}\n" : '')
+                    . ($eventTitle ? "🎶 *الحفلة:* {$eventTitle}\n" : '')
+                    . (!empty($artistNames) ? "🎤 *نجوم الحفلة:* " . implode('، ', $artistNames) . "\n" : '')
+                    . "\nنتشرف بحضورك ونتمنى لك أمسية رائعة وممتعة معنا 💛";
+
+                MessagingService::send(trim($this->bookingCustomerPhone), $waMsg);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Auto WhatsApp booking confirmation failed: ' . $e->getMessage());
+            }
         }
 
         $this->isBookingModalOpen = false;
