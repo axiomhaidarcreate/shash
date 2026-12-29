@@ -245,6 +245,48 @@ class TableMapManager extends Component
         ];
     }
 
+    public function updateMapTableDetails(?int $tableId, string $oldTableLabel, string $newTableLabel): array
+    {
+        if (!Auth::user()?->hasRole('admin')) {
+            return ['table_id' => $tableId, 'label' => $newTableLabel];
+        }
+
+        $newTableLabel = trim($newTableLabel);
+        $oldTableLabel = trim($oldTableLabel);
+        if ($newTableLabel === '') {
+            return ['table_id' => $tableId, 'label' => $oldTableLabel];
+        }
+
+        $table = $tableId
+            ? Table::find($tableId)
+            : ($oldTableLabel !== '' ? Table::where('section', $this->activeSection)->where('number', $oldTableLabel)->first() : null);
+
+        if ($table) {
+            $exists = Table::where('section', $table->section)
+                ->where('number', $newTableLabel)
+                ->where('id', '!=', $table->id)
+                ->exists();
+            if (!$exists) {
+                $table->update([
+                    'number' => $newTableLabel,
+                    'sort_order' => is_numeric($newTableLabel) ? (int) $newTableLabel : $table->sort_order,
+                ]);
+            }
+            $tableId = $table->id;
+        } else {
+            $table = Table::firstOrCreate(
+                ['section' => $this->activeSection, 'number' => $newTableLabel],
+                ['status' => 'empty', 'sort_order' => is_numeric($newTableLabel) ? (int) $newTableLabel : 999]
+            );
+            $tableId = $table->id;
+        }
+
+        return [
+            'table_id' => $tableId,
+            'label' => $newTableLabel,
+        ];
+    }
+
     public function saveLayout(array $layout): void
     {
         $user = Auth::user();

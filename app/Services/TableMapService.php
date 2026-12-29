@@ -327,6 +327,35 @@ class TableMapService
             ['key' => self::settingKeyForSection($section)],
             ['value' => json_encode($clean, JSON_UNESCAPED_UNICODE)]
         );
+
+        // Sync any renamed table/chair labels back to DB so booking & order screens always reflect the updated numbers
+        foreach ($clean['tables'] as $t) {
+            if (!empty($t['table_id']) && trim($t['label']) !== '') {
+                $newNum = trim($t['label']);
+                $dbTbl = Table::find((int) $t['table_id']);
+                if ($dbTbl && (string) $dbTbl->number !== $newNum) {
+                    $exists = Table::where('section', $dbTbl->section)
+                        ->where('number', $newNum)
+                        ->where('id', '!=', $dbTbl->id)
+                        ->exists();
+                    if (!$exists) {
+                        $dbTbl->update(['number' => $newNum]);
+                    }
+                }
+            }
+        }
+        foreach ($clean['chairs'] as $c) {
+            if (!empty($c['chair_id']) && trim($c['label']) !== '') {
+                $lbl = trim($c['label']);
+                $cNum = str_contains($lbl, '-') ? trim(explode('-', $lbl, 2)[1]) : $lbl;
+                if ($cNum !== '') {
+                    $dbCh = \App\Models\Chair::find((int) $c['chair_id']);
+                    if ($dbCh && (string) $dbCh->number !== $cNum) {
+                        $dbCh->update(['number' => $cNum]);
+                    }
+                }
+            }
+        }
     }
 
     public static function defaultCanvas(int $tableCount = 50): array

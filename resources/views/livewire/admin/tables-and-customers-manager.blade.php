@@ -940,10 +940,10 @@
                 {{-- Table & Chairs --}}
                 <div style="margin-bottom: 1rem;">
                     <label class="form-label">الطاولة *</label>
-                    <select wire:model.live="bookingTableId" class="form-control">
+                    <select wire:key="booking-table-select-{{ $bookingTableId }}-{{ $editingBookingId ?? 'new' }}" wire:model.live="bookingTableId" class="form-control">
                         <option value="">-- اختر الطاولة --</option>
                         @foreach($tables as $t)
-                            <option value="{{ $t->id }}">طاولة {{ $t->number }} {{ $t->section ? '(' . $t->section . ')' : '' }}</option>
+                            <option value="{{ $t->id }}" @selected((string)$bookingTableId === (string)$t->id)>طاولة {{ $t->number }} {{ $t->section ? '(' . $t->section . ')' : '' }}</option>
                         @endforeach
                     </select>
                     @error('bookingTableId') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror

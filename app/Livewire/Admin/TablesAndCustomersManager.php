@@ -179,21 +179,55 @@ class TablesAndCustomersManager extends Component
 
         $this->resetBookingForm();
 
+        $tNumFromLabel = $label !== ''
+            ? (str_contains($label, '-') ? trim(explode('-', $label, 2)[0]) : trim($label))
+            : '';
+        $cNumFromLabel = ($label !== '' && str_contains($label, '-'))
+            ? trim(explode('-', $label, 2)[1])
+            : '';
+
+        // If the clicked map label does not match the linked table's DB number (e.g. table was renamed to an existing number like 50),
+        // prefer the table in this section whose DB number matches the clicked map label.
+        if ($tableId && $tNumFromLabel !== '') {
+            $tblCheck = Table::find((int) $tableId);
+            if ($tblCheck && (string) $tblCheck->number !== $tNumFromLabel) {
+                $matchingTbl = Table::where('section', $this->mapSection ?: $tblCheck->section)
+                    ->where('number', $tNumFromLabel)
+                    ->first();
+                if ($matchingTbl) {
+                    $tableId = $matchingTbl->id;
+                    if ($cNumFromLabel !== '') {
+                        $matchingCh = Chair::where('table_id', $tableId)->where('number', $cNumFromLabel)->first();
+                        $chairId = $matchingCh ? $matchingCh->id : '';
+                    }
+                } else {
+                    $tblCheck->update(['number' => $tNumFromLabel]);
+                }
+            }
+        }
+
         if ((!$tableId || !$chairId) && $label !== '') {
             if (str_contains($label, '-')) {
-                [$tNum, $cNum] = explode('-', $label, 2);
                 if (!$tableId) {
-                    $tbl = Table::where('section', $this->mapSection)->where('number', trim($tNum))->first()
-                        ?? Table::where('number', trim($tNum))->first();
+                    $tbl = Table::where('section', $this->mapSection)->where('number', $tNumFromLabel)->first()
+                        ?? Table::where('number', $tNumFromLabel)->first();
                     if ($tbl) $tableId = $tbl->id;
                 }
-                if (!$chairId && $tableId) {
-                    $ch = Chair::where('table_id', $tableId)->where('number', trim($cNum))->first();
+                if (!$chairId && $tableId && $cNumFromLabel !== '') {
+                    $ch = Chair::where('table_id', $tableId)->where('number', $cNumFromLabel)->first();
                     if ($ch) $chairId = $ch->id;
                 }
-            } elseif (!$tableId) {
-                $tbl = Table::where('section', $this->mapSection)->where('number', trim($label))->first()
-                    ?? Table::where('number', trim($label))->first();
+            } elseif (!$tableId && $tNumFromLabel !== '') {
+                $tbl = Table::where('section', $this->mapSection)->where('number', $tNumFromLabel)->first()
+                    ?? Table::where('number', $tNumFromLabel)->first();
+                if (!$tbl) {
+                    $tbl = Table::create([
+                        'section' => $this->mapSection ?: 'صالة الحفلات',
+                        'number' => $tNumFromLabel,
+                        'status' => 'empty',
+                        'sort_order' => is_numeric($tNumFromLabel) ? (int) $tNumFromLabel : 999,
+                    ]);
+                }
                 if ($tbl) $tableId = $tbl->id;
             }
         }

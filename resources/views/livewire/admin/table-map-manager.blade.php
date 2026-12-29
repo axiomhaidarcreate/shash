@@ -268,8 +268,34 @@
         </div>
 
         <div id="edit-chair-mode-banner" class="delete-mode-banner" style="display: none; background: rgba(33,150,243,0.16); border-color: rgba(33,150,243,0.55); color: #90caf9;">
-            <span><i class="fa-solid fa-pen-to-square"></i> وضع التعديل مفعل — اضغط على أي كرسي لتعديل رقمه أو تغيير رقم طاولته</span>
+            <span><i class="fa-solid fa-pen-to-square"></i> وضع التعديل مفعل — اضغط على أي طاولة أو كرسي لتعديل رقمه</span>
             <button type="button" onclick="toggleChairEditMode(false)" style="background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; font-weight: 700;">إغلاق التعديل</button>
+        </div>
+
+        {{-- Table Edit Modal (Admin Edit Mode) --}}
+        <div id="table-edit-modal" style="display: none; position: fixed; inset: 0; z-index: 10051; background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #1a1a1a; border: 1px solid #d4af37; border-radius: 14px; padding: 20px; width: 100%; max-width: 380px; box-shadow: 0 12px 40px rgba(0,0,0,0.65);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                    <h3 style="margin: 0; color: #d4af37; font-size: 1.1rem; font-weight: 800;">
+                        <i class="fa-solid fa-circle-dot"></i> تعديل رقم الطاولة
+                    </h3>
+                    <button type="button" onclick="closeTableEditModal()" style="background: none; border: none; color: #aaa; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; color: #ddd; font-size: 0.88rem; font-weight: 700; margin-bottom: 5px;">رقم / اسم الطاولة:</label>
+                    <input type="text" id="edit-table-number-input" class="form-control" placeholder="مثال: 1 أو 50" style="background: #111; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 8px 12px; width: 100%;">
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="saveTableEditModal()" class="btn btn-success" style="flex: 1; font-weight: 800;">
+                        <i class="fa-solid fa-check"></i> حفظ التعديل
+                    </button>
+                    <button type="button" onclick="closeTableEditModal()" class="btn btn-outline" style="flex: 1;">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
         </div>
 
         {{-- Chair Edit Modal (Admin Edit Mode) --}}
@@ -582,6 +608,7 @@
             let deleteMode = null; // null | 'table' | 'chair'
             let chairEditMode = false;
             let editingChairMapId = null;
+            let editingTableMapId = null;
             let dragging = null; // { type, id, offsetX, offsetY }
             let saveTimeout = null;
 
@@ -638,6 +665,61 @@
                 if (banner) {
                     banner.style.display = chairEditMode ? 'flex' : 'none';
                 }
+            };
+
+            window.openTableEditModal = function (tableMapId) {
+                const t = findItem('table', tableMapId);
+                if (!t) return;
+                editingTableMapId = tableMapId;
+                const numInput = document.getElementById('edit-table-number-input');
+                const modal = document.getElementById('table-edit-modal');
+                if (!numInput || !modal) return;
+                numInput.value = t.label || '';
+                modal.style.display = 'flex';
+            };
+
+            window.closeTableEditModal = function () {
+                const modal = document.getElementById('table-edit-modal');
+                if (modal) modal.style.display = 'none';
+                editingTableMapId = null;
+            };
+
+            window.saveTableEditModal = function () {
+                if (!editingTableMapId) return;
+                const t = findItem('table', editingTableMapId);
+                if (!t) return;
+                const newLabel = (document.getElementById('edit-table-number-input')?.value || '').trim();
+                if (!newLabel) {
+                    alert('يرجى إدخال رقم أو اسم الطاولة');
+                    return;
+                }
+                const oldLabel = String(t.label || '');
+                setStatus('<i class="fa-solid fa-spinner fa-spin"></i> جاري تعديل الطاولة...', '#ffb74d');
+                @this.call('updateMapTableDetails', t.table_id ?? null, oldLabel, newLabel).then((res) => {
+                    if (res) {
+                        if (res.table_id) t.table_id = res.table_id;
+                        if (res.label) t.label = res.label;
+                    } else {
+                        t.label = newLabel;
+                    }
+                    // Update linked chairs' label prefix (e.g. oldLabel-1 -> newLabel-1)
+                    mapData.chairs.forEach(c => {
+                        const belongsById = t.table_id && c.table_id && Number(c.table_id) === Number(t.table_id);
+                        const belongsByPrefix = oldLabel !== '' && String(c.label || '').startsWith(oldLabel + '-');
+                        if (belongsById || belongsByPrefix) {
+                            const cPart = String(c.label || '').includes('-')
+                                ? String(c.label).split('-').slice(1).join('-')
+                                : String(c.label || '');
+                            if (cPart !== '') {
+                                c.label = t.label + '-' + cPart;
+                            }
+                            if (t.table_id) c.table_id = t.table_id;
+                        }
+                    });
+                    closeTableEditModal();
+                    renderMap();
+                    scheduleSave();
+                });
             };
 
             window.openChairEditModal = function (chairId) {
@@ -1179,10 +1261,16 @@
                     return;
                 }
 
-                // Admin Edit Chair Mode
-                if (CAN_MOVE_EDIT && chairEditMode && type === 'chair') {
-                    openChairEditModal(id);
-                    return;
+                // Admin Edit Mode (Chair or Table)
+                if (CAN_MOVE_EDIT && chairEditMode) {
+                    if (type === 'chair') {
+                        openChairEditModal(id);
+                        return;
+                    }
+                    if (type === 'table') {
+                        openTableEditModal(id);
+                        return;
+                    }
                 }
 
                 // Non-admin (Reception / Order staff):
