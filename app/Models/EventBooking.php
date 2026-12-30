@@ -25,6 +25,10 @@ class EventBooking extends Model
         'transferred_at',
         'created_by',
         'admin_notes',
+        'order_text',
+        'arrival_time',
+        'order_status',
+        'rejection_reason',
     ];
 
     protected $casts = [

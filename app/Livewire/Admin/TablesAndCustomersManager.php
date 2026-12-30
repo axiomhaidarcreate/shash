@@ -496,6 +496,11 @@ class TablesAndCustomersManager extends Component
         $this->dispatch('notify', ['message' => "تم تحويل {$count} حجز من الطاولة إلى موظف الاستقبال!", 'type' => 'success']);
     }
 
+    public $isRejectModalOpen = false;
+    public $rejectTargetBookingId = null;
+    public $rejectTargetType = 'booking'; // 'booking' | 'order'
+    public $rejectionReasonInput = '';
+
     public function approveBooking($bookingId)
     {
         if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
@@ -511,13 +516,8 @@ class TablesAndCustomersManager extends Component
 
             if (!empty($booking->customer_phone)) {
                 try {
-                    $notes = (string) ($booking->admin_notes ?? '');
-                    $orderText = '';
-                    $arrivalTime = '';
-                    if (preg_match('/الطلب:\s*([^|]+)/u', $notes, $m1)) {
-                        $orderText = trim($m1[1]);
-                    }
-                    if (preg_match('/الوقت المتوقع للوصول:\s*([^|]+)/u', $notes, $m2)) {
+                    $arrivalTime = trim((string) ($booking->arrival_time ?? ''));
+                    if ($arrivalTime === '' && preg_match('/الوقت المتوقع للوصول:\s*([^|]+)/u', (string)($booking->admin_notes ?? ''), $m2)) {
                         $arrivalTime = trim($m2[1]);
                     }
 
@@ -546,7 +546,7 @@ class TablesAndCustomersManager extends Component
                         ->toArray();
 
                     $waMsg = "أهلاً وسهلاً ضيفنا العزيز *{$booking->customer_name}* 🌟\n\n"
-                        . "يسعدنا إبلاغك بأنه تم *تأكيد والموافقة على حجزك* بنجاح 🎉\n\n"
+                        . "يسعدنا إبلاغك بأنه تم *تأكيد والموافقة على حجز الطاولة* بنجاح 🎉\n\n"
                         . ($booking->table_number ? "🪑 *رقم الطاولة:* {$booking->table_number}\n" : '')
                         . ($booking->chair_number ? "💺 *رقم الكرسي:* {$booking->chair_number}\n" : '')
                         . ($targetDate ? "📅 *التاريخ:* {$targetDate}\n" : '')
@@ -554,7 +554,6 @@ class TablesAndCustomersManager extends Component
                         . ($eventTime !== '' ? "🕒 *موعد الحفلة:* {$eventTime}\n" : '')
                         . (!empty($artistNames) ? "🎤 *نجوم الحفلة:* " . implode('، ', $artistNames) . "\n" : '')
                         . ($arrivalTime !== '' ? "⏰ *الوقت المتوقع للوصول:* {$arrivalTime}\n" : '')
-                        . ($orderText !== '' ? "📝 *طلباتك المسجلة:* {$orderText}\n" : '')
                         . "\nنحن بانتظارك ونتشرف بخدمتك لقضاء أجمل الأوقات معنا 💛✨";
 
                     MessagingService::send(trim($booking->customer_phone), $waMsg);
@@ -570,24 +569,116 @@ class TablesAndCustomersManager extends Component
         }
     }
 
-    public function rejectBooking($bookingId)
+    public function approveBookingOrder($bookingId)
     {
         if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
-            $this->dispatch('notify', ['message' => 'لا تملك صلاحية رفض الحجوزات.', 'type' => 'error']);
+            $this->dispatch('notify', ['message' => 'لا تملك صلاحية الموافقة على الطلبات.', 'type' => 'error']);
             return;
         }
-        $booking = EventBooking::find($bookingId);
-        if ($booking) {
-            $booking->update(['status' => 'rejected']);
+        $booking = EventBooking::with('event')->find($bookingId);
+        if (!$booking) return;
+
+        $booking->update(['order_status' => 'approved']);
+
+        if (!empty($booking->customer_phone)) {
+            try {
+                $orderText = trim((string)($booking->order_text ?? ''));
+                $arrivalTime = trim((string)($booking->arrival_time ?? ''));
+
+                $waMsg = "أهلاً بك ضيفنا الكريم *{$booking->customer_name}* ✨\n\n"
+                    . "✅ تم *تأكيد والموافقة على طلبك المسبق* بنجاح وسنجهزه لك قبل وصولك:\n"
+                    . ($orderText !== '' ? "📝 *الطلب:* {$orderText}\n" : '')
+                    . ($booking->table_number ? "🪑 *الطاولة:* {$booking->table_number}" . ($booking->chair_number ? " / كرسي {$booking->chair_number}" : '') . "\n" : '')
+                    . ($arrivalTime !== '' ? "⏰ *الوقت المتوقع للوصول:* {$arrivalTime}\n" : '')
+                    . "\nيسعدنا تجهيز طلبك بأفضل جودة 💛";
+
+                MessagingService::send(trim($booking->customer_phone), $waMsg);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('WhatsApp order approval message failed: ' . $e->getMessage());
+            }
+        }
+
+        if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
+            $this->detailBooking = $booking->fresh(['event', 'customer', 'table']);
+        }
+        $this->dispatch('notify', ['message' => 'تمت الموافقة على الطلب وإرسال رسالة واتساب للعميل!', 'type' => 'success']);
+    }
+
+    public function openRejectModal($bookingId, string $type = 'booking')
+    {
+        if (!Auth::user()?->hasAnyRole(['admin', 'reception_staff', 'tables_customers_staff'])) {
+            $this->dispatch('notify', ['message' => 'لا تملك صلاحية الرفض.', 'type' => 'error']);
+            return;
+        }
+        $this->rejectTargetBookingId = $bookingId;
+        $this->rejectTargetType = $type;
+        $this->rejectionReasonInput = '';
+        $this->isRejectModalOpen = true;
+    }
+
+    public function confirmRejectWithReason()
+    {
+        $this->validate([
+            'rejectionReasonInput' => 'required|string|min:2|max:500',
+        ], [
+            'rejectionReasonInput.required' => 'يرجى كتابة سبب الرفض لإرساله للعميل.',
+        ]);
+
+        $booking = EventBooking::find($this->rejectTargetBookingId);
+        if (!$booking) {
+            $this->isRejectModalOpen = false;
+            return;
+        }
+
+        $reason = trim($this->rejectionReasonInput);
+
+        if ($this->rejectTargetType === 'order') {
+            $booking->update([
+                'order_status' => 'rejected',
+                'rejection_reason' => $reason,
+            ]);
+            if (!empty($booking->customer_phone)) {
+                try {
+                    $waMsg = "أهلاً بك ضيفنا الكريم *{$booking->customer_name}*\n\n"
+                        . "نعتذر منك، لم يتم قبول طلبك المسبق وذلك للسبب التالي:\n"
+                        . "📌 *سبب الرفض:* {$reason}\n\n"
+                        . "نسعد بخدمتك دائماً ونتشرف بتواصلك معنا 💛";
+                    MessagingService::send(trim($booking->customer_phone), $waMsg);
+                } catch (\Throwable $e) {}
+            }
+            $this->dispatch('notify', ['message' => 'تم رفض الطلب وإرسال سبب الرفض للعميل.', 'type' => 'info']);
+        } else {
+            $booking->update([
+                'status' => 'rejected',
+                'rejection_reason' => $reason,
+            ]);
             if ($booking->chair_id) {
                 Chair::where('id', $booking->chair_id)->update(['status' => 'empty']);
             }
-            if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
+            if (!empty($booking->customer_phone)) {
+                try {
+                    $waMsg = "أهلاً بك ضيفنا الكريم *{$booking->customer_name}*\n\n"
+                        . "نعتذر منك، لم يتم تأكيد حجزك وذلك للسبب التالي:\n"
+                        . "📌 *سبب الرفض:* {$reason}\n\n"
+                        . "نسعد بخدمتك في مناسبات قادمة بإذن الله 💛";
+                    MessagingService::send(trim($booking->customer_phone), $waMsg);
+                } catch (\Throwable $e) {}
+            }
+            if ($this->detailBooking && $this->detailBooking->id == $booking->id) {
                 $this->isDetailModalOpen = false;
                 $this->detailBooking = null;
             }
-            $this->dispatch('notify', ['message' => 'تم رفض الحجز وتحرير الكرسي.', 'type' => 'info']);
+            $this->dispatch('notify', ['message' => 'تم رفض الحجز وإرسال سبب الرفض للعميل.', 'type' => 'info']);
         }
+
+        $this->isRejectModalOpen = false;
+        $this->rejectTargetBookingId = null;
+        $this->rejectionReasonInput = '';
+    }
+
+    public function rejectBooking($bookingId)
+    {
+        $this->openRejectModal($bookingId, 'booking');
     }
 
     public function cancelBooking($bookingId)
@@ -1169,7 +1260,10 @@ class TablesAndCustomersManager extends Component
         }
 
         $pendingCustomerBookings = EventBooking::with(['event', 'table'])
-            ->where('status', 'pending')
+            ->where(function ($q) {
+                $q->where('status', 'pending')
+                  ->orWhere('order_status', 'pending');
+            })
             ->orderByDesc('created_at')
             ->limit(25)
             ->get();

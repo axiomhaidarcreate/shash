@@ -67,6 +67,7 @@ class TableSelfOrder extends Component
     public $bookSelectedLabel = '';
     public $bookOrderText = '';
     public $bookArrivalTime = '';
+    public $bookChoice = 'booking_only'; // 'booking_only' | 'with_order'
     public $bookMenuCart = []; // [product_id => ['id', 'name', 'price', 'quantity']]
     public $bookMenuCategory = '';
 
@@ -598,9 +599,20 @@ class TableSelfOrder extends Component
         $this->bookSelectedLabel = '';
         $this->bookOrderText = '';
         $this->bookArrivalTime = '';
+        $this->bookChoice = 'booking_only';
         $this->bookMenuCart = [];
         $this->bookMenuCategory = '';
         $this->showEventBookingModal = true;
+    }
+
+    public function setBookChoice(string $choice)
+    {
+        $this->bookChoice = $choice;
+    }
+
+    public function selectBookMenuCategory(string $cat)
+    {
+        $this->bookMenuCategory = ($this->bookMenuCategory === $cat) ? '' : $cat;
     }
 
     public function proceedToBookingMap()
@@ -749,9 +761,10 @@ class TableSelfOrder extends Component
         $orderItemsText = collect($this->bookMenuCart)
             ->map(fn ($i) => $i['quantity'] . ' × ' . $i['name'])
             ->implode('، ');
-        $combinedOrderText = collect([$orderItemsText, trim($this->bookOrderText)])
-            ->filter()
-            ->implode(' | ');
+        $combinedOrderText = $this->bookChoice === 'with_order'
+            ? collect([$orderItemsText, trim($this->bookOrderText)])->filter()->implode(' | ')
+            : '';
+        $arrivalTimeClean = trim($this->bookArrivalTime);
 
         $notesParts = [
             $table ? "حجز حفلة - طاولة {$table->number}" : "حجز حفلة من رابط الطلبات المستقل",
@@ -761,8 +774,8 @@ class TableSelfOrder extends Component
         if ($combinedOrderText !== '') {
             $notesParts[] = "الطلب: " . $combinedOrderText;
         }
-        if (trim($this->bookArrivalTime)) {
-            $notesParts[] = "الوقت المتوقع للوصول: " . trim($this->bookArrivalTime);
+        if ($arrivalTimeClean !== '') {
+            $notesParts[] = "الوقت المتوقع للوصول: " . $arrivalTimeClean;
         }
         if (trim($this->bookNotes)) {
             $notesParts[] = trim($this->bookNotes);
@@ -782,6 +795,9 @@ class TableSelfOrder extends Component
             'transferred_to_reception' => true,
             'transferred_at' => now(),
             'admin_notes' => implode(' | ', $notesParts),
+            'order_text' => $combinedOrderText !== '' ? $combinedOrderText : null,
+            'arrival_time' => $arrivalTimeClean !== '' ? $arrivalTimeClean : null,
+            'order_status' => $combinedOrderText !== '' ? 'pending' : 'none',
         ]);
 
         $this->bookingSuccessMsg = 'تم إرسال طلب حجز الحفلة بنجاح إلى موظف الاستقبال! سيتم التواصل معك قريباً.';

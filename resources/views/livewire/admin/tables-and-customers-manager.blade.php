@@ -232,16 +232,40 @@
                                     <span><i class="fa-solid fa-music" style="color: #ce93d8;"></i> {{ $pb->event->title }}</span>
                                 @endif
                             </div>
-                            @if($pb->admin_notes)
+                            @if($pb->order_text)
+                                <div style="font-size: 0.78rem; color: #ffcc80; background: rgba(255,152,0,0.12); padding: 6px 8px; border-radius: 6px; border: 1px dashed rgba(255,152,0,0.4);">
+                                    <strong><i class="fa-solid fa-utensils"></i> الطلب المسبق:</strong> {{ $pb->order_text }}
+                                    @if($pb->arrival_time)
+                                        <div style="color: #90caf9; margin-top: 2px;"><i class="fa-regular fa-clock"></i> وقت الوصول: {{ $pb->arrival_time }}</div>
+                                    @endif
+                                </div>
+                            @elseif($pb->admin_notes)
                                 <div style="font-size: 0.78rem; color: #81c784; background: rgba(76,175,80,0.1); padding: 4px 8px; border-radius: 6px;">{{ $pb->admin_notes }}</div>
                             @endif
-                            <div style="display: flex; gap: 6px; margin-top: 4px;">
-                                <button type="button" wire:click="approveBooking({{ $pb->id }})" class="btn btn-sm" style="flex: 1; background: #2e7d32; color: #fff; border: none; font-weight: 800;">
-                                    <i class="fa-solid fa-check"></i> موافقة
-                                </button>
-                                <button type="button" wire:click="rejectBooking({{ $pb->id }})" wire:confirm="رفض هذا الحجز وتحرير الكرسي؟" class="btn btn-sm" style="flex: 1; background: #c62828; color: #fff; border: none; font-weight: 800;">
-                                    <i class="fa-solid fa-xmark"></i> رفض
-                                </button>
+                            <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
+                                @if($pb->status === 'pending')
+                                    <div style="display: flex; gap: 6px;">
+                                        <button type="button" wire:click="approveBooking({{ $pb->id }})" class="btn btn-sm" style="flex: 1; background: #2e7d32; color: #fff; border: none; font-weight: 800;">
+                                            <i class="fa-solid fa-check"></i> موافقة الحجز
+                                        </button>
+                                        <button type="button" wire:click="openRejectModal({{ $pb->id }}, 'booking')" class="btn btn-sm" style="flex: 1; background: #c62828; color: #fff; border: none; font-weight: 800;">
+                                            <i class="fa-solid fa-xmark"></i> رفض الحجز
+                                        </button>
+                                    </div>
+                                @else
+                                    <div style="font-size: 0.75rem; color: #69f0ae; font-weight: 800;"><i class="fa-solid fa-circle-check"></i> تمت الموافقة على الحجز</div>
+                                @endif
+
+                                @if($pb->order_status === 'pending')
+                                    <div style="display: flex; gap: 6px;">
+                                        <button type="button" wire:click="approveBookingOrder({{ $pb->id }})" class="btn btn-sm" style="flex: 1; background: #1565c0; color: #fff; border: none; font-weight: 800;">
+                                            <i class="fa-solid fa-utensils"></i> موافقة الطلب
+                                        </button>
+                                        <button type="button" wire:click="openRejectModal({{ $pb->id }}, 'order')" class="btn btn-sm" style="flex: 1; background: #ad1457; color: #fff; border: none; font-weight: 800;">
+                                            <i class="fa-solid fa-ban"></i> رفض الطلب
+                                        </button>
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     @endforeach
@@ -1051,6 +1075,32 @@
                     </button>
                 </div>
                 @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- Reject with Reason Modal --}}
+    @if($isRejectModalOpen)
+        <div class="tc-modal-backdrop" style="z-index: 10050;">
+            <div class="tc-modal-box" style="max-width: 420px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 style="margin: 0; color: #ef5350;">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        {{ $rejectTargetType === 'order' ? 'رفض الطلب المسبق' : 'رفض الحجز' }}
+                    </h3>
+                    <button type="button" wire:click="$set('isRejectModalOpen', false)" style="background: none; border: none; color: #999; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label class="form-label">سبب الرفض (سيُرسل للعميل عبر الواتساب) *</label>
+                    <textarea wire:model="rejectionReasonInput" class="form-control" rows="3" placeholder="اكتب سبب الرفض بوضوح..."></textarea>
+                    @error('rejectionReasonInput') <span style="color: #ef5350; font-size: 0.8rem;">{{ $message }}</span> @enderror
+                </div>
+                <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                    <button type="button" wire:click="$set('isRejectModalOpen', false)" class="btn btn-outline">إلغاء</button>
+                    <button type="button" wire:click="confirmRejectWithReason" class="btn btn-danger" style="font-weight: 800;">
+                        <i class="fa-solid fa-paper-plane"></i> تأكيد الرفض وإرسال للعميل
+                    </button>
+                </div>
             </div>
         </div>
     @endif

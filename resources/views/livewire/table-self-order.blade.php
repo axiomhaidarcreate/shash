@@ -711,16 +711,49 @@
                                 </button>
                             </div>
 
-                            <div class="space-y-4 max-h-[58vh] overflow-y-auto pr-1">
-                                @foreach($grouped as $catName => $catProds)
-                                    <div>
-                                        <h4 class="text-sm font-black text-primary mb-2 border-b border-primary/30 pb-1">
-                                            <i class="fa-solid fa-tag ml-1"></i> {{ $catName }}
-                                        </h4>
+                            <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                                <div class="text-xs font-black text-primary flex items-center gap-1.5">
+                                    <i class="fa-solid fa-layer-group"></i> اختر التصنيف
+                                </div>
+
+                                {{-- 2-Column Category Cards matching reference image --}}
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    @foreach($grouped as $catName => $catProds)
+                                        @php
+                                            $isCatActive = $bookMenuCategory === $catName;
+                                            $catImg = $categoryImages[$catName] ?? null;
+                                        @endphp
+                                        <button type="button"
+                                                wire:click="selectBookMenuCategory('{{ addslashes($catName) }}')"
+                                                class="flex items-center justify-between gap-3 p-3 rounded-2xl border text-right transition {{ $isCatActive ? 'bg-[#2a2414] border-primary' : 'bg-[#1b1b1f] border-white/10 hover:border-primary/50' }}">
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-16 h-16 rounded-xl bg-black/50 border border-white/15 overflow-hidden shrink-0 flex items-center justify-center">
+                                                    @if($catImg)
+                                                        <img src="{{ route('file.serve', ['path' => $catImg]) }}" alt="{{ $catName }}" class="w-full h-full object-cover">
+                                                    @else
+                                                        <span class="text-[11px] font-bold text-gray-400 px-1 text-center leading-tight">{{ $catName }}</span>
+                                                    @endif
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="text-sm font-black text-white leading-snug">{{ $catName }}</div>
+                                                    <div class="text-xs font-bold text-primary mt-1">{{ $catProds->count() }} صنف</div>
+                                                </div>
+                                            </div>
+                                            <i class="fa-solid fa-chevron-left text-xs {{ $isCatActive ? 'text-primary' : 'text-gray-400' }} shrink-0"></i>
+                                        </button>
+                                    @endforeach
+                                </div>
+
+                                {{-- Products under the selected category --}}
+                                @if($bookMenuCategory !== '' && isset($grouped[$bookMenuCategory]))
+                                    <div class="pt-2 border-t border-primary/30 space-y-2">
+                                        <div class="text-xs font-black text-primary">
+                                            <i class="fa-solid fa-utensils ml-1"></i> أصناف: {{ $bookMenuCategory }}
+                                        </div>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                            @foreach($catProds as $gp)
+                                            @foreach($grouped[$bookMenuCategory] as $gp)
                                                 @php $qtyInMenu = $bookMenuCart[$gp->id]['quantity'] ?? 0; @endphp
-                                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/45 border {{ $qtyInMenu > 0 ? 'border-primary' : 'border-white/10' }}">
+                                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/50 border {{ $qtyInMenu > 0 ? 'border-primary' : 'border-white/10' }}">
                                                     <div class="flex items-center gap-2.5 min-w-0">
                                                         @if($gp->image)
                                                             <img src="{{ route('file.serve', ['path' => $gp->image]) }}" class="w-11 h-11 rounded-lg object-cover border border-white/15 shrink-0">
@@ -741,7 +774,7 @@
                                             @endforeach
                                         </div>
                                     </div>
-                                @endforeach
+                                @endif
                             </div>
 
                             <div class="flex gap-2 pt-2">
@@ -760,42 +793,56 @@
                                 <button type="button" wire:click="$set('bookingStep', 2)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-primary font-bold">تغيير</button>
                             </div>
 
-                            <div>
-                                <label class="block text-xs font-bold text-primary mb-1">الوقت المتوقع للوصول *</label>
-                                <input type="text" wire:model="bookArrivalTime" placeholder="مثال: الساعة 9:30 مساءً" class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
-                            </div>
-
-                            <div>
-                                <button type="button" wire:click="$set('bookingStep', 4)" class="w-full py-2.5 rounded-xl bg-primary/20 border border-primary text-primary font-black text-sm flex items-center justify-center gap-2">
-                                    <i class="fa-solid fa-utensils"></i>
-                                    اختر طلباتك من المنيو
-                                    @if(!empty($bookMenuCart))
-                                        <span class="px-2 py-0.5 rounded-full bg-primary text-black text-xs">{{ collect($bookMenuCart)->sum('quantity') }}</span>
-                                    @endif
+                            {{-- Choice: Booking Only vs Booking + Order --}}
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" wire:click="setBookChoice('booking_only')"
+                                        class="py-2.5 px-3 rounded-xl text-xs font-black border transition {{ $bookChoice === 'booking_only' ? 'bg-primary text-black border-primary' : 'bg-white/5 text-gray-300 border-white/15' }}">
+                                    <i class="fa-solid fa-chair ml-1"></i> حجز فقط
+                                </button>
+                                <button type="button" wire:click="setBookChoice('with_order')"
+                                        class="py-2.5 px-3 rounded-xl text-xs font-black border transition {{ $bookChoice === 'with_order' ? 'bg-primary text-black border-primary' : 'bg-white/5 text-gray-300 border-white/15' }}">
+                                    <i class="fa-solid fa-utensils ml-1"></i> إضافة طلبك
                                 </button>
                             </div>
 
-                            @if(!empty($bookMenuCart))
-                                <div class="p-2.5 rounded-xl bg-black/45 border border-primary/35 space-y-1.5">
-                                    <div class="text-[11px] font-bold text-primary">الطلبات المختارة من المنيو:</div>
-                                    @foreach($bookMenuCart as $mc)
-                                        <div class="flex items-center justify-between text-xs text-white">
-                                            <span>{{ $mc['quantity'] }} × {{ $mc['name'] }}</span>
-                                            <button type="button" wire:click="decrementBookMenuCart({{ $mc['id'] }})" class="text-red-400 text-[11px] font-bold">إزالة</button>
-                                        </div>
-                                    @endforeach
+                            <div>
+                                <label class="block text-xs font-bold text-primary mb-1">الوقت المتوقع للوصول</label>
+                                <input type="text" wire:model="bookArrivalTime" placeholder="مثال: الساعة 9:30 مساءً" class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                            </div>
+
+                            @if($bookChoice === 'with_order')
+                                <div>
+                                    <button type="button" wire:click="$set('bookingStep', 4)" class="w-full py-2.5 rounded-xl bg-primary/20 border border-primary text-primary font-black text-sm flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-utensils"></i>
+                                        اختر طلباتك من المنيو
+                                        @if(!empty($bookMenuCart))
+                                            <span class="px-2 py-0.5 rounded-full bg-primary text-black text-xs">{{ collect($bookMenuCart)->sum('quantity') }}</span>
+                                        @endif
+                                    </button>
+                                </div>
+
+                                @if(!empty($bookMenuCart))
+                                    <div class="p-2.5 rounded-xl bg-black/45 border border-primary/35 space-y-1.5">
+                                        <div class="text-[11px] font-bold text-primary">الطلبات المختارة من المنيو:</div>
+                                        @foreach($bookMenuCart as $mc)
+                                            <div class="flex items-center justify-between text-xs text-white">
+                                                <span>{{ $mc['quantity'] }} × {{ $mc['name'] }}</span>
+                                                <button type="button" wire:click="decrementBookMenuCart({{ $mc['id'] }})" class="text-red-400 text-[11px] font-bold">إزالة</button>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-300 mb-1">ملاحظات أو طلبات إضافية (اختياري)</label>
+                                    <textarea wire:model="bookOrderText" rows="2" placeholder="اكتب أي تفاصيل إضافية لطلبك هنا..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary"></textarea>
                                 </div>
                             @endif
-
-                            <div>
-                                <label class="block text-xs font-bold text-gray-300 mb-1">ملاحظات أو طلبات إضافية (اختياري)</label>
-                                <textarea wire:model="bookOrderText" rows="2" placeholder="اكتب أي تفاصيل إضافية لطلبك هنا..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary"></textarea>
-                            </div>
 
                             <div class="flex gap-2 pt-2">
                                 <button type="button" wire:click="$set('bookingStep', 2)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع للخريطة</button>
                                 <button type="button" wire:click="submitEventBooking" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white font-black text-sm">
-                                    تأكيد الحجز وإرساله للاستقبال
+                                    {{ $bookChoice === 'booking_only' ? 'تم الحجز — تأكيد وإرسال للاستقبال' : 'تأكيد الحجز والطلب وإرساله للاستقبال' }}
                                 </button>
                             </div>
                         </div>
