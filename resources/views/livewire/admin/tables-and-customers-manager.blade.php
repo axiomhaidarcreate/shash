@@ -973,9 +973,9 @@
                 <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end;">
                     <button type="button" wire:click="$set('isBookingModalOpen', false)" class="btn btn-outline">إلغاء</button>
                     <button type="button" wire:click="saveBooking(false)" class="btn" style="background: rgba(255,152,0,0.2); color: #ffa726; border: 1px solid rgba(255,152,0,0.5); font-weight: 700;">
-                        <i class="fa-solid fa-save"></i> {{ $isReceptionOnly ? 'حفظ الحجز' : 'حفظ الحجز فقط' }}
+                        <i class="fa-solid fa-save"></i> {{ $isAdminOrReception ? 'حفظ الحجز' : 'حفظ الحجز فقط' }}
                     </button>
-                    @if(!$isReceptionOnly)
+                    @if(!$isAdminOrReception)
                         <button type="button" wire:click="saveBooking(true)" class="btn" style="background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
                             <i class="fa-solid fa-paper-plane"></i> حفظ وتحويل لموظف الاستقبال
                         </button>

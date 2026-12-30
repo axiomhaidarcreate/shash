@@ -36,6 +36,214 @@ class Inventory extends Component
     public $showDailyReportModal = false;
     public $filterReportDate = '';
 
+    // Multi-Warehouse Management
+    public $selectedWarehouseId = '';
+    public $showAddWarehouseModal = false;
+    public $newWarehouseName = '';
+    public $newWarehouseAddress = '';
+    public $newWarehousePhone = '';
+
+    // Warehouse Transfer
+    public $showTransferModal = false;
+    public $transferFromWarehouseId = '';
+    public $transferToWarehouseId = '';
+    public $transferItems = []; // [['product_id' => '', 'quantity' => 1]]
+    public $transferNotes = '';
+    public $lastTransferRecord = null;
+    public $showTransferPrintModal = false;
+
+    // Instant Stocktake (جرد مخزون لحظي)
+    public $showInstantStocktakeModal = false;
+    public $stocktakeRows = []; // [product_id => ['name' => ..., 'category' => ..., 'system_qty' => 0, 'actual_qty' => 0, 'reason' => '']]
+    public $stocktakeNotes = '';
+    public $savedStocktakeId = null;
+
+    public function openAddWarehouseModal()
+    {
+        $this->reset(['newWarehouseName', 'newWarehouseAddress', 'newWarehousePhone']);
+        $this->showAddWarehouseModal = true;
+    }
+
+    public function saveWarehouse()
+    {
+        $this->validate([
+            'newWarehouseName' => 'required|string|max:255',
+            'newWarehouseAddress' => 'nullable|string|max:255',
+            'newWarehousePhone' => 'nullable|string|max:50',
+        ], [
+            'newWarehouseName.required' => 'يرجى إدخال اسم المخزن.',
+        ]);
+
+        $wh = \App\Models\Warehouse::create([
+            'name' => trim($this->newWarehouseName),
+            'address' => trim((string) $this->newWarehouseAddress) ?: null,
+            'phone' => trim((string) $this->newWarehousePhone) ?: null,
+            'is_default' => \App\Models\Warehouse::count() === 0,
+        ]);
+
+        $this->selectedWarehouseId = (string) $wh->id;
+        $this->showAddWarehouseModal = false;
+        session()->flash('success', "تمت إضافة المخزن «{$wh->name}» بنجاح.");
+    }
+
+    public function openTransferModal()
+    {
+        $warehouses = \App\Models\Warehouse::orderBy('id')->get();
+        $this->transferFromWarehouseId = $this->selectedWarehouseId ?: (string) ($warehouses->first()?->id ?? '');
+        $second = $warehouses->firstWhere('id', '!=', (int) $this->transferFromWarehouseId);
+        $this->transferToWarehouseId = (string) ($second?->id ?? '');
+        $this->transferItems = [['product_id' => '', 'quantity' => 1]];
+        $this->transferNotes = '';
+        $this->showTransferModal = true;
+    }
+
+    public function addTransferRow()
+    {
+        $this->transferItems[] = ['product_id' => '', 'quantity' => 1];
+    }
+
+    public function removeTransferRow($index)
+    {
+        unset($this->transferItems[$index]);
+        $this->transferItems = array_values($this->transferItems);
+    }
+
+    public function saveWarehouseTransfer()
+    {
+        $this->validate([
+            'transferFromWarehouseId' => 'required|exists:warehouses,id',
+            'transferToWarehouseId' => 'required|exists:warehouses,id|different:transferFromWarehouseId',
+            'transferItems' => 'required|array|min:1',
+            'transferItems.*.product_id' => 'required|exists:products,id',
+            'transferItems.*.quantity' => 'required|numeric|min:0.01',
+        ], [
+            'transferToWarehouseId.different' => 'يجب أن يكون المخزن المحوّل إليه مختلفاً عن المخزن المحوّل منه.',
+        ]);
+
+        $fromId = (int) $this->transferFromWarehouseId;
+        $toId = (int) $this->transferToWarehouseId;
+        $transferNum = 'TR-' . date('Ymd-His');
+        $transferredRows = [];
+
+        foreach ($this->transferItems as $row) {
+            $pid = (int) $row['product_id'];
+            $qty = (float) $row['quantity'];
+            if ($pid <= 0 || $qty <= 0) continue;
+
+            $fromStock = \App\Models\WarehouseStock::firstOrCreate(
+                ['warehouse_id' => $fromId, 'product_id' => $pid],
+                ['quantity' => 0]
+            );
+            $toStock = \App\Models\WarehouseStock::firstOrCreate(
+                ['warehouse_id' => $toId, 'product_id' => $pid],
+                ['quantity' => 0]
+            );
+
+            $fromStock->decrement('quantity', $qty);
+            $toStock->increment('quantity', $qty);
+
+            $rec = \App\Models\WarehouseTransfer::create([
+                'transfer_number' => $transferNum,
+                'from_warehouse_id' => $fromId,
+                'to_warehouse_id' => $toId,
+                'product_id' => $pid,
+                'quantity' => $qty,
+                'notes' => trim((string) $this->transferNotes) ?: null,
+                'created_by' => Auth::id(),
+            ]);
+
+            $prod = Product::find($pid);
+            $transferredRows[] = [
+                'product_name' => $prod?->name ?? 'صنف',
+                'unit' => $prod?->unit ?? 'حبة',
+                'quantity' => $qty,
+            ];
+        }
+
+        $fromWh = \App\Models\Warehouse::find($fromId);
+        $toWh = \App\Models\Warehouse::find($toId);
+        $this->lastTransferRecord = [
+            'transfer_number' => $transferNum,
+            'date' => now()->format('Y-m-d h:i A'),
+            'from_name' => $fromWh?->name ?? '',
+            'to_name' => $toWh?->name ?? '',
+            'notes' => $this->transferNotes,
+            'user_name' => Auth::user()?->name ?? '',
+            'items' => $transferredRows,
+        ];
+
+        $this->showTransferModal = false;
+        $this->showTransferPrintModal = true;
+        session()->flash('success', "تم تحويل الأصناف بنجاح (رقم التحويل: {$transferNum}).");
+    }
+
+    public function openInstantStocktakeModal()
+    {
+        $whId = (int) ($this->selectedWarehouseId ?: (\App\Models\Warehouse::first()?->id ?? 0));
+        if (!$whId) {
+            session()->flash('error', 'يرجى إضافة مخزن أولاً.');
+            return;
+        }
+        $this->selectedWarehouseId = (string) $whId;
+        $this->savedStocktakeId = null;
+        $this->stocktakeNotes = '';
+        $this->stocktakeRows = [];
+
+        $existingStocks = \App\Models\WarehouseStock::where('warehouse_id', $whId)->pluck('quantity', 'product_id');
+        $allProducts = Product::orderBy('category')->orderBy('name')->get();
+
+        foreach ($allProducts as $p) {
+            $sysQty = (float) ($existingStocks[$p->id] ?? 0);
+            $this->stocktakeRows[$p->id] = [
+                'product_id' => $p->id,
+                'name' => $p->name,
+                'category' => $p->category ?: 'بدون تصنيف',
+                'unit' => $p->unit ?: 'حبة',
+                'system_qty' => $sysQty,
+                'actual_qty' => $sysQty,
+                'reason' => '',
+            ];
+        }
+
+        $this->showInstantStocktakeModal = true;
+    }
+
+    public function saveInstantStocktake()
+    {
+        $whId = (int) $this->selectedWarehouseId;
+        if (!$whId) return;
+
+        $st = \App\Models\WarehouseStocktake::create([
+            'stocktake_number' => 'ST-' . date('Ymd-His'),
+            'warehouse_id' => $whId,
+            'created_by' => Auth::id(),
+            'notes' => trim((string) $this->stocktakeNotes) ?: null,
+        ]);
+
+        foreach ($this->stocktakeRows as $pid => $row) {
+            $sys = (float) ($row['system_qty'] ?? 0);
+            $act = (float) ($row['actual_qty'] ?? 0);
+            $diff = round($act - $sys, 2);
+
+            \App\Models\WarehouseStocktakeItem::create([
+                'warehouse_stocktake_id' => $st->id,
+                'product_id' => (int) $pid,
+                'system_quantity' => $sys,
+                'actual_quantity' => $act,
+                'difference' => $diff,
+                'reason' => trim((string) ($row['reason'] ?? '')) ?: null,
+            ]);
+
+            \App\Models\WarehouseStock::updateOrCreate(
+                ['warehouse_id' => $whId, 'product_id' => (int) $pid],
+                ['quantity' => $act]
+            );
+        }
+
+        $this->savedStocktakeId = $st->id;
+        session()->flash('success', "تم حفظ الجرد اللحظي للمخزن بنجاح (رقم الجرد: {$st->stocktake_number}).");
+    }
+
     public function closeDay()
     {
         // Get today's total stats (from start of today until now)
@@ -135,6 +343,12 @@ class Inventory extends Component
             $firstShishaCategory = Category::first();
         }
         $this->activeCategory = $firstShishaCategory ? $firstShishaCategory->name : '';
+
+        $defWarehouse = \App\Models\Warehouse::where('is_default', true)->first() ?? \App\Models\Warehouse::first();
+        if ($defWarehouse) {
+            $this->selectedWarehouseId = (string) $defWarehouse->id;
+            $this->transferFromWarehouseId = (string) $defWarehouse->id;
+        }
     }
 
     public function addStock()
@@ -478,7 +692,21 @@ class Inventory extends Component
         }
         $dailyReports = $reportsQuery->get();
 
+        $warehouses = \App\Models\Warehouse::orderBy('id')->get();
+        $selectedWarehouse = $this->selectedWarehouseId
+            ? $warehouses->firstWhere('id', (int) $this->selectedWarehouseId)
+            : $warehouses->first();
+        $warehouseStocks = $selectedWarehouse
+            ? \App\Models\WarehouseStock::with('product')
+                ->where('warehouse_id', $selectedWarehouse->id)
+                ->get()
+                ->filter(fn ($ws) => $ws->product !== null)
+            : collect();
+
         return view('livewire.admin.inventory', [
+            'warehouses'     => $warehouses,
+            'selectedWarehouse' => $selectedWarehouse,
+            'warehouseStocks' => $warehouseStocks,
             'categories'     => $categories,
             'products'       => $products,
             'filteredProducts' => $filteredProducts,

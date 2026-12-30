@@ -18,10 +18,18 @@ class Invoices extends Component
     
     public $supplier_id = '';
     public $invoice_number = '';
+    public $supplier_invoice_number = '';
+    public $purchase_date = '';
     public $total_amount = 0;
     public $notes = '';
     public $status = 'received';
     public $attachment;
+
+    // Modals for viewing invoice items & attachment
+    public $showItemsModal = false;
+    public $viewingInvoice = null;
+    public $showAttachmentModal = false;
+    public $viewingAttachmentPath = null;
 
     // Invoice Items
     public $invoiceItems = [];
@@ -64,6 +72,8 @@ class Invoices extends Component
     protected $rules = [
         'supplier_id' => 'required|exists:suppliers,id',
         'invoice_number' => 'nullable|string|max:255',
+        'supplier_invoice_number' => 'nullable|string|max:255',
+        'purchase_date' => 'nullable|date',
         'total_amount' => 'required|numeric|min:0',
         'notes' => 'nullable|string',
         'status' => 'required|in:pending,received',
@@ -79,6 +89,7 @@ class Invoices extends Component
     public function mount()
     {
         $this->filterDate = now()->format('Y-m-d');
+        $this->purchase_date = now()->format('Y-m-d');
         $this->first_due_date = now()->addDays(30)->format('Y-m-d');
     }
 
@@ -95,13 +106,18 @@ class Invoices extends Component
 
     public function resetFields()
     {
-        $this->reset(['supplier_id', 'invoice_number', 'total_amount', 'notes', 'paid_amount', 'payment_type', 'attachment', 'isEditing', 'editId', 'existing_attachment', 'invoiceItems', 'searchProduct', 'selectedProductCategory']);
+        $this->reset(['supplier_id', 'invoice_number', 'supplier_invoice_number', 'total_amount', 'notes', 'paid_amount', 'payment_type', 'attachment', 'isEditing', 'editId', 'existing_attachment', 'invoiceItems', 'searchProduct', 'selectedProductCategory']);
+        $this->purchase_date = now()->format('Y-m-d');
         $this->payment_type = 'cash';
         $this->manual_installments = [];
     }
 
     public function addProductToInvoice($productId, $productName, $productUnit = '')
     {
+        $prod = \App\Models\Product::find($productId);
+        $taxPct = $prod ? (float) ($prod->tax_percentage ?? 15) : 15;
+        $cost = $prod && (float)$prod->cost_price > 0 ? (float)$prod->cost_price : 0;
+        $taxAmt = round($cost * ($taxPct / 100), 2);
         $this->invoiceItems[] = [
             'product_id' => $productId,
             'product_name' => $productName,
@@ -109,8 +125,10 @@ class Invoices extends Component
             'quantity' => 1,
             'stock_quantity' => 1,
             'old_quantity' => 1,
-            'unit_price' => 0,
-            'total_price' => 0
+            'unit_price' => $cost,
+            'tax_percentage' => $taxPct,
+            'tax_amount' => $taxAmt,
+            'total_price' => round($cost + $taxAmt, 2),
         ];
         $this->calculateTotal();
         $this->searchProduct = ''; // Reset search
@@ -130,16 +148,22 @@ class Invoices extends Component
                 $this->invoiceItems[$index]['old_quantity'] = $value;
             }
 
+            $taxPct = (float)($this->invoiceItems[$index]['tax_percentage'] ?? 15);
             if ($field === 'total_price') {
                 $total = (float)$value;
                 $qty = (float)($this->invoiceItems[$index]['quantity'] ?? 1);
+                $sub = $taxPct > 0 ? ($total / (1 + ($taxPct / 100))) : $total;
+                $this->invoiceItems[$index]['tax_amount'] = round($total - $sub, 2);
                 if ($qty > 0) {
-                    $this->invoiceItems[$index]['unit_price'] = round($total / $qty, 2);
+                    $this->invoiceItems[$index]['unit_price'] = round($sub / $qty, 2);
                 }
             } else {
                 $qty = (float)($this->invoiceItems[$index]['quantity'] ?? 0);
                 $price = (float)($this->invoiceItems[$index]['unit_price'] ?? 0);
-                $this->invoiceItems[$index]['total_price'] = round($qty * $price, 2);
+                $sub = $qty * $price;
+                $taxAmt = round($sub * ($taxPct / 100), 2);
+                $this->invoiceItems[$index]['tax_amount'] = $taxAmt;
+                $this->invoiceItems[$index]['total_price'] = round($sub + $taxAmt, 2);
             }
 
             $this->calculateTotal();
@@ -259,6 +283,8 @@ class Invoices extends Component
             $invoice->update([
                 'supplier_id' => $this->supplier_id,
                 'invoice_number' => $this->invoice_number,
+                'supplier_invoice_number' => $this->supplier_invoice_number,
+                'purchase_date' => $this->purchase_date ?: now()->format('Y-m-d'),
                 'total_amount' => $total,
                 'notes' => $this->notes,
                 'status' => $this->status,
@@ -282,6 +308,8 @@ class Invoices extends Component
             $invoice = PurchaseInvoice::create([
                 'supplier_id' => $this->supplier_id,
                 'invoice_number' => $this->invoice_number,
+                'supplier_invoice_number' => $this->supplier_invoice_number,
+                'purchase_date' => $this->purchase_date ?: now()->format('Y-m-d'),
                 'total_amount' => $total,
                 'notes' => $this->notes,
                 'status' => $this->status,
@@ -360,6 +388,8 @@ class Invoices extends Component
 
     private function saveInvoiceItemsAndInventory($invoice)
     {
+        $defaultWarehouse = \App\Models\Warehouse::where('is_default', true)->first() ?? \App\Models\Warehouse::first();
+
         foreach ($this->invoiceItems as $item) {
             \App\Models\PurchaseInvoiceItem::create([
                 'purchase_invoice_id' => $invoice->id,
@@ -368,20 +398,55 @@ class Invoices extends Component
                 'quantity' => $item['quantity'],
                 'stock_quantity' => $item['stock_quantity'] ?? $item['quantity'],
                 'unit_price' => $item['unit_price'],
+                'tax_percentage' => $item['tax_percentage'] ?? 15,
+                'tax_amount' => $item['tax_amount'] ?? 0,
                 'total_price' => $item['total_price'],
             ]);
 
             if ($this->status === 'received') {
                 $product = \App\Models\Product::find($item['product_id']);
-                if ($product && $product->deduct_from_inventory) {
-                    \App\Models\StockEntry::create([
-                        'product_id' => $product->id,
-                        'quantity_grams' => $item['stock_quantity'] ?? $item['quantity'], // Use stock_quantity
-                        'type' => 'addition',
-                        'status' => 'approved',
-                        'notes' => 'فاتورة مشتريات رقم: ' . $invoice->invoice_number,
-                        'created_by' => \Illuminate\Support\Facades\Auth::id() ?? 1,
-                    ]);
+                if ($product) {
+                    $newQty = (float) ($item['stock_quantity'] ?? $item['quantity']);
+                    $newUnitCost = (float) ($item['unit_price'] ?? 0);
+
+                    // Weighted Average Cost Calculation: (old_qty * old_cost + new_qty * new_cost) / (old_qty + new_qty)
+                    if ($newQty > 0 && $newUnitCost > 0) {
+                        $oldQty = (float) \App\Models\WarehouseStock::where('product_id', $product->id)->sum('quantity');
+                        if ($oldQty <= 0) {
+                            $oldIn = (float) \App\Models\StockEntry::where('product_id', $product->id)->where('type', 'addition')->sum('quantity_grams');
+                            $oldWaste = (float) \App\Models\StockEntry::where('product_id', $product->id)->where('type', 'waste')->where('status', 'approved')->sum('quantity_grams');
+                            $oldQty = max(0, $oldIn - $oldWaste);
+                        }
+                        $oldCost = (float) ($product->cost_price ?? 0);
+
+                        if ($oldQty > 0 && $oldCost > 0) {
+                            $totalValue = ($oldQty * $oldCost) + ($newQty * $newUnitCost);
+                            $totalQty = $oldQty + $newQty;
+                            $product->cost_price = round($totalValue / $totalQty, 4);
+                        } else {
+                            $product->cost_price = round($newUnitCost, 4);
+                        }
+                        $product->save();
+                    }
+
+                    if ($product->deduct_from_inventory) {
+                        \App\Models\StockEntry::create([
+                            'product_id' => $product->id,
+                            'quantity_grams' => $newQty,
+                            'type' => 'addition',
+                            'status' => 'approved',
+                            'notes' => 'فاتورة مشتريات رقم: ' . ($invoice->supplier_invoice_number ?: $invoice->invoice_number),
+                            'created_by' => \Illuminate\Support\Facades\Auth::id() ?? 1,
+                        ]);
+
+                        if ($defaultWarehouse) {
+                            $ws = \App\Models\WarehouseStock::firstOrCreate(
+                                ['warehouse_id' => $defaultWarehouse->id, 'product_id' => $product->id],
+                                ['quantity' => 0]
+                            );
+                            $ws->increment('quantity', $newQty);
+                        }
+                    }
                 }
             }
         }
@@ -402,6 +467,8 @@ class Invoices extends Component
         $this->editId = $invoice->id;
         $this->supplier_id = $invoice->supplier_id;
         $this->invoice_number = $invoice->invoice_number;
+        $this->supplier_invoice_number = $invoice->supplier_invoice_number;
+        $this->purchase_date = $invoice->purchase_date ?: $invoice->created_at->format('Y-m-d');
         $this->total_amount = $invoice->total_amount;
         $this->notes = $invoice->notes;
         $this->status = $invoice->status;
@@ -419,11 +486,42 @@ class Invoices extends Component
                 'stock_quantity' => $item->stock_quantity ?? $item->quantity,
                 'old_quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
+                'tax_percentage' => $item->tax_percentage ?? 15,
+                'tax_amount' => $item->tax_amount ?? 0,
                 'total_price' => $item->total_price,
             ];
         }
 
         $this->isEditing = true;
+    }
+
+    public function viewInvoiceItems($id)
+    {
+        $this->viewingInvoice = PurchaseInvoice::with(['supplier', 'items.product'])->find($id);
+        $this->showItemsModal = (bool) $this->viewingInvoice;
+    }
+
+    public function closeItemsModal()
+    {
+        $this->showItemsModal = false;
+        $this->viewingInvoice = null;
+    }
+
+    public function viewAttachmentModal($id)
+    {
+        $inv = PurchaseInvoice::find($id);
+        if ($inv && $inv->attachment) {
+            $this->viewingAttachmentPath = $inv->attachment;
+            $this->showAttachmentModal = true;
+        } else {
+            session()->flash('error', 'لا يوجد مرفق صورة لفاتورة الشراء هذه.');
+        }
+    }
+
+    public function closeAttachmentModal()
+    {
+        $this->showAttachmentModal = false;
+        $this->viewingAttachmentPath = null;
     }
 
     public function delete($id)

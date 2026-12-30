@@ -12,15 +12,18 @@ class Supplier extends Model
     protected $fillable = [
         'name',
         'phone',
+        'extra_phone',
         'company',
         'balance',
         'trade_name',
         'contact_person',
         'tax_number',
+        'commercial_register',
         'national_id',
         'city',
         'address',
         'website',
+        'notes',
     ];
 
     public function purchaseInvoices()

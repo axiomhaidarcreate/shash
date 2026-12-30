@@ -24,7 +24,15 @@ class Products extends Component
     public $is_composite = false;
     public $sku = '';
     public $tax_percentage = 15;
+    public $warranty_months = null;
+    public $is_active = true;
     public $target_kitchen = 'shisha';
+
+    // Search & Filter fields
+    public $searchQuery = '';
+    public $searchByName = '';
+    public $filterCategory = '';
+    public $filterType = ''; // '' | 'simple' | 'composite'
 
     public $composite_ingredients = []; // [ ['ingredient_id' => '', 'quantity' => 1] ]
     public $modifier_groups = []; // For dynamic options (flavors, extras)
@@ -104,8 +112,11 @@ class Products extends Component
         $this->reset([
             'productId', 'name', 'name_en', 'price', 'image', 'existing_image',
             'unit', 'deduct_from_inventory', 'is_composite', 'sku', 'tax_percentage',
-            'target_kitchen', 'composite_ingredients', 'modifier_groups'
+            'warranty_months', 'target_kitchen', 'composite_ingredients', 'modifier_groups'
         ]);
+        $this->is_active = true;
+        $this->deduct_from_inventory = true;
+        $this->tax_percentage = 15;
         $firstCat = Category::first();
         $this->category = $firstCat ? $firstCat->name : 'معسل';
     }
@@ -132,6 +143,8 @@ class Products extends Component
             $this->is_composite = $product->is_composite;
             $this->sku = $product->sku;
             $this->tax_percentage = $product->tax_percentage;
+            $this->warranty_months = $product->warranty_months;
+            $this->is_active = (bool) $product->is_active;
             $this->target_kitchen = $product->target_kitchen;
 
             $this->composite_ingredients = [];
@@ -188,9 +201,11 @@ class Products extends Component
             'image' => $imagePath,
             'unit' => $this->unit,
             'deduct_from_inventory' => $this->deduct_from_inventory,
-            'is_composite' => $this->is_composite,
+            'is_composite' => (bool) $this->is_composite,
             'sku' => $this->sku,
             'tax_percentage' => $this->tax_percentage,
+            'warranty_months' => ($this->warranty_months !== '' && $this->warranty_months !== null) ? (int) $this->warranty_months : null,
+            'is_active' => (bool) $this->is_active,
             'target_kitchen' => $this->target_kitchen,
         ];
 
@@ -206,7 +221,6 @@ class Products extends Component
             $product->update($data);
             $msg = 'تم تحديث المنتج بنجاح!';
         } else {
-            $data['is_active'] = true;
             $product = Product::create($data);
             $msg = 'تم إضافة المنتج بنجاح!';
         }
@@ -460,16 +474,45 @@ class Products extends Component
     public function render()
     {
         $visibleProductCategories = Category::where('is_visible_in_products', true)->pluck('name')->toArray();
-        $products = Product::whereIn('category', $visibleProductCategories)
-                           ->orderBy('category')->orderBy('sort_order')->orderBy('name')->get();
+        $productsQuery = Product::whereIn('category', $visibleProductCategories);
+
+        if (trim($this->searchQuery) !== '') {
+            $sq = trim($this->searchQuery);
+            $productsQuery->where(function ($q) use ($sq) {
+                $q->where('name', 'like', "%{$sq}%")
+                  ->orWhere('name_en', 'like', "%{$sq}%")
+                  ->orWhere('sku', 'like', "%{$sq}%")
+                  ->orWhere('category', 'like', "%{$sq}%");
+            });
+        }
+
+        if (trim($this->searchByName) !== '') {
+            $sn = trim($this->searchByName);
+            $productsQuery->where(function ($q) use ($sn) {
+                $q->where('name', 'like', "%{$sn}%")
+                  ->orWhere('name_en', 'like', "%{$sn}%");
+            });
+        }
+
+        $activeCatFilter = $this->filterCategory !== '' ? $this->filterCategory : $this->selectedCategory;
+        if (!empty($activeCatFilter)) {
+            $productsQuery->where('category', $activeCatFilter);
+        }
+
+        if ($this->filterType === 'simple') {
+            $productsQuery->where('is_composite', false);
+        } elseif ($this->filterType === 'composite') {
+            $productsQuery->where('is_composite', true);
+        }
+
+        $products = $productsQuery->orderBy('category')->orderBy('sort_order')->orderBy('name')->get();
         $dbCategories = Category::orderBy('name')->get();
-        
         $allProducts = Product::orderBy('name')->get();
 
         $stockStats = [];
-        if ($this->selectedCategory) {
-            $catProducts = $products->where('category', $this->selectedCategory);
-            foreach ($catProducts as $product) {
+        $hasActiveFilter = $this->selectedCategory || $this->filterCategory !== '' || trim($this->searchQuery) !== '' || trim($this->searchByName) !== '' || $this->filterType !== '';
+        if ($hasActiveFilter) {
+            foreach ($products as $product) {
                 $in = \App\Models\StockEntry::where('product_id', $product->id)->where('type', 'addition')->sum('quantity_grams');
                 $waste = \App\Models\StockEntry::where('product_id', $product->id)->where('type', 'waste')->where('status', 'approved')->sum('quantity_grams');
                 $outQuery = \App\Models\Order::where(function($q) use ($product) {
@@ -481,13 +524,12 @@ class Products extends Component
                 $out = (clone $outQuery)->selectRaw('SUM(quantity * grams_per_unit) as total_grams')->value('total_grams') ?? 0;
                 $soldCount = (clone $outQuery)->sum('quantity');
                 
-                // Composite
                 $compositeLinks = \App\Models\ProductIngredient::where('ingredient_id', $product->id)->with('product')->get();
                 foreach ($compositeLinks as $link) {
                     if ($link->product) {
                         $parentOut = \App\Models\Order::where('shisha_type', $link->product->name)->whereNotIn('status', ['cancelled'])->sum('quantity');
                         $out += ($parentOut * $link->quantity);
-                        $soldCount += $parentOut; // Approximation
+                        $soldCount += $parentOut;
                     }
                 }
                 
@@ -505,6 +547,7 @@ class Products extends Component
             'dbCategories' => $dbCategories,
             'allProducts' => $allProducts,
             'stockStats' => $stockStats,
+            'hasActiveFilter' => $hasActiveFilter,
         ])->layout('components.layouts.admin');
     }
 }

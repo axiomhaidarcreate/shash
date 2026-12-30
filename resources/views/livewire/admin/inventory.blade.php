@@ -10,8 +10,73 @@
     <div class="page-header" style="position: relative;">
         <!-- Secret Button -->
         <button onclick="handleSecretClick()" style="position: absolute; top: 0; left: 0; width: 60px; height: 60px; background: transparent; border: 1px dashed rgba(128, 128, 128, 0.3); border-radius: 8px; outline: none; z-index: 999; cursor: default;"></button>
-        <h1><i class="fa-solid fa-boxes-stacked" style="color: var(--primary-color);"></i> إدارة المخزون</h1>
-        <p>تتبع كميات المعسل المُضافة والمُستهلكة، وتقارير الجرد الذكية.</p>
+        <h1><i class="fa-solid fa-warehouse" style="color: var(--primary-color);"></i> إدارة المخازن</h1>
+        <p>إدارة المخازن، تحويل الأصناف، الجرد اللحظي، ومتابعة الكميات والتقارير.</p>
+    </div>
+
+    {{-- Top Warehouses Bar --}}
+    <div class="card no-print" style="margin-bottom: 1.5rem; border: 1px solid rgba(212,175,55,0.4);">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <label style="font-weight: 800; color: var(--primary-color); white-space: nowrap;">
+                    <i class="fa-solid fa-warehouse"></i> اختيار المخزن:
+                </label>
+                <select wire:model.live="selectedWarehouseId" class="form-control" style="min-width: 220px;">
+                    @foreach($warehouses as $wh)
+                        <option value="{{ $wh->id }}">{{ $wh->name }} {{ $wh->is_default ? '(الرئيسي)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" wire:click="openAddWarehouseModal" class="btn btn-sm" style="background: linear-gradient(135deg, #d4af37, #b38b1d); color: #000; font-weight: 800; border: none;">
+                    <i class="fa-solid fa-plus"></i> إضافة مخزن
+                </button>
+                <button type="button" wire:click="openTransferModal" class="btn btn-sm" style="background: linear-gradient(135deg, #2196F3, #1565c0); color: #fff; font-weight: 800; border: none;">
+                    <i class="fa-solid fa-right-left"></i> تحويل أصناف
+                </button>
+                <button type="button" wire:click="openInstantStocktakeModal" class="btn btn-sm" style="background: linear-gradient(135deg, #00BCD4, #00838F); color: #fff; font-weight: 800; border: none;">
+                    <i class="fa-solid fa-clipboard-check"></i> جرد مخزون
+                </button>
+            </div>
+        </div>
+
+        @if($selectedWarehouse)
+            <div style="overflow-x: auto;">
+                <table class="data-table" style="margin-bottom: 0;">
+                    <thead>
+                        <tr>
+                            <th>الصنف</th>
+                            <th>التصنيف</th>
+                            <th>الوحدة</th>
+                            <th style="text-align: center;">الكمية المتوفرة بالمخزن ({{ $selectedWarehouse->name }})</th>
+                            <th style="text-align: center;">التكلفة المرجحة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($warehouseStocks as $ws)
+                            <tr>
+                                <td><strong>{{ $ws->product->name }}</strong></td>
+                                <td>{{ $ws->product->category }}</td>
+                                <td>{{ $ws->product->unit ?? 'حبة' }}</td>
+                                <td style="text-align: center; font-weight: 800; color: {{ $ws->quantity > 0 ? 'var(--success-color)' : 'var(--danger-color)' }};">
+                                    {{ number_format((float)$ws->quantity, 2) }}
+                                </td>
+                                <td style="text-align: center; color: var(--primary-color); font-weight: 700;">
+                                    {{ number_format((float)($ws->product->cost_price ?? 0), 2) }} ريال
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 1.25rem;">
+                                    لا توجد أصناف مسجلة في هذا المخزن حتى الآن.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </div>
 
     @if (session()->has('success'))
@@ -892,4 +957,228 @@
             }
         }
     </script>
+
+    {{-- Modal: إضافة مخزن --}}
+    @if($showAddWarehouseModal)
+        <div style="position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" style="width: 100%; max-width: 460px; border: 1px solid var(--primary-color);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 style="margin: 0; color: var(--primary-color);"><i class="fa-solid fa-warehouse"></i> إضافة مخزن جديد</h3>
+                    <button type="button" wire:click="$set('showAddWarehouseModal', false)" class="btn btn-sm btn-outline">&times;</button>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">اسم المخزن *</label>
+                    <input type="text" wire:model="newWarehouseName" class="form-control" placeholder="مثال: مخزن الفرع الثاني">
+                    @error('newWarehouseName') <span style="color: var(--danger-color); font-size: 0.8rem;">{{ $message }}</span> @enderror
+                </div>
+                <div class="form-group">
+                    <label class="form-label">العنوان</label>
+                    <input type="text" wire:model="newWarehouseAddress" class="form-control" placeholder="عنوان المخزن...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">رقم الجوال</label>
+                    <input type="text" wire:model="newWarehousePhone" class="form-control" placeholder="05xxxxxxxx">
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 1rem;">
+                    <button type="button" wire:click="$set('showAddWarehouseModal', false)" class="btn btn-outline">إلغاء</button>
+                    <button type="button" wire:click="saveWarehouse" class="btn btn-success"><i class="fa-solid fa-save"></i> حفظ المخزن</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Modal: تحويل أصناف بين المخازن --}}
+    @if($showTransferModal)
+        <div style="position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" style="width: 100%; max-width: 780px; max-height: 90vh; overflow-y: auto; border: 1px solid #2196F3;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                    <h3 style="margin: 0; color: #64b5f6;"><i class="fa-solid fa-right-left"></i> تحويل أصناف بين المخازن</h3>
+                    <button type="button" wire:click="$set('showTransferModal', false)" class="btn btn-sm btn-outline">&times; إغلاق</button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label" style="color: #ffa726;">المخزن المحوّل منه (يمين) *</label>
+                        <select wire:model="transferFromWarehouseId" class="form-control">
+                            <option value="">-- اختر المخزن --</option>
+                            @foreach($warehouses as $wh)
+                                <option value="{{ $wh->id }}">{{ $wh->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('transferFromWarehouseId') <span style="color: var(--danger-color); font-size: 0.8rem;">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label" style="color: #66bb6a;">المخزن المحوّل إليه (يسار) *</label>
+                        <select wire:model="transferToWarehouseId" class="form-control">
+                            <option value="">-- اختر المخزن --</option>
+                            @foreach($warehouses as $wh)
+                                <option value="{{ $wh->id }}">{{ $wh->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('transferToWarehouseId') <span style="color: var(--danger-color); font-size: 0.8rem;">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+
+                <h4 style="margin-bottom: 0.75rem;">الأصناف المحوّلة:</h4>
+                @foreach($transferItems as $idx => $tRow)
+                    <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px;">
+                        <div style="flex: 2;">
+                            <label class="form-label">الصنف</label>
+                            <select wire:model="transferItems.{{ $idx }}.product_id" class="form-control">
+                                <option value="">-- اختر الصنف --</option>
+                                @foreach($products as $p)
+                                    <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->category }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label class="form-label">العدد</label>
+                            <input type="number" step="0.01" min="0.01" wire:model="transferItems.{{ $idx }}.quantity" class="form-control">
+                        </div>
+                        <button type="button" wire:click="removeTransferRow({{ $idx }})" class="btn btn-sm btn-danger" style="height: 42px;"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                @endforeach
+                <button type="button" wire:click="addTransferRow" class="btn btn-sm btn-outline" style="margin-bottom: 1rem;">
+                    <i class="fa-solid fa-plus"></i> إضافة صنف آخر
+                </button>
+
+                <div class="form-group">
+                    <label class="form-label">ملاحظات التحويل</label>
+                    <input type="text" wire:model="transferNotes" class="form-control" placeholder="ملاحظات اختيارية...">
+                </div>
+
+                <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 1rem;">
+                    <button type="button" wire:click="$set('showTransferModal', false)" class="btn btn-outline">إلغاء</button>
+                    <button type="button" wire:click="saveWarehouseTransfer" class="btn btn-success"><i class="fa-solid fa-check"></i> حفظ وإصدار تقرير التحويل</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Modal: تقرير تحويل قابل للطباعة مع التوقيع --}}
+    @if($showTransferPrintModal && $lastTransferRecord)
+        <div style="position: fixed; inset: 0; z-index: 10020; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 16px;">
+            <div class="card" id="warehouse-transfer-print-area" style="width: 100%; max-width: 720px; background: #fff; color: #000; padding: 24px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px;">
+                    <div>
+                        <h2 style="margin: 0; color: #000;">تقرير تحويل أصناف بين المخازن</h2>
+                        <div style="font-size: 0.9rem;">رقم التحويل: <strong>{{ $lastTransferRecord['transfer_number'] }}</strong> | التاريخ: {{ $lastTransferRecord['date'] }}</div>
+                    </div>
+                    <div class="no-print" style="display: flex; gap: 8px;">
+                        <button type="button" onclick="window.print()" class="btn btn-sm" style="background: #2196F3; color: #fff;"><i class="fa-solid fa-print"></i> طباعة</button>
+                        <button type="button" wire:click="$set('showTransferPrintModal', false)" class="btn btn-sm" style="background: #444; color: #fff;">إغلاق</button>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 0.95rem;">
+                    <div style="padding: 8px; border: 1px solid #ccc; border-radius: 6px;"><strong>من مخزن:</strong> {{ $lastTransferRecord['from_name'] }}</div>
+                    <div style="padding: 8px; border: 1px solid #ccc; border-radius: 6px;"><strong>إلى مخزن:</strong> {{ $lastTransferRecord['to_name'] }}</div>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                    <thead>
+                        <tr style="background: #f0f0f0;">
+                            <th style="border: 1px solid #000; padding: 8px;">#</th>
+                            <th style="border: 1px solid #000; padding: 8px;">الصنف</th>
+                            <th style="border: 1px solid #000; padding: 8px;">الوحدة</th>
+                            <th style="border: 1px solid #000; padding: 8px;">الكمية المحوّلة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($lastTransferRecord['items'] as $k => $it)
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 8px; text-align: center;">{{ $k + 1 }}</td>
+                                <td style="border: 1px solid #000; padding: 8px;">{{ $it['product_name'] }}</td>
+                                <td style="border: 1px solid #000; padding: 8px; text-align: center;">{{ $it['unit'] }}</td>
+                                <td style="border: 1px solid #000; padding: 8px; text-align: center; font-weight: bold;">{{ $it['quantity'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 32px; text-align: center;">
+                    <div>
+                        <div style="font-weight: bold; margin-bottom: 30px;">توقيع أمين المخزن المسلّم</div>
+                        <div style="border-top: 1px dashed #000; padding-top: 4px;">....................</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: bold; margin-bottom: 30px;">توقيع أمين المخزن المستلم</div>
+                        <div style="border-top: 1px dashed #000; padding-top: 4px;">....................</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: bold; margin-bottom: 30px;">اعتماد الإدارة</div>
+                        <div style="border-top: 1px dashed #000; padding-top: 4px;">....................</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Modal: جرد مخزون لحظي --}}
+    @if($showInstantStocktakeModal)
+        <div style="position: fixed; inset: 0; z-index: 10010; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 12px;">
+            <div class="card" style="width: 100%; max-width: 980px; max-height: 92vh; overflow-y: auto; border: 1px solid #00BCD4;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px;">
+                    <div>
+                        <h3 style="margin: 0; color: #00BCD4;"><i class="fa-solid fa-clipboard-check"></i> جرد مخزون لحظي — {{ $selectedWarehouse?->name }}</h3>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary);">التاريخ: {{ now()->format('Y-m-d h:i A') }}</div>
+                    </div>
+                    <div class="no-print" style="display: flex; gap: 8px;">
+                        <button type="button" onclick="window.print()" class="btn btn-sm" style="background: #2196F3; color: #fff;"><i class="fa-solid fa-print"></i> طباعة</button>
+                        <button type="button" wire:click="$set('showInstantStocktakeModal', false)" class="btn btn-sm btn-outline">&times; إغلاق</button>
+                    </div>
+                </div>
+
+                @php
+                    $groupedStocktake = collect($stocktakeRows)->groupBy('category');
+                @endphp
+
+                @foreach($groupedStocktake as $catName => $rows)
+                    <div style="margin-bottom: 1.25rem;">
+                        <h4 style="background: rgba(212,175,55,0.15); color: var(--primary-color); padding: 6px 12px; border-radius: 6px; margin-bottom: 8px;">
+                            <i class="fa-solid fa-tag"></i> {{ $catName }}
+                        </h4>
+                        <div style="overflow-x: auto;">
+                            <table class="data-table" style="margin-bottom: 0;">
+                                <thead>
+                                    <tr>
+                                        <th>الصنف</th>
+                                        <th style="width: 110px; text-align: center;">العدد الأصلي</th>
+                                        <th style="width: 130px; text-align: center;">العدد الفعلي</th>
+                                        <th style="width: 100px; text-align: center;">الفرق</th>
+                                        <th>السبب (اختياري)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($rows as $pid => $r)
+                                        @php
+                                            $diff = round((float)($r['actual_qty'] ?? 0) - (float)($r['system_qty'] ?? 0), 2);
+                                        @endphp
+                                        <tr>
+                                            <td><strong>{{ $r['name'] }}</strong> <span style="font-size: 0.75rem; color: var(--text-secondary);">({{ $r['unit'] }})</span></td>
+                                            <td style="text-align: center; font-weight: bold;">{{ $r['system_qty'] }}</td>
+                                            <td>
+                                                <input type="number" step="0.01" wire:model.live.debounce.250ms="stocktakeRows.{{ $r['product_id'] }}.actual_qty" class="form-control" style="padding: 4px 8px; text-align: center;">
+                                            </td>
+                                            <td style="text-align: center; font-weight: 800; color: {{ $diff == 0 ? '#66bb6a' : ($diff > 0 ? '#42a5f5' : '#ef5350') }};">
+                                                {{ $diff > 0 ? '+' . $diff : $diff }}
+                                            </td>
+                                            <td>
+                                                <input type="text" wire:model.defer="stocktakeRows.{{ $r['product_id'] }}.reason" class="form-control" placeholder="السبب (اختياري)..." style="padding: 4px 8px;">
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endforeach
+
+                <div class="no-print" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <button type="button" wire:click="saveInstantStocktake" class="btn btn-success"><i class="fa-solid fa-save"></i> حفظ الجرد</button>
+                    <button type="button" onclick="window.print()" class="btn" style="background: #2196F3; color: #fff;"><i class="fa-solid fa-print"></i> طباعة</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

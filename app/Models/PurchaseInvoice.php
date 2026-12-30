@@ -12,6 +12,8 @@ class PurchaseInvoice extends Model
     protected $fillable = [
         'supplier_id',
         'invoice_number',
+        'supplier_invoice_number',
+        'purchase_date',
         'total_amount',
         'notes',
         'attachment',

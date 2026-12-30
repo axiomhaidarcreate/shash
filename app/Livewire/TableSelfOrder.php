@@ -16,6 +16,7 @@ class TableSelfOrder extends Component
 {
     public $token;
     public $tableId;
+    public $isStandalone = false;
     public $selectedChairId = '';
     public $guestName = '';
     public $selectedCategory = '';
@@ -58,11 +59,17 @@ class TableSelfOrder extends Component
     public $bookingSuccessMsg = '';
     public $foundBookingCustomers = [];
 
-    public function mount($token)
+    public function mount($token = null)
     {
         $this->token = $token;
-        $table = Table::where('qr_token', $token)->firstOrFail();
-        $this->tableId = $table->id;
+        if ($token) {
+            $table = Table::where('qr_token', $token)->firstOrFail();
+            $this->tableId = $table->id;
+            $this->isStandalone = false;
+        } else {
+            $this->tableId = null;
+            $this->isStandalone = true;
+        }
     }
 
     public function addToCart($productId)
@@ -255,10 +262,10 @@ class TableSelfOrder extends Component
                 }
             }
         }
-        $table = Table::findOrFail($this->tableId);
+        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
         $batchId = (string) Str::uuid();
-        $guestLabel = trim($this->guestName) ?: ($ticket->guest_name ?: ('ضيف طاولة ' . $table->number));
-        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+        $guestLabel = trim($this->guestName) ?: ($ticket->guest_name ?: ($table ? ('ضيف طاولة ' . $table->number) : 'طلب مباشر'));
+        $chairId = ($table && $this->selectedChairId) ? (int)$this->selectedChairId : null;
 
         $sentQty = 0;
         $skippedQty = 0;
@@ -272,7 +279,7 @@ class TableSelfOrder extends Component
                 }
                 $order = Order::create([
                     'ticket_id' => $ticket->id,
-                    'table_id' => $table->id,
+                    'table_id' => $table?->id,
                     'chair_id' => $chairId,
                     'guest_name' => $guestLabel,
                     'shisha_type' => $item['name'],
@@ -282,7 +289,7 @@ class TableSelfOrder extends Component
                     'manager_approval_status' => 'approved',
                     'batch_id' => $batchId,
                     'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
-                    'source' => 'qr_table',
+                    'source' => $table ? 'qr_table' : 'qr_standalone',
                 ]);
                 $ticket->useOnce($order->id);
                 $sentQty++;
@@ -292,7 +299,7 @@ class TableSelfOrder extends Component
         if ($chairId) {
             Chair::where('id', $chairId)->update(['status' => 'occupied']);
         }
-        if ($table->status === 'empty') {
+        if ($table && $table->status === 'empty') {
             $table->update(['status' => 'customer_seated']);
         }
 
@@ -365,9 +372,9 @@ class TableSelfOrder extends Component
             }
         }
 
-        $table = Table::findOrFail($this->tableId);
+        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
         $batchId = (string) Str::uuid();
-        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+        $chairId = ($table && $this->selectedChairId) ? (int)$this->selectedChairId : null;
         $count = 0;
 
         foreach ($this->cart as $item) {
@@ -378,7 +385,7 @@ class TableSelfOrder extends Component
             Order::create([
                 'ticket_id' => null,
                 'customer_id' => $customer->id,
-                'table_id' => $table->id,
+                'table_id' => $table?->id,
                 'chair_id' => $chairId,
                 'guest_name' => $customer->name,
                 'shisha_type' => $item['name'],
@@ -388,7 +395,7 @@ class TableSelfOrder extends Component
                 'manager_approval_status' => 'approved',
                 'batch_id' => $batchId,
                 'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
-                'source' => 'qr_table',
+                'source' => $table ? 'qr_table' : 'qr_standalone',
             ]);
             $count++;
         }
@@ -401,7 +408,7 @@ class TableSelfOrder extends Component
         if ($chairId) {
             Chair::where('id', $chairId)->update(['status' => 'occupied']);
         }
-        if ($table->status === 'empty') {
+        if ($table && $table->status === 'empty') {
             $table->update(['status' => 'customer_seated']);
         }
 
@@ -422,9 +429,9 @@ class TableSelfOrder extends Component
             return;
         }
 
-        $table = Table::findOrFail($this->tableId);
+        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
         $batchId = (string) Str::uuid();
-        $chairId = $this->selectedChairId ? (int)$this->selectedChairId : null;
+        $chairId = ($table && $this->selectedChairId) ? (int)$this->selectedChairId : null;
         $count = 0;
 
         foreach ($this->cart as $item) {
@@ -433,7 +440,7 @@ class TableSelfOrder extends Component
 
             Order::create([
                 'ticket_id' => null,
-                'table_id' => $table->id,
+                'table_id' => $table?->id,
                 'chair_id' => $chairId,
                 'guest_name' => $name,
                 'shisha_type' => $item['name'],
@@ -443,7 +450,7 @@ class TableSelfOrder extends Component
                 'manager_approval_status' => 'pending',
                 'batch_id' => $batchId,
                 'target_kitchen' => $item['target_kitchen'] ?: 'shisha',
-                'source' => 'qr_table',
+                'source' => $table ? 'qr_table' : 'qr_standalone',
             ]);
             $count++;
         }
@@ -479,13 +486,13 @@ class TableSelfOrder extends Component
             'callMessage.required' => 'يرجى كتابة طلب النداء أو اختيار أحد الخيارات السريعة.',
         ]);
 
-        $table = Table::findOrFail($this->tableId);
-        $chair = $this->selectedChairId ? Chair::find($this->selectedChairId) : null;
+        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
+        $chair = ($table && $this->selectedChairId) ? Chair::find($this->selectedChairId) : null;
 
         \App\Models\TableCall::create([
-            'table_id' => $table->id,
+            'table_id' => $table?->id,
             'chair_id' => $chair?->id,
-            'table_number' => $table->number,
+            'table_number' => $table?->number ?? 'طلب عام',
             'chair_number' => $chair?->number,
             'guest_name' => trim($this->guestName) ?: null,
             'message' => trim($this->callMessage),
@@ -493,7 +500,9 @@ class TableSelfOrder extends Component
         ]);
 
         $this->callMessage = '';
-        $this->callSuccessMsg = "تم إرسال ندائكم لطاولة ({$table->number}) إلى الويتر والاستقبال والإدارة بنجاح!";
+        $this->callSuccessMsg = $table
+            ? "تم إرسال ندائكم لطاولة ({$table->number}) إلى الويتر والاستقبال والإدارة بنجاح!"
+            : "تم إرسال ندائكم إلى الويتر والاستقبال والإدارة بنجاح!";
     }
 
     public function submitWithoutTicket()
@@ -607,7 +616,7 @@ class TableSelfOrder extends Component
             'bookGuestsCount' => 'required|integer|min:1|max:50',
         ]);
 
-        $table = Table::findOrFail($this->tableId);
+        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
         $phone = trim($this->bookCustomerPhone);
         $customer = $this->bookCustomerId
             ? \App\Models\Customer::find($this->bookCustomerId)
@@ -619,7 +628,7 @@ class TableSelfOrder extends Component
         }
 
         $notesParts = [
-            "حجز حفلة من باركود طاولة {$table->number}",
+            $table ? "حجز حفلة من باركود طاولة {$table->number}" : "حجز حفلة من رابط الطلبات المستقل",
             "الحفلة: {$this->bookEventTitle}",
             "عدد الأشخاص: {$this->bookGuestsCount}",
         ];
@@ -633,8 +642,8 @@ class TableSelfOrder extends Component
             'customer_id' => $customer?->id,
             'customer_name' => trim($this->bookCustomerName),
             'customer_phone' => $phone,
-            'table_id' => $table->id,
-            'table_number' => $table->number,
+            'table_id' => $table?->id,
+            'table_number' => $table?->number,
             'status' => 'pending',
             'transferred_to_reception' => true,
             'transferred_at' => now(),
@@ -646,8 +655,9 @@ class TableSelfOrder extends Component
 
     public function render()
     {
-        $table = Table::with(['chairs' => fn($q) => $q->orderBy('sort_order')->orderBy('number')])
-            ->findOrFail($this->tableId);
+        $table = $this->tableId
+            ? Table::with(['chairs' => fn($q) => $q->orderBy('sort_order')->orderBy('number')])->findOrFail($this->tableId)
+            : null;
 
         $visibleCategories = Category::where('is_visible', true)->orderBy('name')->pluck('name')->toArray();
 
@@ -676,7 +686,7 @@ class TableSelfOrder extends Component
 
         $cartTotalQty = collect($this->cart)->sum('quantity');
         $cartTotalPrice = collect($this->cart)->sum(fn($i) => $i['price'] * $i['quantity']);
-        $adImage = $table->ad_image ?: \App\Models\Setting::where('key', 'qr_global_ad_image')->value('value');
+        $adImage = $table?->ad_image ?: \App\Models\Setting::where('key', 'qr_global_ad_image')->value('value');
         $categoryImages = Category::whereNotNull('image')->pluck('image', 'name')->toArray();
         $upcomingEvents = $this->getSortedUpcomingEvents();
         $animatedAds = json_decode(\App\Models\Setting::where('key', 'qr_animated_ads')->value('value') ?? '[]', true) ?: [];
@@ -698,6 +708,6 @@ class TableSelfOrder extends Component
             'upcomingEvents' => $upcomingEvents,
             'currentUpcomingEvent' => $currentUpcomingEvent,
             'animatedAds' => $animatedAds,
-        ])->layout('components.layouts.event', ['title' => 'طلب ذاتي - طاولة ' . $table->number]);
+        ])->layout('components.layouts.event', ['title' => $table ? ('طلب ذاتي - طاولة ' . $table->number) : 'طلب ذاتي للعملاء']);
     }
 }

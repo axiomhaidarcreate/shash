@@ -78,6 +78,7 @@ Route::get('/event-booking/{id}/print', function ($id) {
 })->name('event-booking.print');
 Route::get('/event-order', \App\Livewire\EventSelfOrder::class)->name('event.self-order');
 Route::get('/table-order/{token}', \App\Livewire\TableSelfOrder::class)->name('table.self-order');
+Route::get('/guest-order', \App\Livewire\TableSelfOrder::class)->name('guest.self-order');
 Route::get('/tables-map', \App\Livewire\TableMapPublic::class)->name('tables.map');
 Route::get('/calls-screen/{token}', \App\Livewire\TableCallsDisplay::class)->name('table_calls.display');
 

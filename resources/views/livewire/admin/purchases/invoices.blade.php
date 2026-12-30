@@ -19,7 +19,7 @@
         </h3>
         
         <form wire:submit.prevent="save" style="gap: 1rem; align-items: start;">
-            <div class="grid grid-cols-3" style="gap: 1rem;">
+            <div class="grid grid-cols-5" style="gap: 1rem;">
                 <div class="form-group" style="margin-bottom: 0;">
                     <label class="form-label">المورد</label>
                     <select class="form-control" wire:model="supplier_id" required>
@@ -30,10 +30,20 @@
                     </select>
                     @error('supplier_id') <span style="color: var(--danger-color); font-size: 0.8rem;">{{ $message }}</span> @enderror
                 </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">رقم الفاتورة الأساسية من المورد</label>
+                    <input type="text" class="form-control" wire:model="supplier_invoice_number" placeholder="رقم فاتورة المورد...">
+                </div>
                 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">رقم الفاتورة (المرجعي)</label>
+                    <label class="form-label">الرقم المرجعي الداخلي</label>
                     <input type="text" class="form-control" wire:model="invoice_number" placeholder="مثال: INV-10023">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">تاريخ الشراء</label>
+                    <input type="date" class="form-control" wire:model="purchase_date">
                 </div>
 
                 <div class="form-group" style="margin-bottom: 0;">
@@ -45,27 +55,36 @@
                 </div>
             </div>
 
+            <div style="margin-top: 1rem; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <label class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: var(--primary-color); border: 1px solid var(--primary-color); font-weight: 800; cursor: pointer; margin: 0;">
+                    <i class="fa-solid fa-paperclip"></i> {{ $attachment ? 'تم اختيار الفاتورة الرئيسية' : 'إرفاق فاتورة المشتريات الرئيسية من المورد' }}
+                    <input type="file" wire:model="attachment" accept="image/*,application/pdf" style="display: none;">
+                </label>
+                <span wire:loading wire:target="attachment" style="font-size: 0.85rem; color: var(--warning-color);">جاري رفع الفاتورة...</span>
+                @if($existing_attachment)
+                    <a href="{{ route('file.serve', ['path' => $existing_attachment]) }}" target="_blank" style="color: var(--primary-color); font-size: 0.85rem;">
+                        <i class="fa-solid fa-eye"></i> عرض المرفق الحالي
+                    </a>
+                @endif
+            </div>
+
             <!-- Invoice Items Section -->
-            <div style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 8px; margin-top: 1.5rem;">
-                <h4 style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
-                    <span><i class="fa-solid fa-boxes-stacked" style="color: var(--info-color);"></i> أصناف الفاتورة</span>
-                    <button type="button" wire:click="openAddProductModal" class="btn btn-sm btn-outline">
-                        <i class="fa-solid fa-plus"></i> إضافة منتج جديد غير موجود
-                    </button>
-                </h4>
-                
-                <!-- Product Search & Filter -->
-                <div class="grid grid-cols-2" style="gap: 1rem; margin-bottom: 1rem;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <input type="text" class="form-control" wire:model.live.debounce.300ms="searchProduct" placeholder="البحث باسم المنتج أو رقم الصنف SKU...">
-                    </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <select class="form-control" wire:model.live="selectedProductCategory">
-                            <option value="">-- تصفية حسب التصنيف --</option>
+            <div style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 8px; margin-top: 1rem;">
+                <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <h4 style="margin: 0;"><i class="fa-solid fa-boxes-stacked" style="color: var(--info-color);"></i> أصناف الفاتورة</h4>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; justify-content: flex-end;">
+                        <div style="min-width: 260px; flex: 1; max-width: 420px;">
+                            <input type="text" class="form-control" wire:model.live.debounce.250ms="searchProduct" placeholder="بحث برقم الصنف (SKU) أو الاسم لإضافته للجدول...">
+                        </div>
+                        <select class="form-control" wire:model.live="selectedProductCategory" style="width: 180px;">
+                            <option value="">-- كل التصنيفات --</option>
                             @foreach($categories as $cat)
                                 <option value="{{ $cat->name }}">{{ $cat->name }}</option>
                             @endforeach
                         </select>
+                        <button type="button" wire:click="openAddProductModal" class="btn btn-sm btn-outline">
+                            <i class="fa-solid fa-plus"></i> إضافة منتج جديد غير موجود
+                        </button>
                     </div>
                 </div>
 
@@ -73,28 +92,31 @@
                 @if($searchProduct || $selectedProductCategory)
                     <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 15px; margin-bottom: 1rem; border-bottom: 1px dashed rgba(255,255,255,0.1);">
                         @forelse($availableProducts as $prod)
-                            <div class="card" wire:click="addProductToInvoice({{ $prod->id }}, '{{ addslashes($prod->name) }}', '{{ $prod->unit ?? '' }}')" style="min-width: 150px; padding: 10px; cursor: pointer; text-align: center; background: rgba(255,255,255,0.05); margin-bottom: 0; transition: 0.2s;">
+                            <div class="card" wire:click="addProductToInvoice({{ $prod->id }}, '{{ addslashes($prod->name) }}', '{{ $prod->unit ?? '' }}')" style="min-width: 170px; padding: 10px; cursor: pointer; text-align: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(212,175,55,0.35); margin-bottom: 0; transition: 0.2s;">
                                 <div style="font-weight: bold; font-size: 0.9rem;">{{ $prod->name }}</div>
-                                <div style="font-size: 0.75rem; color: var(--text-secondary);">{{ $prod->category }}</div>
-                                <div style="font-size: 0.8rem; margin-top: 5px; color: var(--success-color);"><i class="fa-solid fa-plus"></i> إضافة</div>
+                                <div style="font-size: 0.72rem; color: var(--text-secondary);">{{ $prod->sku ? ('SKU: ' . $prod->sku . ' | ') : '' }}{{ $prod->category }}</div>
+                                <div style="font-size: 0.8rem; margin-top: 5px; color: var(--success-color); font-weight: 800;"><i class="fa-solid fa-plus"></i> إضافة الصنف</div>
                             </div>
                         @empty
-                            <div style="color: var(--text-secondary); width: 100%; text-align: center; padding: 10px;">لا يوجد منتجات مطابقة للبحث.</div>
+                            <div style="color: var(--text-secondary); width: 100%; text-align: center; padding: 10px;">لا توجد منتجات مطابقة للبحث.</div>
                         @endforelse
                     </div>
                 @endif
 
                 <!-- Selected Items Table -->
+                <div style="overflow-x: auto;">
                 <table class="data-table" style="width: 100%; margin-bottom: 0;">
                     <thead>
                         <tr>
                             <th>المنتج</th>
-                            <th style="width: 120px;">الوحدة</th>
-                            <th style="width: 120px;">سعر الوحدة</th>
-                            <th style="width: 100px;">الكمية (فاتورة)</th>
-                            <th style="width: 120px;">الكمية (مخزون)</th>
-                            <th style="width: 120px;">الإجمالي الفرعي</th>
-                            <th style="width: 80px; text-align: center;">إجراء</th>
+                            <th style="width: 100px;">الوحدة</th>
+                            <th style="width: 110px;">سعر الوحدة</th>
+                            <th style="width: 90px;">الكمية</th>
+                            <th style="width: 100px;">كمية المخزون</th>
+                            <th style="width: 90px;">الضريبة %</th>
+                            <th style="width: 95px;">قيمة الضريبة</th>
+                            <th style="width: 115px;">الإجمالي شامل</th>
+                            <th style="width: 65px; text-align: center;">إجراء</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -102,7 +124,7 @@
                         <tr>
                             <td>{{ $item['product_name'] }}</td>
                             <td>
-                                <input type="text" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.unit" style="padding: 5px; height: 35px;" placeholder="حبة، كرتون...">
+                                <input type="text" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.unit" style="padding: 5px; height: 35px;" placeholder="حبة...">
                             </td>
                             <td>
                                 <input type="number" step="0.01" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.unit_price" wire:change="updateInvoiceItem({{ $index }}, 'unit_price', $event.target.value)" style="padding: 5px; height: 35px;">
@@ -112,6 +134,12 @@
                             </td>
                             <td>
                                 <input type="number" step="0.01" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.stock_quantity" style="padding: 5px; height: 35px; border-color: var(--info-color);" title="الكمية التي ستضاف إلى المخزون">
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.tax_percentage" wire:change="updateInvoiceItem({{ $index }}, 'tax_percentage', $event.target.value)" style="padding: 5px; height: 35px;">
+                            </td>
+                            <td style="color: var(--warning-color); font-weight: bold;">
+                                {{ number_format((float)($item['tax_amount'] ?? 0), 2) }}
                             </td>
                             <td>
                                 <input type="number" step="0.01" class="form-control" wire:model.live.debounce.500ms="invoiceItems.{{ $index }}.total_price" wire:change="updateInvoiceItem({{ $index }}, 'total_price', $event.target.value)" style="padding: 5px; height: 35px; font-weight: bold; color: var(--primary-color);">
@@ -124,7 +152,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 2rem;">
+                            <td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 2rem;">
                                 يرجى البحث وإضافة منتجات للفاتورة
                                 @error('invoiceItems') <div style="color: var(--danger-color); margin-top: 5px;">{{ $message }}</div> @enderror
                             </td>
@@ -132,6 +160,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
             </div>
 
             <!-- الدفع والتقسيط -->
@@ -287,20 +316,24 @@
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>رقم الفاتورة</th>
+                        <th>رقم فاتورة الشراء الأساسية من المورد</th>
                         <th>المورد</th>
                         <th>الإجمالي</th>
                         <th>المدفوع / المتبقي</th>
                         <th>حالة الدفع</th>
-                        <th>المرفقات</th>
-                        <th>تاريخ الفاتورة</th>
+                        <th>تاريخ الشراء</th>
                         <th>الإجراءات</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($invoices as $invoice)
                     <tr>
-                        <td><span class="badge badge-inactive">{{ $invoice->invoice_number ?? 'بدون رقم' }}</span></td>
+                        <td>
+                            <button type="button" wire:click="viewInvoiceItems({{ $invoice->id }})" class="badge" style="background: rgba(212,175,55,0.18); color: var(--primary-color); border: 1px solid rgba(212,175,55,0.45); cursor: pointer; font-weight: 800;" title="اضغط لعرض بيانات الأصناف المشتراة بالكامل">
+                                <i class="fa-solid fa-list-check"></i>
+                                {{ $invoice->supplier_invoice_number ?: ($invoice->invoice_number ?? 'بدون رقم') }}
+                            </button>
+                        </td>
                         <td><strong>{{ $invoice->supplier->name ?? 'غير معروف' }}</strong></td>
                         <td style="font-weight: bold; color: var(--primary-color);">
                             {{ number_format($invoice->total_amount, 2) }}
@@ -323,16 +356,7 @@
                             @endif
                         </td>
                         <td>
-                            @if($invoice->attachment)
-                                <a href="{{ Storage::url($invoice->attachment) }}" target="_blank" class="btn btn-sm btn-outline" title="عرض المرفق">
-                                    <i class="fa-solid fa-paperclip"></i>
-                                </a>
-                            @else
-                                <span style="color: var(--text-secondary); font-size: 0.85em;">-</span>
-                            @endif
-                        </td>
-                        <td>
-                            <div style="font-size: 0.85rem;">{{ $invoice->created_at->format('Y-m-d') }}</div>
+                            <div style="font-size: 0.85rem;">{{ $invoice->purchase_date ?: $invoice->created_at->format('Y-m-d') }}</div>
                         </td>
                         <td>
                             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -344,8 +368,11 @@
                                 <button wire:click="edit({{ $invoice->id }})" class="btn btn-sm btn-outline" title="تعديل">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
+                                <button type="button" wire:click="viewAttachmentModal({{ $invoice->id }})" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: var(--primary-color); border: 1px solid var(--primary-color);" title="مرفق الفاتورة">
+                                    <i class="fa-solid fa-file-image"></i> مرفق الفاتورة
+                                </button>
                                 <a href="{{ route('invoice.purchasePrint', $invoice->id) }}" target="_blank" class="btn btn-sm" style="background: #4CAF50; color: white; text-decoration: none;" title="طباعة">
-                                    <i class="fa-solid fa-print"></i>
+                                    <i class="fa-solid fa-print"></i> طباعة
                                 </a>
                                 <button wire:click="delete({{ $invoice->id }})" wire:confirm="هل أنت متأكد من حذف هذه الفاتورة؟ سيتم إلغاء تأثيرها على المورد والأقساط" class="btn btn-sm btn-danger" title="حذف">
                                     <i class="fa-solid fa-trash"></i>
@@ -355,7 +382,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+                        <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-secondary);">
                             لا توجد فواتير مطابقة لخيارات البحث أو الفلتر.
                         </td>
                     </tr>
@@ -511,6 +538,71 @@
                     <i class="fa-solid fa-save"></i> حفظ وإضافة للفاتورة
                 </button>
             </div>
+        </div>
+    </div>
+    @endif
+
+    <!-- Modal عرض أصناف الفاتورة بالكامل -->
+    @if($showItemsModal && $viewingInvoice)
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px;">
+        <div class="card" style="width: 100%; max-width: 820px; max-height: 85vh; overflow-y: auto; border: 1px solid var(--primary-color);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                <div>
+                    <h3 style="margin: 0; color: var(--primary-color);">
+                        <i class="fa-solid fa-boxes-stacked"></i> أصناف فاتورة الشراء ({{ $viewingInvoice->supplier_invoice_number ?: $viewingInvoice->invoice_number }})
+                    </h3>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">
+                        المورد: {{ $viewingInvoice->supplier->name ?? '-' }} | تاريخ الشراء: {{ $viewingInvoice->purchase_date ?: $viewingInvoice->created_at->format('Y-m-d') }}
+                    </div>
+                </div>
+                <button type="button" wire:click="closeItemsModal" class="btn btn-sm btn-outline">&times; إغلاق</button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>الصنف</th>
+                            <th>الوحدة</th>
+                            <th>الكمية</th>
+                            <th>سعر الوحدة</th>
+                            <th>الضريبة %</th>
+                            <th>قيمة الضريبة</th>
+                            <th>الإجمالي</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($viewingInvoice->items as $it)
+                        <tr>
+                            <td><strong>{{ $it->product->name ?? 'صنف محذوف' }}</strong></td>
+                            <td>{{ $it->unit ?? ($it->product->unit ?? '-') }}</td>
+                            <td>{{ $it->quantity }}</td>
+                            <td>{{ number_format($it->unit_price, 2) }}</td>
+                            <td>{{ $it->tax_percentage ?? 0 }}%</td>
+                            <td style="color: var(--warning-color);">{{ number_format($it->tax_amount ?? 0, 2) }}</td>
+                            <td style="font-weight: bold; color: var(--primary-color);">{{ number_format($it->total_price, 2) }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    <!-- Modal عرض مرفق الفاتورة -->
+    @if($showAttachmentModal && $viewingAttachmentPath)
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px;">
+        <div class="card" style="width: 100%; max-width: 760px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--primary-color); text-align: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 style="margin: 0; color: var(--primary-color);"><i class="fa-solid fa-file-image"></i> مرفق فاتورة الشراء الرئيسية</h3>
+                <button type="button" wire:click="closeAttachmentModal" class="btn btn-sm btn-outline">&times; إغلاق</button>
+            </div>
+            @if(str_ends_with(strtolower($viewingAttachmentPath), '.pdf'))
+                <iframe src="{{ route('file.serve', ['path' => $viewingAttachmentPath]) }}" style="width: 100%; height: 70vh; border: none; border-radius: 8px;"></iframe>
+            @else
+                <img src="{{ route('file.serve', ['path' => $viewingAttachmentPath]) }}" alt="مرفق الفاتورة" style="max-width: 100%; max-height: 75vh; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);">
+            @endif
         </div>
     </div>
     @endif

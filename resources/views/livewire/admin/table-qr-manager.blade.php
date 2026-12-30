@@ -95,6 +95,24 @@
             </select>
         </div>
 
+        <div style="margin-top: 1rem; padding: 10px 14px; border-radius: 12px; background: rgba(33,150,243,0.08); border: 1px dashed rgba(33,150,243,0.45); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <i class="fa-solid fa-link" style="color: #64b5f6; font-size: 1.1rem;"></i>
+                <div>
+                    <div style="font-weight: 800; color: #64b5f6; font-size: 0.9rem;">الرابط المستقل للعملاء (بدون اختيار طاولة)</div>
+                    <div dir="ltr" style="font-size: 0.82rem; color: #ddd;">{{ route('guest.self-order') }}</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="navigator.clipboard?.writeText('{{ route('guest.self-order') }}'); alert('تم نسخ الرابط المستقل');" class="btn btn-sm" style="background: rgba(33,150,243,0.2); color: #64b5f6; border: 1px solid rgba(33,150,243,0.5); font-weight: 700;">
+                    <i class="fa-solid fa-copy"></i> نسخ الرابط
+                </button>
+                <a href="{{ route('guest.self-order') }}" target="_blank" class="btn btn-sm" style="background: rgba(76,175,80,0.2); color: #81c784; border: 1px solid rgba(76,175,80,0.5); font-weight: 700; text-decoration: none;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> فتح الصفحة
+                </a>
+            </div>
+        </div>
+
         {{-- Global Ad Upload for All Tables --}}
         <div style="margin-top: 1rem; padding: 10px 14px; border-radius: 12px; background: rgba(212,175,55,0.08); border: 1px dashed rgba(212,175,55,0.45); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
             <div style="display: flex; align-items: center; gap: 10px;">

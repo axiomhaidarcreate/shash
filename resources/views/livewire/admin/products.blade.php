@@ -1,8 +1,16 @@
 <div>
-    <div style="margin-bottom: 1.5rem;">
+    <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <a href="{{ route('admin.purchases') }}" class="btn btn-outline" style="border: 1px solid var(--border-color); color: var(--text-secondary); background: rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 0.5rem 1rem; border-radius: var(--radius-sm);">
             <i class="fa-solid fa-arrow-right"></i> عودة لبوابة المشتريات والمخزون
         </a>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" wire:click="$set('showCategoryForm', true)" class="btn btn-sm" style="background: rgba(212,175,55,0.2); color: var(--primary-color); border: 1px solid var(--primary-color); font-weight: 800;">
+                <i class="fa-solid fa-folder-plus"></i> إضافة تصنيف للمنتجات
+            </button>
+            <button type="button" wire:click="openAddForm" class="btn btn-sm btn-primary" style="font-weight: 800;">
+                <i class="fa-solid fa-plus"></i> إضافة صنف / منتج جديد
+            </button>
+        </div>
     </div>
 
     @if (session()->has('success'))
@@ -10,6 +18,37 @@
             <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
         </div>
     @endif
+
+    {{-- Top Search & Filter Bar for Products --}}
+    <div class="card" style="padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end;">
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label" style="font-size: 0.8rem;">بحث عام (SKU / اسم / تصنيف)</label>
+                <input type="text" wire:model.live.debounce.300ms="searchQuery" class="form-control" placeholder="ابحث هنا...">
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label" style="font-size: 0.8rem;">بحث بالاسم</label>
+                <input type="text" wire:model.live.debounce.300ms="searchByName" class="form-control" placeholder="اكتب اسم الصنف...">
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label" style="font-size: 0.8rem;">بحث بالاختيار (التصنيف)</label>
+                <select wire:model.live="filterCategory" class="form-control">
+                    <option value="">جميع التصنيفات</option>
+                    @foreach($dbCategories as $cat)
+                        <option value="{{ $cat->name }}">{{ $cat->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label" style="font-size: 0.8rem;">نوع الصنف</label>
+                <select wire:model.live="filterType" class="form-control">
+                    <option value="">الكل (بسيط ومركب)</option>
+                    <option value="simple">صنف بسيط</option>
+                    <option value="composite">صنف مركب</option>
+                </select>
+            </div>
+        </div>
+    </div>
 
     {{-- Grid for category management and products --}}
     <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
@@ -97,13 +136,37 @@
                     </div>
                     
                     <div style="display: flex; flex-direction: column; gap: 1rem; padding: 1rem;">
-                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1.1rem;">
-                            <input type="checkbox" wire:model.live="deduct_from_inventory" style="width: 20px; height: 20px; accent-color: var(--primary-color);">
+                        <div>
+                            <label class="form-label" style="margin-bottom: 6px; display: block;">نوع الصنف:</label>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <label style="flex: 1; min-width: 130px; display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid {{ !$is_composite ? 'var(--primary-color)' : 'rgba(255,255,255,0.15)' }}; background: {{ !$is_composite ? 'rgba(212,175,55,0.15)' : 'rgba(0,0,0,0.2)' }}; font-weight: 700;">
+                                    <input type="radio" wire:model.live="is_composite" value="0" style="accent-color: var(--primary-color);">
+                                    <span>صنف بسيط</span>
+                                </label>
+                                <label style="flex: 1; min-width: 130px; display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid {{ $is_composite ? 'var(--warning-color)' : 'rgba(255,255,255,0.15)' }}; background: {{ $is_composite ? 'rgba(255,152,0,0.15)' : 'rgba(0,0,0,0.2)' }}; font-weight: 700; color: var(--warning-color);">
+                                    <input type="radio" wire:model.live="is_composite" value="1" style="accent-color: var(--warning-color);">
+                                    <span>صنف مركب</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label">ضمان القطع الإلكترونية (بالشهور - اختياري)</label>
+                                <input type="number" min="0" wire:model="warranty_months" class="form-control" placeholder="مثال: 12 شهر">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label">الحالة</label>
+                                <select wire:model="is_active" class="form-control">
+                                    <option value="1">مفعل</option>
+                                    <option value="0">غير مفعل</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1rem;">
+                            <input type="checkbox" wire:model.live="deduct_from_inventory" style="width: 18px; height: 18px; accent-color: var(--primary-color);">
                             <span>يخصم من المخزون</span>
-                        </label>
-                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1.1rem; color: var(--warning-color);">
-                            <input type="checkbox" wire:model.live="is_composite" style="width: 20px; height: 20px; accent-color: var(--warning-color);">
-                            <span>منتج مركب (يتكون من منتجات أخرى)</span>
                         </label>
                     </div>
                 </div>
@@ -296,26 +359,26 @@
             </div>
         </div>
 
-        <!-- Selected Category Products List -->
-        @if($selectedCategory)
-        @php
-            $categoryProducts = $products->where('category', $selectedCategory);
-        @endphp
+        <!-- Selected Category / Filtered Products List -->
+        @if($hasActiveFilter)
         <div class="card" style="margin-bottom: 0; animation: slideDown 0.3s ease;">
-            <h3 style="margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
+            <h3 style="margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                 <span style="display: flex; align-items: center; gap: 8px;">
                     <i class="fa-solid fa-list-check" style="color: var(--primary-color);"></i>
-                    منتجات تصنيف: {{ $selectedCategory }}
+                    {{ $selectedCategory ? ('منتجات تصنيف: ' . $selectedCategory) : 'نتائج البحث في الأصناف والمنتجات' }}
+                    <span class="badge" style="background: rgba(212,175,55,0.2); color: var(--primary-color);">{{ $products->count() }}</span>
                 </span>
+                @if($selectedCategory)
                 <button wire:click="$set('category', '{{ addslashes($selectedCategory) }}'); $set('showForm', true)" class="btn btn-sm btn-primary">
                     <i class="fa-solid fa-plus"></i> إضافة منتج هنا
                 </button>
+                @endif
             </h3>
 
-            @if($categoryProducts->isEmpty())
+            @if($products->isEmpty())
                 <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
                     <i class="fa-solid fa-box-open fa-2x" style="opacity: 0.3; margin-bottom: 1rem;"></i>
-                    <p>لا يوجد منتجات في هذا التصنيف بعد.</p>
+                    <p>لا توجد منتجات مطابقة لخيارات البحث.</p>
                 </div>
             @else
             <div style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -0.5rem; padding: 0 0.5rem;">
@@ -332,7 +395,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($categoryProducts as $product)
+                        @foreach($products as $product)
                         <tr wire:key="product-{{ $product->id }}">
                             <td>
                                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -349,10 +412,18 @@
                                     @endif
                                     <div>
                                         <div style="font-weight: 600;">{{ $product->name }}</div>
-                                        <div style="font-size: 0.75rem; color: var(--text-secondary);">
+                                        <div style="font-size: 0.75rem; color: var(--text-secondary); display: flex; gap: 6px; flex-wrap: wrap;">
                                             @if($product->is_composite)
                                                 <span style="color: var(--warning-color);"><i class="fa-solid fa-cubes"></i> مركب</span>
+                                            @else
+                                                <span style="color: #81c784;"><i class="fa-solid fa-cube"></i> بسيط</span>
                                             @endif
+                                            @if($product->warranty_months)
+                                                <span style="color: #64b5f6;"><i class="fa-solid fa-shield-halved"></i> ضمان {{ $product->warranty_months }} شهر</span>
+                                            @endif
+                                            <span style="color: {{ $product->is_active ? '#66bb6a' : '#ef5350' }};">
+                                                {{ $product->is_active ? '● مفعل' : '● غير مفعل' }}
+                                            </span>
                                             @if(!$product->deduct_from_inventory)
                                                 <span style="color: var(--danger-color);"><i class="fa-solid fa-box-open"></i> لا يخصم</span>
                                             @endif

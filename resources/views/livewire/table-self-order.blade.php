@@ -8,13 +8,22 @@
                 <p class="text-xs text-gray-400 m-0">الطلب الذاتي المباشر للمطبخ</p>
             </div>
         </div>
-        <div class="bg-primary/20 border border-primary rounded-xl px-4 py-2 text-center">
-            <div class="text-[11px] text-primary/80 font-bold">طاولتك الحالية</div>
-            <div class="text-lg font-black text-white">طاولة {{ $table->number }}</div>
-        </div>
+        @if(!$isStandalone && $table)
+            <div class="bg-primary/20 border border-primary rounded-xl px-4 py-2 text-center">
+                <div class="text-[11px] text-primary/80 font-bold">طاولتك الحالية</div>
+                <div class="text-lg font-black text-white">طاولة {{ $table->number }}</div>
+            </div>
+        @else
+            <button type="button" wire:click="openCallModal"
+                    class="rounded-xl font-black text-xs text-white flex items-center gap-1.5 shadow-lg px-3.5 py-2.5"
+                    style="background: linear-gradient(180deg, #ef4444, #b91c1c); border: 1px solid rgba(255,255,255,0.25);">
+                <i class="fa-solid fa-bell fa-shake"></i>
+                <span>نداء خدمة</span>
+            </button>
+        @endif
     </div>
 
-    @if(!$table->qr_enabled)
+    @if(!$isStandalone && $table && !$table->qr_enabled)
         <div class="bg-red-950/60 border border-red-500/50 rounded-2xl p-8 text-center">
             <i class="fa-solid fa-ban text-4xl text-red-400 mb-3"></i>
             <h2 class="text-xl font-bold text-white mb-2">الطلب الذاتي غير متاح لهذه الطاولة حالياً</h2>
@@ -27,7 +36,7 @@
             </div>
             <h2 class="text-2xl font-black text-white mb-2">تم إرسال طلبك بنجاح!</h2>
             <p class="text-gray-300 text-sm mb-6">
-                {{ $submittedMessage ?: "تم إرسال ({$submittedCount} صنف) إلى المطبخ المختص لطاولة رقم {$table->number}." }}
+                {{ $submittedMessage ?: ($table ? "تم إرسال ({$submittedCount} صنف) إلى المطبخ المختص لطاولة رقم {$table->number}." : "تم إرسال ({$submittedCount} صنف) إلى المطبخ المختص بنجاح.") }}
             </p>
             <button wire:click="newOrder" class="bg-primary text-black font-extrabold px-6 py-3 rounded-xl shadow-lg">
                 <i class="fa-solid fa-plus-circle ml-1"></i> إرسال طلب إضافي
@@ -42,6 +51,7 @@
 
         {{-- Chair & Guest Info Card --}}
         <div class="bg-secondary/85 border border-white/10 rounded-2xl p-4 mb-5">
+            @if(!$isStandalone && $table)
             <div class="mb-3">
                 <label class="block text-sm font-bold text-primary mb-2">
                     <i class="fa-solid fa-chair ml-1"></i> اختر رقم كرسيك على طاولة {{ $table->number }}:
@@ -69,6 +79,7 @@
                     </button>
                 </div>
             </div>
+            @endif
 
             <div>
                 <label class="block text-xs font-bold text-gray-300 mb-1">الاسم (اختياري)</label>
@@ -438,7 +449,7 @@
                 <div class="bg-[#18181c] border border-red-500/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right">
                     <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
                         <h3 class="text-lg font-black text-red-400 m-0">
-                            <i class="fa-solid fa-bell ml-1"></i> نداء خدمة — طاولة {{ $table->number }}
+                            <i class="fa-solid fa-bell ml-1"></i> {{ $table ? "نداء خدمة — طاولة {$table->number}" : "نداء خدمة" }}
                         </h3>
                         <button type="button" wire:click="$set('showCallModal', false)" class="text-gray-400 text-2xl leading-none">&times;</button>
                     </div>
