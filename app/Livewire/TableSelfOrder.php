@@ -67,6 +67,8 @@ class TableSelfOrder extends Component
     public $bookSelectedLabel = '';
     public $bookOrderText = '';
     public $bookArrivalTime = '';
+    public $bookMenuCart = []; // [product_id => ['id', 'name', 'price', 'quantity']]
+    public $bookMenuCategory = '';
 
     public function mount($token = null)
     {
@@ -588,7 +590,7 @@ class TableSelfOrder extends Component
         $this->foundBookingCustomers = [];
         $this->bookingStep = 1;
         $sections = \App\Services\TableMapService::getSections();
-        $this->bookMapSection = $sections[0] ?? 'صالة الحفلات';
+        $this->bookMapSection = in_array('صالة الحفلات', $sections, true) ? 'صالة الحفلات' : ($sections[0] ?? 'صالة الحفلات');
         $this->bookSelectedTableId = null;
         $this->bookSelectedTableNumber = '';
         $this->bookSelectedChairId = null;
@@ -596,6 +598,8 @@ class TableSelfOrder extends Component
         $this->bookSelectedLabel = '';
         $this->bookOrderText = '';
         $this->bookArrivalTime = '';
+        $this->bookMenuCart = [];
+        $this->bookMenuCategory = '';
         $this->showEventBookingModal = true;
     }
 
@@ -606,6 +610,10 @@ class TableSelfOrder extends Component
             'bookCustomerPhone' => 'required|string|max:30',
             'bookGuestsCount' => 'required|integer|min:1|max:50',
         ]);
+        $sections = \App\Services\TableMapService::getSections();
+        if (in_array('صالة الحفلات', $sections, true)) {
+            $this->bookMapSection = 'صالة الحفلات';
+        }
         $this->bookingStep = 2;
     }
 
@@ -662,11 +670,38 @@ class TableSelfOrder extends Component
         $this->bookingStep = 3;
     }
 
+    public function addToBookMenuCart($productId)
+    {
+        $prod = Product::find($productId);
+        if (!$prod || !$prod->is_active) return;
+
+        if (isset($this->bookMenuCart[$productId])) {
+            $this->bookMenuCart[$productId]['quantity']++;
+        } else {
+            $this->bookMenuCart[$productId] = [
+                'id' => $prod->id,
+                'name' => $prod->name,
+                'price' => (float)$prod->price,
+                'quantity' => 1,
+            ];
+        }
+    }
+
+    public function decrementBookMenuCart($productId)
+    {
+        if (!isset($this->bookMenuCart[$productId])) return;
+        if ($this->bookMenuCart[$productId]['quantity'] > 1) {
+            $this->bookMenuCart[$productId]['quantity']--;
+        } else {
+            unset($this->bookMenuCart[$productId]);
+        }
+    }
+
     public function updatedBookCustomerName($value)
     {
         $this->bookCustomerId = null;
         $term = trim((string)$value);
-        if (mb_strlen($term) < 2) {
+        if (mb_strlen($term) < 1) {
             $this->foundBookingCustomers = [];
             return;
         }
@@ -711,13 +746,20 @@ class TableSelfOrder extends Component
             $matchedEvent = \App\Models\Event::whereDate('event_date', $this->bookEventDate)->first();
         }
 
+        $orderItemsText = collect($this->bookMenuCart)
+            ->map(fn ($i) => $i['quantity'] . ' × ' . $i['name'])
+            ->implode('، ');
+        $combinedOrderText = collect([$orderItemsText, trim($this->bookOrderText)])
+            ->filter()
+            ->implode(' | ');
+
         $notesParts = [
             $table ? "حجز حفلة - طاولة {$table->number}" : "حجز حفلة من رابط الطلبات المستقل",
             "الحفلة: {$this->bookEventTitle}",
             "عدد الأشخاص: {$this->bookGuestsCount}",
         ];
-        if (trim($this->bookOrderText)) {
-            $notesParts[] = "الطلب: " . trim($this->bookOrderText);
+        if ($combinedOrderText !== '') {
+            $notesParts[] = "الطلب: " . $combinedOrderText;
         }
         if (trim($this->bookArrivalTime)) {
             $notesParts[] = "الوقت المتوقع للوصول: " . trim($this->bookArrivalTime);

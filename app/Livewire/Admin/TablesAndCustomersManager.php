@@ -521,12 +521,38 @@ class TablesAndCustomersManager extends Component
                         $arrivalTime = trim($m2[1]);
                     }
 
+                    $targetDate = $booking->booking_date ?: ($booking->event?->event_date ? $booking->event->event_date->format('Y-m-d') : null);
+                    $eventId = $booking->event_id;
+                    $eventTime = $booking->event?->event_time ? trim((string)$booking->event->event_time) : '';
+
+                    $artistNames = \App\Models\ArtistBooking::with('artist')
+                        ->whereNotNull('artist_id')
+                        ->where('status', '!=', 'cancelled')
+                        ->where(function ($q) use ($eventId, $targetDate) {
+                            if ($eventId && $targetDate) {
+                                $q->where('event_id', $eventId)
+                                  ->orWhereDate('booking_date', $targetDate);
+                            } elseif ($eventId) {
+                                $q->where('event_id', $eventId);
+                            } elseif ($targetDate) {
+                                $q->whereDate('booking_date', $targetDate);
+                            }
+                        })
+                        ->get()
+                        ->map(fn ($ab) => trim((string) ($ab->artist?->stage_name ?: $ab->artist?->real_name ?: '')))
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->toArray();
+
                     $waMsg = "أهلاً وسهلاً ضيفنا العزيز *{$booking->customer_name}* 🌟\n\n"
                         . "يسعدنا إبلاغك بأنه تم *تأكيد والموافقة على حجزك* بنجاح 🎉\n\n"
                         . ($booking->table_number ? "🪑 *رقم الطاولة:* {$booking->table_number}\n" : '')
                         . ($booking->chair_number ? "💺 *رقم الكرسي:* {$booking->chair_number}\n" : '')
-                        . ($booking->booking_date ? "📅 *التاريخ:* {$booking->booking_date}\n" : '')
+                        . ($targetDate ? "📅 *التاريخ:* {$targetDate}\n" : '')
                         . ($booking->event?->title ? "🎶 *الحفلة:* {$booking->event->title}\n" : '')
+                        . ($eventTime !== '' ? "🕒 *موعد الحفلة:* {$eventTime}\n" : '')
+                        . (!empty($artistNames) ? "🎤 *نجوم الحفلة:* " . implode('، ', $artistNames) . "\n" : '')
                         . ($arrivalTime !== '' ? "⏰ *الوقت المتوقع للوصول:* {$arrivalTime}\n" : '')
                         . ($orderText !== '' ? "📝 *طلباتك المسجلة:* {$orderText}\n" : '')
                         . "\nنحن بانتظارك ونتشرف بخدمتك لقضاء أجمل الأوقات معنا 💛✨";
