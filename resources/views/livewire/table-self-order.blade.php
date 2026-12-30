@@ -13,13 +13,6 @@
                 <div class="text-[11px] text-primary/80 font-bold">طاولتك الحالية</div>
                 <div class="text-lg font-black text-white">طاولة {{ $table->number }}</div>
             </div>
-        @else
-            <button type="button" wire:click="openCallModal"
-                    class="rounded-xl font-black text-xs text-white flex items-center gap-1.5 shadow-lg px-3.5 py-2.5"
-                    style="background: linear-gradient(180deg, #ef4444, #b91c1c); border: 1px solid rgba(255,255,255,0.25);">
-                <i class="fa-solid fa-bell fa-shake"></i>
-                <span>نداء خدمة</span>
-            </button>
         @endif
     </div>
 
@@ -488,13 +481,20 @@
             </div>
         @endif
 
-        {{-- Event Booking Modal --}}
+        {{-- Event Booking Multi-Step Modal --}}
         @if($showEventBookingModal)
-            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
-                <div class="bg-[#18181c] border border-primary/60 rounded-2xl w-full max-w-md p-5 shadow-2xl text-right">
-                    <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
-                        <h3 class="text-lg font-black text-primary m-0">
-                            <i class="fa-solid fa-calendar-check ml-1"></i> حجز حفلة
+            <div class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[110] flex items-center justify-center p-3 sm:p-4">
+                <div class="bg-[#18181c] border border-primary/60 rounded-2xl w-full {{ $bookingStep === 2 ? 'max-w-3xl' : 'max-w-md' }} p-4 sm:p-5 shadow-2xl text-right max-h-[92vh] overflow-y-auto">
+                    <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-3">
+                        <h3 class="text-base sm:text-lg font-black text-primary m-0">
+                            <i class="fa-solid fa-calendar-check ml-1"></i>
+                            @if($bookingStep === 1)
+                                حجز حفلة — بياناتك
+                            @elseif($bookingStep === 2)
+                                اختر الطاولة والكرسي
+                            @else
+                                طلبك والوقت المتوقع للوصول
+                            @endif
                         </h3>
                         <button type="button" wire:click="$set('showEventBookingModal', false)" class="text-gray-400 text-2xl leading-none">&times;</button>
                     </div>
@@ -509,7 +509,7 @@
                                 إغلاق
                             </button>
                         </div>
-                    @else
+                    @elseif($bookingStep === 1)
                         <div class="space-y-3">
                             <div class="p-3 rounded-xl bg-primary/10 border border-primary/30 text-xs">
                                 <div class="font-black text-primary">{{ $bookEventTitle }}</div>
@@ -553,6 +553,173 @@
 
                             <div class="flex gap-2 pt-2">
                                 <button type="button" wire:click="$set('showEventBookingModal', false)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">إلغاء</button>
+                                <button type="button" wire:click="proceedToBookingMap" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                    التالي <i class="fa-solid fa-arrow-left mr-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                    @elseif($bookingStep === 2)
+                        <div class="space-y-3">
+                            {{-- Section Tabs --}}
+                            <div class="flex flex-wrap gap-1.5 pb-2 border-b border-white/10">
+                                @foreach($bookMapSections as $bSec)
+                                    <button type="button" wire:click="switchBookingMapSection('{{ addslashes($bSec) }}')"
+                                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition {{ $bookMapSection === $bSec ? 'bg-primary text-black' : 'bg-white/10 text-gray-300' }}">
+                                        {{ $bSec }}
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs text-gray-300">
+                                <span>اضغط على الكرسي الأخضر أو الطاولة لاختيار مكانك:</span>
+                                <span>
+                                    <span class="text-emerald-400">● متاح</span> &nbsp;|&nbsp;
+                                    <span class="text-amber-400">● محجوز</span> &nbsp;|&nbsp;
+                                    <span class="text-red-400">● مشغول</span>
+                                </span>
+                            </div>
+
+                            @if($bookMapLayout)
+                                @php
+                                    $bmCw = $bookMapLayout['canvas']['width'] ?? 1800;
+                                    $bmCh = $bookMapLayout['canvas']['height'] ?? 1650;
+                                    $bmStage = $bookMapLayout['stage'] ?? ['label' => 'المسرح', 'x' => 450, 'y' => 110, 'width' => 900, 'height' => 110, 'rotation' => 0];
+                                    $bmTables = $bookMapLayout['tables'] ?? [];
+                                    $bmChairs = $bookMapLayout['chairs'] ?? [];
+                                    $bmLines = $bookMapLayout['lines'] ?? [];
+                                    $bmShapes = $bookMapLayout['shapes'] ?? [];
+
+                                    $minX = 1800; $maxX = 0; $minY = 1650; $maxY = 0;
+                                    $bmStageVisible = empty($bmStage['hidden']);
+                                    $stW = (float)($bmStage['width'] ?? 900);
+                                    $stH = (float)($bmStage['height'] ?? 110);
+                                    $stX = (float)($bmStage['x'] ?? 450);
+                                    $stY = (float)($bmStage['y'] ?? 110);
+                                    if ($bmStageVisible) {
+                                        $minX = min($minX, $stX - 20); $maxX = max($maxX, $stX + $stW + 20);
+                                        $minY = min($minY, $stY - 20); $maxY = max($maxY, $stY + $stH + 20);
+                                    }
+                                    foreach ($bmLines as $ln) {
+                                        $minX = min($minX, (float)($ln['x1'] ?? 0) - 15, (float)($ln['x2'] ?? 0) - 15);
+                                        $maxX = max($maxX, (float)($ln['x1'] ?? 0) + 15, (float)($ln['x2'] ?? 0) + 15);
+                                        $minY = min($minY, (float)($ln['y1'] ?? 0) - 15, (float)($ln['y2'] ?? 0) - 15);
+                                        $maxY = max($maxY, (float)($ln['y1'] ?? 0) + 15, (float)($ln['y2'] ?? 0) + 15);
+                                    }
+                                    foreach ($bmShapes as $sh) {
+                                        $sx = (float)($sh['x'] ?? 900); $sy = (float)($sh['y'] ?? 450);
+                                        $swHalf = ((float)($sh['width'] ?? 90)) / 2 + 20;
+                                        $shHalf = ((float)($sh['height'] ?? 90)) / 2 + 20;
+                                        $minX = min($minX, $sx - $swHalf); $maxX = max($maxX, $sx + $swHalf);
+                                        $minY = min($minY, $sy - $shHalf); $maxY = max($maxY, $sy + $shHalf);
+                                    }
+                                    foreach ($bmTables as $t) {
+                                        $tx = (float)($t['x'] ?? 0); $ty = (float)($t['y'] ?? 0);
+                                        $minX = min($minX, $tx - 60); $maxX = max($maxX, $tx + 60);
+                                        $minY = min($minY, $ty - 60); $maxY = max($maxY, $ty + 60);
+                                    }
+                                    foreach ($bmChairs as $c) {
+                                        $cx = (float)($c['x'] ?? 0); $cy = (float)($c['y'] ?? 0);
+                                        $minX = min($minX, $cx - 48); $maxX = max($maxX, $cx + 48);
+                                        $minY = min($minY, $cy - 48); $maxY = max($maxY, $cy + 48);
+                                    }
+                                    if ($minX >= $maxX) { $minX = 0; $maxX = $bmCw; }
+                                    if ($minY >= $maxY) { $minY = 80; $maxY = $bmCh; }
+                                    $vbW = max(400, round($maxX - $minX));
+                                    $vbH = max(350, round($maxY - $minY));
+                                @endphp
+                                <div class="w-full rounded-xl overflow-hidden border border-white/10 bg-[#0b0b0b]">
+                                    <svg viewBox="{{ round($minX) }} {{ round($minY) }} {{ $vbW }} {{ $vbH }}" style="width: 100%; max-width: 100%; height: auto; display: block; background: #0b0b0b;" xmlns="http://www.w3.org/2000/svg">
+                                        @foreach($bmLines as $bln)
+                                            <line x1="{{ $bln['x1'] ?? 0 }}" y1="{{ $bln['y1'] ?? 0 }}" x2="{{ $bln['x2'] ?? 0 }}" y2="{{ $bln['y2'] ?? 0 }}" stroke="{{ $bln['color'] ?? '#d4af37' }}" stroke-width="{{ $bln['width'] ?? 2 }}" stroke-linecap="round" />
+                                        @endforeach
+                                        @foreach($bmShapes as $bsh)
+                                            @php
+                                                $bshW = (float)($bsh['width'] ?? 90); $bshH = (float)($bsh['height'] ?? 90);
+                                            @endphp
+                                            <g transform="translate({{ $bsh['x'] ?? 900 }}, {{ $bsh['y'] ?? 450 }}) rotate({{ $bsh['rotation'] ?? 0 }})">
+                                                @if(($bsh['type'] ?? 'circle') === 'circle')
+                                                    <circle cx="0" cy="0" r="{{ max(20, min($bshW, $bshH) / 2) }}" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                                                @else
+                                                    <rect x="{{ -$bshW / 2 }}" y="{{ -$bshH / 2 }}" width="{{ $bshW }}" height="{{ $bshH }}" rx="8" fill="#ffffff" stroke="#222222" stroke-width="2" />
+                                                @endif
+                                                @if(!empty($bsh['label']))
+                                                    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" fill="#111111" font-size="{{ max(8, min(96, round(min($bshH * 0.42, ($bshW * 0.85) / (max(1, mb_strlen($bsh['label'])) * 0.62))))) }}" font-weight="800" font-family="Tajawal, sans-serif">{{ $bsh['label'] }}</text>
+                                                @endif
+                                            </g>
+                                        @endforeach
+                                        @if($bmStageVisible)
+                                            <g transform="translate({{ $stX + ($stW / 2) }}, {{ $stY + ($stH / 2) }}) rotate({{ $bmStage['rotation'] ?? 0 }})">
+                                                <rect x="{{ -$stW / 2 }}" y="{{ -$stH / 2 }}" width="{{ $stW }}" height="{{ $stH }}" rx="{{ min($stW, $stH) / 2 }}" fill="#ff6a00" />
+                                                <text x="0" y="0" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="{{ max(18, min(46, round($stH * 0.34))) }}" font-weight="800" font-family="Tajawal, sans-serif">{{ $bmStage['label'] ?? 'المسرح' }}</text>
+                                            </g>
+                                        @endif
+                                        @foreach($bmTables as $bmt)
+                                            @php
+                                                $bmtSt = $bookMapTableStatuses[$bmt['id']] ?? 'available';
+                                                $bmtFill = $bmtSt === 'ordered' ? '#b71c1c' : ($bmtSt === 'booked' ? '#ff9800' : '#cca229');
+                                                $bmtAvail = $bmtSt === 'available';
+                                            @endphp
+                                            <g style="cursor: {{ $bmtAvail ? 'pointer' : 'not-allowed' }};"
+                                               @if($bmtAvail) wire:click="selectBookingMapTable({{ $bmt['table_id'] ?? 'null' }}, '{{ addslashes((string)($bmt['label'] ?? '')) }}')" @endif
+                                               transform="translate({{ $bmt['x'] ?? 0 }}, {{ $bmt['y'] ?? 0 }})">
+                                                <circle cx="0" cy="0" r="38" fill="{{ $bmtFill }}" />
+                                                @if(!empty($bmt['label']))
+                                                    <text x="0" y="1" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="24" font-weight="800" font-family="Tajawal, sans-serif">{{ $bmt['label'] }}</text>
+                                                @endif
+                                            </g>
+                                        @endforeach
+                                        @foreach($bmChairs as $bmc)
+                                            @php
+                                                $bmcSt = $bookMapChairStatuses[$bmc['id']] ?? 'available';
+                                                $bmcAvail = $bmcSt === 'available';
+                                                $cFill = $bmcSt === 'ordered' ? '#e53935' : ($bmcSt !== 'available' ? '#ff9800' : '#00c853');
+                                                $cBack = $bmcSt === 'ordered' ? '#c62828' : ($bmcSt !== 'available' ? '#e65100' : '#00a844');
+                                            @endphp
+                                            <g style="cursor: {{ $bmcAvail ? 'pointer' : 'not-allowed' }};"
+                                               @if($bmcAvail) wire:click="selectBookingMapChair({{ $bmc['chair_id'] ?? 'null' }}, {{ $bmc['table_id'] ?? 'null' }}, '{{ addslashes((string)($bmc['label'] ?? '')) }}')" @endif
+                                               transform="translate({{ $bmc['x'] ?? 0 }}, {{ $bmc['y'] ?? 0 }}) rotate({{ $bmc['rotation'] ?? 0 }})">
+                                                <rect x="-24" y="-22" width="48" height="42" rx="7" fill="{{ $cFill }}" stroke="#222222" stroke-width="2" />
+                                                <rect x="-26" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                                                <rect x="18" y="-16" width="8" height="34" rx="4" fill="{{ $cFill }}" stroke="#222222" stroke-width="1.8" />
+                                                <rect x="-20" y="12" width="40" height="10" rx="4" fill="{{ $cBack }}" stroke="#222222" stroke-width="1.8" />
+                                                <ellipse cx="4" cy="7" rx="9" ry="5" fill="{{ $cFill }}" stroke="#333333" stroke-width="1.4" />
+                                                @if(!empty($bmc['label']))
+                                                    <text x="0" y="-1" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="14" font-weight="800" font-family="Tajawal, sans-serif">{{ $bmc['label'] }}</text>
+                                                @endif
+                                            </g>
+                                        @endforeach
+                                    </svg>
+                                </div>
+                            @endif
+
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('bookingStep', 1)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">
+                                    <i class="fa-solid fa-arrow-right ml-1"></i> رجوع للبيانات
+                                </button>
+                            </div>
+                        </div>
+                    @else
+                        <div class="space-y-3">
+                            <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs flex items-center justify-between">
+                                <div>
+                                    <div class="font-black text-emerald-400">المكان المختار: {{ $bookSelectedLabel }}</div>
+                                    <div class="text-gray-300 mt-0.5">{{ $bookEventTitle }} {{ $bookEventDate ? '— ' . $bookEventDate : '' }}</div>
+                                </div>
+                                <button type="button" wire:click="$set('bookingStep', 2)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-primary font-bold">تغيير</button>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-primary mb-1">اكتب طلبك هنا *</label>
+                                <textarea wire:model="bookOrderText" rows="3" placeholder="مثال: 2 شيشة تفاحتين + 2 عصير رمان..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-primary mb-1">الوقت المتوقع للوصول *</label>
+                                <input type="text" wire:model="bookArrivalTime" placeholder="مثال: الساعة 9:30 مساءً" class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary">
+                            </div>
+
+                            <div class="flex gap-2 pt-2">
+                                <button type="button" wire:click="$set('bookingStep', 2)" class="px-4 py-2.5 rounded-xl bg-white/10 text-gray-300 text-xs font-bold">رجوع للخريطة</button>
                                 <button type="button" wire:click="submitEventBooking" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white font-black text-sm">
                                     تأكيد الحجز وإرساله للاستقبال
                                 </button>

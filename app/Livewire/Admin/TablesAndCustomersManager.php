@@ -502,16 +502,45 @@ class TablesAndCustomersManager extends Component
             $this->dispatch('notify', ['message' => 'لا تملك صلاحية الموافقة على الحجوزات.', 'type' => 'error']);
             return;
         }
-        $booking = EventBooking::find($bookingId);
+        $booking = EventBooking::with('event')->find($bookingId);
         if ($booking) {
             $booking->update([
                 'status' => 'approved',
                 'transferred_to_reception' => true,
             ]);
+
+            if (!empty($booking->customer_phone)) {
+                try {
+                    $notes = (string) ($booking->admin_notes ?? '');
+                    $orderText = '';
+                    $arrivalTime = '';
+                    if (preg_match('/الطلب:\s*([^|]+)/u', $notes, $m1)) {
+                        $orderText = trim($m1[1]);
+                    }
+                    if (preg_match('/الوقت المتوقع للوصول:\s*([^|]+)/u', $notes, $m2)) {
+                        $arrivalTime = trim($m2[1]);
+                    }
+
+                    $waMsg = "أهلاً وسهلاً ضيفنا العزيز *{$booking->customer_name}* 🌟\n\n"
+                        . "يسعدنا إبلاغك بأنه تم *تأكيد والموافقة على حجزك* بنجاح 🎉\n\n"
+                        . ($booking->table_number ? "🪑 *رقم الطاولة:* {$booking->table_number}\n" : '')
+                        . ($booking->chair_number ? "💺 *رقم الكرسي:* {$booking->chair_number}\n" : '')
+                        . ($booking->booking_date ? "📅 *التاريخ:* {$booking->booking_date}\n" : '')
+                        . ($booking->event?->title ? "🎶 *الحفلة:* {$booking->event->title}\n" : '')
+                        . ($arrivalTime !== '' ? "⏰ *الوقت المتوقع للوصول:* {$arrivalTime}\n" : '')
+                        . ($orderText !== '' ? "📝 *طلباتك المسجلة:* {$orderText}\n" : '')
+                        . "\nنحن بانتظارك ونتشرف بخدمتك لقضاء أجمل الأوقات معنا 💛✨";
+
+                    MessagingService::send(trim($booking->customer_phone), $waMsg);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('WhatsApp approval message failed: ' . $e->getMessage());
+                }
+            }
+
             if ($this->detailBooking && $this->detailBooking->id == $bookingId) {
                 $this->detailBooking = $booking->fresh(['event', 'customer', 'table']);
             }
-            $this->dispatch('notify', ['message' => 'تمت الموافقة على الحجز بنجاح!', 'type' => 'success']);
+            $this->dispatch('notify', ['message' => 'تمت الموافقة على الحجز وإرسال رسالة التأكيد للعميل بنجاح!', 'type' => 'success']);
         }
     }
 

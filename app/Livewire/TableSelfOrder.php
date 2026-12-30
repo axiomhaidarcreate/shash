@@ -58,6 +58,15 @@ class TableSelfOrder extends Component
     public $bookNotes = '';
     public $bookingSuccessMsg = '';
     public $foundBookingCustomers = [];
+    public $bookingStep = 1; // 1: info, 2: map, 3: order & arrival time
+    public $bookMapSection = '';
+    public $bookSelectedTableId = null;
+    public $bookSelectedTableNumber = '';
+    public $bookSelectedChairId = null;
+    public $bookSelectedChairNumber = '';
+    public $bookSelectedLabel = '';
+    public $bookOrderText = '';
+    public $bookArrivalTime = '';
 
     public function mount($token = null)
     {
@@ -577,7 +586,80 @@ class TableSelfOrder extends Component
         $this->bookNotes = '';
         $this->bookingSuccessMsg = '';
         $this->foundBookingCustomers = [];
+        $this->bookingStep = 1;
+        $sections = \App\Services\TableMapService::getSections();
+        $this->bookMapSection = $sections[0] ?? 'صالة الحفلات';
+        $this->bookSelectedTableId = null;
+        $this->bookSelectedTableNumber = '';
+        $this->bookSelectedChairId = null;
+        $this->bookSelectedChairNumber = '';
+        $this->bookSelectedLabel = '';
+        $this->bookOrderText = '';
+        $this->bookArrivalTime = '';
         $this->showEventBookingModal = true;
+    }
+
+    public function proceedToBookingMap()
+    {
+        $this->validate([
+            'bookCustomerName' => 'required|string|max:120',
+            'bookCustomerPhone' => 'required|string|max:30',
+            'bookGuestsCount' => 'required|integer|min:1|max:50',
+        ]);
+        $this->bookingStep = 2;
+    }
+
+    public function switchBookingMapSection(string $section)
+    {
+        $this->bookMapSection = $section;
+    }
+
+    public function selectBookingMapChair($chairId = null, $tableId = null, string $label = '')
+    {
+        $tNum = '';
+        $cNum = '';
+        if ($label !== '' && str_contains($label, '-')) {
+            [$tNum, $cNum] = explode('-', $label, 2);
+            $tNum = trim($tNum);
+            $cNum = trim($cNum);
+        }
+        if (!$tableId && $tNum !== '') {
+            $tbl = Table::where('section', $this->bookMapSection)->where('number', $tNum)->first()
+                ?? Table::where('number', $tNum)->first();
+            if ($tbl) $tableId = $tbl->id;
+        }
+        if (!$chairId && $tableId && $cNum !== '') {
+            $ch = Chair::where('table_id', $tableId)->where('number', $cNum)->first();
+            if ($ch) $chairId = $ch->id;
+        }
+
+        $tblObj = $tableId ? Table::find($tableId) : null;
+        $chObj = $chairId ? Chair::find($chairId) : null;
+
+        $this->bookSelectedTableId = $tblObj?->id;
+        $this->bookSelectedTableNumber = $tblObj ? (string)$tblObj->number : $tNum;
+        $this->bookSelectedChairId = $chObj?->id;
+        $this->bookSelectedChairNumber = $chObj ? (string)$chObj->number : $cNum;
+        $this->bookSelectedLabel = $label ?: ('طاولة ' . $this->bookSelectedTableNumber . ($this->bookSelectedChairNumber ? ' - كرسي ' . $this->bookSelectedChairNumber : ''));
+        $this->bookingStep = 3;
+    }
+
+    public function selectBookingMapTable($tableId = null, string $label = '')
+    {
+        $tNum = trim($label);
+        if (!$tableId && $tNum !== '') {
+            $tbl = Table::where('section', $this->bookMapSection)->where('number', $tNum)->first()
+                ?? Table::where('number', $tNum)->first();
+            if ($tbl) $tableId = $tbl->id;
+        }
+        $tblObj = $tableId ? Table::find($tableId) : null;
+
+        $this->bookSelectedTableId = $tblObj?->id;
+        $this->bookSelectedTableNumber = $tblObj ? (string)$tblObj->number : $tNum;
+        $this->bookSelectedChairId = null;
+        $this->bookSelectedChairNumber = '';
+        $this->bookSelectedLabel = 'طاولة ' . ($this->bookSelectedTableNumber ?: $label);
+        $this->bookingStep = 3;
     }
 
     public function updatedBookCustomerName($value)
@@ -616,7 +698,9 @@ class TableSelfOrder extends Component
             'bookGuestsCount' => 'required|integer|min:1|max:50',
         ]);
 
-        $table = $this->tableId ? Table::findOrFail($this->tableId) : null;
+        $table = $this->bookSelectedTableId
+            ? Table::find($this->bookSelectedTableId)
+            : ($this->tableId ? Table::find($this->tableId) : null);
         $phone = trim($this->bookCustomerPhone);
         $customer = $this->bookCustomerId
             ? \App\Models\Customer::find($this->bookCustomerId)
@@ -628,10 +712,16 @@ class TableSelfOrder extends Component
         }
 
         $notesParts = [
-            $table ? "حجز حفلة من باركود طاولة {$table->number}" : "حجز حفلة من رابط الطلبات المستقل",
+            $table ? "حجز حفلة - طاولة {$table->number}" : "حجز حفلة من رابط الطلبات المستقل",
             "الحفلة: {$this->bookEventTitle}",
             "عدد الأشخاص: {$this->bookGuestsCount}",
         ];
+        if (trim($this->bookOrderText)) {
+            $notesParts[] = "الطلب: " . trim($this->bookOrderText);
+        }
+        if (trim($this->bookArrivalTime)) {
+            $notesParts[] = "الوقت المتوقع للوصول: " . trim($this->bookArrivalTime);
+        }
         if (trim($this->bookNotes)) {
             $notesParts[] = trim($this->bookNotes);
         }
@@ -643,7 +733,9 @@ class TableSelfOrder extends Component
             'customer_name' => trim($this->bookCustomerName),
             'customer_phone' => $phone,
             'table_id' => $table?->id,
-            'table_number' => $table?->number,
+            'table_number' => $table?->number ?: ($this->bookSelectedTableNumber ?: null),
+            'chair_id' => $this->bookSelectedChairId ?: null,
+            'chair_number' => $this->bookSelectedChairNumber ?: null,
             'status' => 'pending',
             'transferred_to_reception' => true,
             'transferred_at' => now(),
@@ -696,6 +788,24 @@ class TableSelfOrder extends Component
         }
         $currentUpcomingEvent = $upcomingEvents[$this->upcomingIndex] ?? null;
 
+        $bookMapSections = [];
+        $bookMapLayout = null;
+        $bookMapChairStatuses = [];
+        $bookMapTableStatuses = [];
+        if ($this->showEventBookingModal && $this->bookingStep === 2) {
+            $bookMapSections = \App\Services\TableMapService::getSections();
+            if (!in_array($this->bookMapSection, $bookMapSections, true) && !empty($bookMapSections)) {
+                $this->bookMapSection = $bookMapSections[0];
+            }
+            $bookMapLayout = \App\Services\TableMapService::getLayout($this->bookMapSection);
+            $stData = \App\Services\TableMapService::computeStatusesAndCounts(
+                $bookMapLayout,
+                $this->bookEventDate ?: now()->toDateString()
+            );
+            $bookMapChairStatuses = $stData['chairStatuses'] ?? [];
+            $bookMapTableStatuses = $stData['tableStatuses'] ?? [];
+        }
+
         return view('livewire.table-self-order', [
             'table' => $table,
             'categories' => $visibleCategories,
@@ -708,6 +818,10 @@ class TableSelfOrder extends Component
             'upcomingEvents' => $upcomingEvents,
             'currentUpcomingEvent' => $currentUpcomingEvent,
             'animatedAds' => $animatedAds,
+            'bookMapSections' => $bookMapSections,
+            'bookMapLayout' => $bookMapLayout,
+            'bookMapChairStatuses' => $bookMapChairStatuses,
+            'bookMapTableStatuses' => $bookMapTableStatuses,
         ])->layout('components.layouts.event', ['title' => $table ? ('طلب ذاتي - طاولة ' . $table->number) : 'طلب ذاتي للعملاء']);
     }
 }
