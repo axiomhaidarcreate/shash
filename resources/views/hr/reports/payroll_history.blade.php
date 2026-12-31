@@ -1,4 +1,4 @@
-@extends('reports.layouts.print')
+@extends('hr.reports.layouts.print')
 @section('title','مسير الرواتب - جميع الشهور')
 @section('subtitle')<p class="text-sm text-secondary mt-1">إجمالي سجلات الرواتب: <strong>{{ collect($grouped)->flatten()->count() }}</strong></p>@endsection
 @section('filters')

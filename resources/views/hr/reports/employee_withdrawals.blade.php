@@ -1,4 +1,4 @@
-@extends('reports.layouts.print')
+@extends('hr.reports.layouts.print')
 @section('title','تقرير سحوبات موظف')
 @section('subtitle')<p class="text-sm text-secondary mt-1">{{ $employee->full_name_ar }} — {{ $employee->employee_code }}</p>@endsection
 @section('content')

@@ -1,4 +1,4 @@
-@extends('reports.layouts.print')
+@extends('hr.reports.layouts.print')
 @section('title', 'تقرير الرواتب الشهرية')
 @section('subtitle')
     <p class="text-sm text-secondary mt-1">

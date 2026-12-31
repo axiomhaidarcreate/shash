@@ -1,4 +1,4 @@
-@extends('reports.layouts.print')
+@extends('hr.reports.layouts.print')
 @section('title','قائمة بيانات الموظفين')
 @section('subtitle')<p class="text-sm text-secondary mt-1">إجمالي الموظفين: <strong>{{ $employees->count() }}</strong></p>@endsection
 @section('filters')

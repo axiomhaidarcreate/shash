@@ -1,4 +1,4 @@
-@extends('reports.layouts.print')
+@extends('hr.reports.layouts.print')
 @section('title','تقرير الأقسام')
 @section('subtitle')<p class="text-sm text-secondary mt-1">إجمالي الأقسام: <strong>{{ $departments->count() }}</strong></p>@endsection
 @section('content')
