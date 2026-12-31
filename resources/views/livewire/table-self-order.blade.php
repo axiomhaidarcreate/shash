@@ -743,38 +743,6 @@
                                         </button>
                                     @endforeach
                                 </div>
-
-                                {{-- Products under the selected category --}}
-                                @if($bookMenuCategory !== '' && isset($grouped[$bookMenuCategory]))
-                                    <div class="pt-2 border-t border-primary/30 space-y-2">
-                                        <div class="text-xs font-black text-primary">
-                                            <i class="fa-solid fa-utensils ml-1"></i> أصناف: {{ $bookMenuCategory }}
-                                        </div>
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                            @foreach($grouped[$bookMenuCategory] as $gp)
-                                                @php $qtyInMenu = $bookMenuCart[$gp->id]['quantity'] ?? 0; @endphp
-                                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/50 border {{ $qtyInMenu > 0 ? 'border-primary' : 'border-white/10' }}">
-                                                    <div class="flex items-center gap-2.5 min-w-0">
-                                                        @if($gp->image)
-                                                            <img src="{{ route('file.serve', ['path' => $gp->image]) }}" class="w-11 h-11 rounded-lg object-cover border border-white/15 shrink-0">
-                                                        @endif
-                                                        <div class="min-w-0">
-                                                            <div class="text-xs font-extrabold text-white truncate">{{ $gp->name }}</div>
-                                                            <div class="text-[11px] font-bold text-primary">{{ number_format((float)$gp->price, 0) }} ريال</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="flex items-center gap-1.5 shrink-0">
-                                                        @if($qtyInMenu > 0)
-                                                            <button type="button" wire:click="decrementBookMenuCart({{ $gp->id }})" class="w-7 h-7 rounded-lg bg-red-500/20 text-red-400 font-black text-sm">-</button>
-                                                            <span class="w-6 text-center text-xs font-black text-white">{{ $qtyInMenu }}</span>
-                                                        @endif
-                                                        <button type="button" wire:click="addToBookMenuCart({{ $gp->id }})" class="w-7 h-7 rounded-lg bg-primary text-black font-black text-sm">+</button>
-                                                    </div>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                @endif
                             </div>
 
                             <div class="flex gap-2 pt-2">
@@ -783,6 +751,55 @@
                                 </button>
                             </div>
                         </div>
+
+                        {{-- Popup Modal for Selected Category Products --}}
+                        @if($bookMenuCategory !== '' && isset($grouped[$bookMenuCategory]))
+                            <div class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[130] flex items-center justify-center p-3 sm:p-4">
+                                <div class="bg-[#18181c] border border-primary/70 rounded-2xl w-full max-w-2xl p-4 sm:p-5 shadow-2xl text-right max-h-[88vh] flex flex-col">
+                                    <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-3 shrink-0">
+                                        <div>
+                                            <h3 class="text-base sm:text-lg font-black text-primary m-0">
+                                                <i class="fa-solid fa-utensils ml-1"></i> {{ $bookMenuCategory }}
+                                            </h3>
+                                            <div class="text-xs text-gray-400 mt-0.5">
+                                                الأصناف المختارة: <strong class="text-primary">{{ collect($bookMenuCart)->sum('quantity') }}</strong>
+                                            </div>
+                                        </div>
+                                        <button type="button" wire:click="$set('bookMenuCategory', '')" class="text-gray-400 hover:text-white text-2xl leading-none px-2">&times;</button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1">
+                                        @foreach($grouped[$bookMenuCategory] as $gp)
+                                            @php $qtyInMenu = $bookMenuCart[$gp->id]['quantity'] ?? 0; @endphp
+                                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-black/55 border {{ $qtyInMenu > 0 ? 'border-primary' : 'border-white/10' }}">
+                                                <div class="flex items-center gap-2.5 min-w-0">
+                                                    @if($gp->image)
+                                                        <img src="{{ route('file.serve', ['path' => $gp->image]) }}" class="w-12 h-12 rounded-lg object-cover border border-white/15 shrink-0">
+                                                    @endif
+                                                    <div class="min-w-0">
+                                                        <div class="text-xs sm:text-sm font-extrabold text-white truncate">{{ $gp->name }}</div>
+                                                        <div class="text-xs font-bold text-primary mt-0.5">{{ number_format((float)$gp->price, 0) }} ريال</div>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-1.5 shrink-0">
+                                                    @if($qtyInMenu > 0)
+                                                        <button type="button" wire:click="decrementBookMenuCart({{ $gp->id }})" class="w-8 h-8 rounded-lg bg-red-500/20 text-red-400 font-black text-sm">-</button>
+                                                        <span class="w-6 text-center text-xs font-black text-white">{{ $qtyInMenu }}</span>
+                                                    @endif
+                                                    <button type="button" wire:click="addToBookMenuCart({{ $gp->id }})" class="w-8 h-8 rounded-lg bg-primary text-black font-black text-sm">+</button>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+
+                                    <div class="flex gap-2 pt-3 mt-3 border-t border-white/10 shrink-0">
+                                        <button type="button" wire:click="$set('bookMenuCategory', '')" class="flex-1 py-2.5 rounded-xl bg-primary text-black font-black text-sm">
+                                            <i class="fa-solid fa-check ml-1"></i> تم — رجوع للتصنيفات
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     @else
                         <div class="space-y-3">
                             <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs flex items-center justify-between">
