@@ -31,7 +31,7 @@
             <div class="flex-1">
                 <label class="form-label">اختر نوع التقرير</label>
                 <select id="reportTypeSelect" class="form-control">
-                    <option value="full">📄 بيانات شاملة</option>
+                    <option value="full">📋 جميع التقارير (تقرير شامل للموظف)</option>
                     <option value="salary">💰 رواتبه</option>
                     <option value="withdrawals">💵 سحوباته</option>
                     <option value="absences">🚫 غياباته</option>
@@ -62,11 +62,14 @@
                 </select>
             </div>
 
-            <!-- View Button -->
-            <div>
+            <!-- View Buttons -->
+            <div class="flex gap-2 flex-wrap">
                 <button onclick="openReport()" class="btn w-full md:w-auto flex items-center justify-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                     عرض التقرير
+                </button>
+                <button onclick="openAllEmployeeReports()" class="btn btn-success w-full md:w-auto flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-folder-open"></i> جميع تقارير الموظف
                 </button>
             </div>
         </div>
@@ -84,7 +87,7 @@
             return;
         }
 
-        const base = '/reports/employee/' + empId;
+        const base = '/hr/reports/employee/' + empId;
         let url = '';
         
         if (type === 'attendance') {
@@ -105,6 +108,19 @@
         }
 
         window.open(url, '_blank');
+    }
+
+    function openAllEmployeeReports() {
+        const empId = document.getElementById('empSelect').value;
+        const month = document.getElementById('filterMonth').value;
+        const year  = document.getElementById('filterYear').value;
+
+        if (!empId) {
+            alert('يرجى اختيار موظف أولاً من القائمة.');
+            return;
+        }
+
+        window.open(`/hr/reports/employee/${empId}/full?month=${month}&year=${year}`, '_blank');
     }
     </script>
 

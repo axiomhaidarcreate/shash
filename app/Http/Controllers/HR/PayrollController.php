@@ -208,7 +208,7 @@ class PayrollController extends Controller
 
         if ($totalDeductions < $baseSalary) {
             $remaining = number_format($baseSalary - $totalDeductions, 2);
-            return redirect()->route('payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
+            return redirect()->route('hr.payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
                 ->with('error', "لا يمكن إرسال التوقيع! إجمالي الخصومات ({$totalDeductions}) أقل من الراتب الأساسي ({$baseSalary}). المتبقي: {$remaining} ر.س. يجب أن تتساوى الخصومات مع الراتب الأساسي أولاً.");
         }
         // ────────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ class PayrollController extends Controller
         // إشعار الموظف عبر Firebase RTDB
         self::notifyEmployeeForSignature($employee, $payroll, $periodMonth, $periodYear);
 
-        return redirect()->route('payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
+        return redirect()->route('hr.payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
             ->with('success', 'تم اعتماد الراتب وإرسال إشعار للموظف للتوقيع وبصمة الوجه. ⏳');
     }
 
