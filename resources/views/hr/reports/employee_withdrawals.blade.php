@@ -2,6 +2,7 @@
 @section('title','تقرير سحوبات موظف')
 @section('subtitle')<p class="text-sm text-secondary mt-1">{{ $employee->full_name_ar }} — {{ $employee->employee_code }}</p>@endsection
 @section('content')
+@include('hr.reports.partials.employee_info', ['employee' => $employee])
 <div class="grid grid-cols-3 gap-4 mb-8">
     <div class="bg-orange-500 text-white rounded-xl p-4 text-center print-bg">
         <p class="text-xs text-white/80 mb-1">إجمالي السحوبات</p>

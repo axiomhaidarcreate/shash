@@ -212,6 +212,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/departments', [\App\Http\Controllers\HR\HRReportController::class, 'departments'])->name('departments');
             Route::get('/payroll-history', [\App\Http\Controllers\HR\HRReportController::class, 'payrollHistory'])->name('payroll_history');
             Route::get('/employee/{employee}/full', [\App\Http\Controllers\HR\HRReportController::class, 'employeeFull'])->name('employee_full');
+            Route::get('/employee/{employee}/financial', [\App\Http\Controllers\HR\HRReportController::class, 'employeeFinancial'])->name('employee_financial');
             Route::get('/employee/{employee}/salary', [\App\Http\Controllers\HR\HRReportController::class, 'employeeSalary'])->name('employee_salary');
             Route::get('/employee/{employee}/withdrawals', [\App\Http\Controllers\HR\HRReportController::class, 'employeeWithdrawals'])->name('employee_withdrawals');
             Route::get('/employee/{employee}/absences', [\App\Http\Controllers\HR\HRReportController::class, 'employeeAbsences'])->name('employee_absences');

@@ -2,17 +2,7 @@
 @section('title','تقرير صلاحية وثائق موظف')
 @section('subtitle')<p class="text-sm text-secondary mt-1">{{ $employee->full_name_ar }} — {{ $employee->employee_code }}</p>@endsection
 @section('content')
-<div class="bg-slate-50 rounded-xl p-6 mb-8 flex items-center gap-5 border border-slate-200 print-bg">
-    <img src="{{ $employee->avatar_url ?? 'https://ui-avatars.com/api/?name='.urlencode($employee->full_name_ar).'&background=1e293b&color=fff&size=100' }}" class="w-16 h-16 rounded-full object-cover border-4 border-white shadow flex-shrink-0">
-    <div class="grid grid-cols-3 gap-4 text-sm flex-1">
-        <div><span class="block text-slate-400 text-xs mb-0.5">الاسم</span><strong class="text-primary">{{ $employee->full_name_ar }}</strong></div>
-        <div><span class="block text-slate-400 text-xs mb-0.5">الرقم الوظيفي</span><strong>{{ $employee->employee_code }}</strong></div>
-        <div><span class="block text-slate-400 text-xs mb-0.5">القسم</span><strong>{{ $employee->department->name_ar ?? '-' }}</strong></div>
-        <div><span class="block text-slate-400 text-xs mb-0.5">رقم الهوية</span><strong>{{ $employee->national_id ?? '-' }}</strong></div>
-        <div><span class="block text-slate-400 text-xs mb-0.5">الجنسية</span><strong>{{ $employee->nationality ?? '-' }}</strong></div>
-        <div><span class="block text-slate-400 text-xs mb-0.5">تاريخ الإصدار</span><strong>{{ now()->format('Y-m-d') }}</strong></div>
-    </div>
-</div>
+@include('hr.reports.partials.employee_info', ['employee' => $employee])
 
 @if(count($docs))
 <table class="w-full text-sm text-right mb-8">

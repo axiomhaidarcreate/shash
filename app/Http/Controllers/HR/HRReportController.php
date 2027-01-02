@@ -209,6 +209,145 @@ class HRReportController extends Controller
         ));
     }
 
+    // 4b. Dedicated Employee Financial Report
+    public function employeeFinancial(Request $request, Employee $employee)
+    {
+        $employee->load('department');
+        $month = $request->get('month', now()->month);
+        $year  = (int) $request->get('year', now()->year);
+
+        $transactions = collect();
+
+        // 1. Entitlements (حوافز، خصومات، خصومات تأديبية)
+        $entQuery = \App\Models\Entitlement::where('employee_id', $employee->id)->whereYear('date', $year);
+        if ($month !== 'all') {
+            $entQuery->whereMonth('date', (int) $month);
+        }
+        foreach ($entQuery->get() as $e) {
+            $isIncentive = $e->type === 'incentive';
+            $isRefunded = (bool) $e->is_refunded;
+            $typeLabel = $isIncentive
+                ? 'حافز'
+                : ($e->is_disciplinary ? 'خصم تأديبي' : 'خصم إداري');
+
+            $transactions->push((object) [
+                'date'       => $e->date ? $e->date->format('Y-m-d') : $e->created_at->format('Y-m-d'),
+                'type_label' => $typeLabel,
+                'details'    => trim(($e->title ?? '') . ($e->reason ? ' — ' . $e->reason : '')),
+                'status'     => $isRefunded ? 'تم الاسترجاع للراتب' : 'معتمد',
+                'addition'   => $isIncentive ? (float) $e->amount : 0.0,
+                'deduction'  => (!$isIncentive && !$isRefunded) ? (float) $e->amount : 0.0,
+                'is_refunded'=> $isRefunded,
+                'raw_amount' => (float) $e->amount,
+            ]);
+        }
+
+        // 2. Vouchers (سندات مالية: مكافآت، سلف، خصومات)
+        $voucherQuery = \App\Models\Voucher::where('employee_id', $employee->id)
+            ->whereIn('status', ['approved', 'paid'])
+            ->whereYear('date', $year);
+        if ($month !== 'all') {
+            $voucherQuery->whereMonth('date', (int) $month);
+        }
+        foreach ($voucherQuery->get() as $v) {
+            $isReward = $v->type === 'reward';
+            $transactions->push((object) [
+                'date'       => $v->date ? $v->date->format('Y-m-d') : $v->created_at->format('Y-m-d'),
+                'type_label' => 'سند: ' . $v->typeLabelAr(),
+                'details'    => $v->reason ?: '-',
+                'status'     => $v->status === 'paid' ? 'مصروف / مسدد' : 'معتمد',
+                'addition'   => $isReward ? (float) $v->amount : 0.0,
+                'deduction'  => !$isReward ? (float) $v->amount : 0.0,
+                'is_refunded'=> false,
+                'raw_amount' => (float) $v->amount,
+            ]);
+        }
+
+        // 3. Leave Requests (سحوبات من الراتب وسلف)
+        $lrQuery = LeaveRequest::where('employee_id', $employee->id)
+            ->whereIn('status', ['approved', 'paid'])
+            ->where(function ($q) {
+                $q->whereIn('leave_type', ['loan', 'advance', 'قرض', 'withdrawal', 'سحب'])
+                  ->orWhere('leave_type', 'like', '%سحب%')
+                  ->orWhere('leave_type', 'like', '%قرض%');
+            })
+            ->whereYear('created_at', $year);
+        if ($month !== 'all') {
+            $lrQuery->whereMonth('created_at', (int) $month);
+        }
+        foreach ($lrQuery->get() as $lr) {
+            $amount = (float) ($lr->amount ?? 0);
+            if ($amount <= 0 && preg_match('/بقيمة\s*([\d\.]+)/', (string) $lr->reason, $m)) {
+                $amount = (float) $m[1];
+            }
+            $isLoan = in_array(strtolower($lr->leave_type ?? ''), ['loan', 'advance', 'قرض']) || str_contains((string) $lr->leave_type, 'قرض');
+            $transactions->push((object) [
+                'date'       => $lr->created_at->format('Y-m-d'),
+                'type_label' => $isLoan ? 'سلفة / قرض' : 'سحب من الراتب',
+                'details'    => $lr->reason ?: '-',
+                'status'     => $lr->status === 'paid' ? 'مسدد مع الراتب' : 'معتمد',
+                'addition'   => 0.0,
+                'deduction'  => $amount,
+                'is_refunded'=> false,
+                'raw_amount' => $amount,
+            ]);
+        }
+
+        // 4. Attendance Deductions (خصومات الغياب والتأخير)
+        $attQuery = Attendance::where('employee_id', $employee->id)
+            ->whereYear('work_date', $year)
+            ->where(function ($q) {
+                $q->where('status', 'absent')
+                  ->orWhere(fn($sq) => $sq->where('delay_minutes', '>', 0)->where('deduction_amount', '>', 0));
+            });
+        if ($month !== 'all') {
+            $attQuery->whereMonth('work_date', (int) $month);
+        }
+        $dailyRate = ($employee->base_salary ?? 0) / 30;
+        foreach ($attQuery->get() as $att) {
+            $isAbsent = $att->status === 'absent';
+            $amt = (float) ($att->deduction_amount > 0 ? $att->deduction_amount : ($isAbsent ? round($dailyRate, 2) : 0));
+            if ($amt <= 0) {
+                continue;
+            }
+            $transactions->push((object) [
+                'date'       => Carbon::parse($att->work_date)->format('Y-m-d'),
+                'type_label' => $isAbsent ? 'خصم غياب' : 'خصم تأخير',
+                'details'    => $isAbsent ? 'غياب يوم كامل' : "تأخير ({$att->delay_minutes} دقيقة)",
+                'status'     => $att->is_deducted ? 'محوّل للراتب' : 'محتسب',
+                'addition'   => 0.0,
+                'deduction'  => $amt,
+                'is_refunded'=> false,
+                'raw_amount' => $amt,
+            ]);
+        }
+
+        $transactions = $transactions->sortByDesc('date')->values();
+
+        // Payrolls for this period
+        $payrollQuery = Payroll::where('employee_id', $employee->id)->where('pay_period_year', $year);
+        if ($month !== 'all') {
+            $payrollQuery->where('pay_period_month', (int) $month);
+        }
+        $payrolls = $payrollQuery->orderBy('pay_period_year', 'desc')->orderBy('pay_period_month', 'desc')->get();
+
+        $totalAdditions  = (float) $transactions->sum('addition');
+        $totalDeductions = (float) $transactions->sum('deduction');
+        $baseSalary      = (float) ($employee->base_salary ?? 0);
+
+        if ($month !== 'all') {
+            $expected = PayrollController::calculateExpectedSalary($employee, (int) $month, $year);
+            $remainingSalary = (float) ($expected['net'] ?? ($baseSalary + $totalAdditions - $totalDeductions));
+        } else {
+            $remainingSalary = $baseSalary + $totalAdditions - $totalDeductions;
+        }
+
+        return view('hr.reports.employee_financial', compact(
+            'employee', 'transactions', 'payrolls', 'baseSalary',
+            'totalAdditions', 'totalDeductions', 'remainingSalary', 'month', 'year'
+        ));
+    }
+
     // 5. Employee Salary Report
     public function employeeSalary(Request $request, Employee $employee)
     {

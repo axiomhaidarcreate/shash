@@ -32,6 +32,7 @@
                 <label class="form-label">اختر نوع التقرير</label>
                 <select id="reportTypeSelect" class="form-control">
                     <option value="full">📋 جميع التقارير (تقرير شامل للموظف)</option>
+                    <option value="financial">💳 التقرير المالي للموظف (الراتب والسحوبات والخصومات والمتبقي)</option>
                     <option value="salary">💰 رواتبه</option>
                     <option value="withdrawals">💵 سحوباته</option>
                     <option value="absences">🚫 غياباته</option>

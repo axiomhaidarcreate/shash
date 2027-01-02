@@ -17,6 +17,7 @@
 </form>
 @endsection
 @section('content')
+@include('hr.reports.partials.employee_info', ['employee' => $employee])
 {{-- Summary --}}
 <div class="grid grid-cols-4 gap-4 mb-8">
     <div class="bg-emerald-600 text-white rounded-xl p-4 text-center print-bg">
