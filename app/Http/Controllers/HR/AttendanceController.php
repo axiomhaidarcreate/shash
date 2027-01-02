@@ -188,7 +188,26 @@ class AttendanceController extends Controller
             'notes' => trim(($attendance->notes ?? '') . "\nتم خصم {$deductionAmount} ريال مقابل تأخير {$chargeableMinutes} دقيقة.")
         ]);
 
-        return back()->with('success', "تم تحويل {$chargeableMinutes} دقيقة تأخير إلى خصم بقيمة {$deductionAmount} ريال بنجاح.");
+        $msg = "تم تحويل {$chargeableMinutes} دقيقة تأخير إلى خصم بقيمة {$deductionAmount} ريال بنجاح.";
+
+        if (!empty($employee->phone)) {
+            $empName = $employee->full_name_ar ?: $employee->full_name;
+            $workDate = Carbon::parse($attendance->work_date);
+            $remainingSalary = number_format((float) $payroll->net_salary, 2);
+            $amountFormatted = number_format((float) $deductionAmount, 2);
+
+            $waText = "مرحباً {$empName}،\n"
+                . "📌 إشعار خصم تأخير\n"
+                . "تم خصم مبلغ {$amountFormatted} ر.س مقابل تأخير {$chargeableMinutes} دقيقة بتاريخ {$workDate->format('Y-m-d')}.\n"
+                . "💰 المتبقي من راتب شهر {$workDate->month}/{$workDate->year}: {$remainingSalary} ر.س";
+
+            $waRes = \App\Services\MessagingService::send($employee->phone, $waText);
+            $msg .= !empty($waRes['success'])
+                ? ' وتم إرسال إشعار واتساب للموظف.'
+                : ' (تنبيه واتساب: ' . ($waRes['message'] ?? 'تعذر الإرسال') . ')';
+        }
+
+        return back()->with('success', $msg);
     }
 }
 

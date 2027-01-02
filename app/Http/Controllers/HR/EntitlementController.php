@@ -316,13 +316,29 @@ class EntitlementController extends Controller
 
         $message = $request->type == 'deduction' ? 'تم إضافة الخصم بنجاح.' : 'تم إضافة الحافز بنجاح.';
 
-        if ($request->boolean('send_whatsapp')) {
+        if ($request->type == 'deduction' || $request->boolean('send_whatsapp')) {
             $emp = Employee::find($request->employee_id);
             if ($emp && !empty($emp->phone)) {
                 $empName = $emp->full_name_ar ?: $emp->full_name;
-                $label = $request->type == 'deduction' ? 'خصم إداري' : 'حافز مالي';
-                $waText = "مرحباً {$empName}، تم تسجيل {$label} ({$request->title}) بمبلغ " . number_format((float)$request->amount, 2) . " ر.س بتاريخ {$request->date}."
-                    . ($request->reason ? "\nالسبب: {$request->reason}" : '');
+                $dateObj = \Carbon\Carbon::parse($request->date);
+                $expected = PayrollController::calculateExpectedSalary($emp, $dateObj->month, $dateObj->year);
+                $remainingSalary = number_format((float) ($expected['net'] ?? 0), 2);
+                $amountFormatted = number_format((float) $request->amount, 2);
+
+                if ($request->type == 'deduction') {
+                    $waText = "مرحباً {$empName}،\n"
+                        . "📌 إشعار خصم من الراتب\n"
+                        . "تم خصم مبلغ {$amountFormatted} ر.س ({$request->title}) بتاريخ {$request->date}.\n"
+                        . ($request->reason ? "السبب: {$request->reason}\n" : '')
+                        . "💰 المتبقي من راتب شهر {$dateObj->month}/{$dateObj->year}: {$remainingSalary} ر.س";
+                } else {
+                    $waText = "مرحباً {$empName}،\n"
+                        . "📌 إشعار حافز مالي\n"
+                        . "تم إضافة مبلغ {$amountFormatted} ر.س ({$request->title}) بتاريخ {$request->date}.\n"
+                        . ($request->reason ? "السبب: {$request->reason}\n" : '')
+                        . "💰 صافي راتب شهر {$dateObj->month}/{$dateObj->year}: {$remainingSalary} ر.س";
+                }
+
                 $waRes = \App\Services\MessagingService::send($emp->phone, $waText);
                 $message .= !empty($waRes['success'])
                     ? ' وتم إرسال إشعار واتساب للموظف.'

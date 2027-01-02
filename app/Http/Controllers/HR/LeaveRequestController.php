@@ -134,12 +134,21 @@ class LeaveRequestController extends Controller
                         $amountVal = (float) $m[1];
                     }
 
+                    $remainingLine = '';
+                    if ($status === 'approved') {
+                        $now = now();
+                        $expected = PayrollController::calculateExpectedSalary($employee, $now->month, $now->year);
+                        $remainingSalary = number_format((float) ($expected['net'] ?? 0), 2);
+                        $remainingLine = "\n💰 المتبقي من راتب شهر {$now->month}/{$now->year}: {$remainingSalary} ر.س";
+                    }
+
                     $waText = "مرحباً {$empName}،\n"
                         . "📌 إشعار {$typeLabel}\n"
                         . "الحالة: {$statusLabel}\n"
                         . ($amountVal > 0 ? "💵 المبلغ: " . number_format((float) $amountVal, 2) . " ر.س\n" : '')
                         . ($leaveRequest->reason ? "📝 التفاصيل: {$leaveRequest->reason}\n" : '')
-                        . "📅 التاريخ: " . now()->format('Y-m-d');
+                        . "📅 التاريخ: " . now()->format('Y-m-d')
+                        . $remainingLine;
 
                     $waRes = \App\Services\MessagingService::send($employee->phone, $waText);
                     $waNote = !empty($waRes['success'])

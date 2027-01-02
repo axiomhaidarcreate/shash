@@ -48,7 +48,32 @@ class VoucherController extends Controller
             'created_by' => Auth::id(),
         ]);
 
-        return back()->with('success', 'تم إضافة السند بنجاح');
+        $message = 'تم إضافة السند بنجاح';
+
+        if (in_array($validated['type'] ?? '', ['deduction', 'loan'], true)) {
+            $emp = \App\Models\HR\Employee::find($validated['employee_id']);
+            if ($emp && !empty($emp->phone)) {
+                $empName = $emp->full_name_ar ?: $emp->full_name;
+                $dateObj = \Carbon\Carbon::parse($validated['voucher_date'] ?? now());
+                $expected = PayrollController::calculateExpectedSalary($emp, $dateObj->month, $dateObj->year);
+                $remainingSalary = number_format((float) ($expected['net'] ?? 0), 2);
+                $amountFormatted = number_format((float) $validated['amount'], 2);
+                $actionLabel = $validated['type'] === 'loan' ? 'سحب / سلفة' : 'خصم';
+
+                $waText = "مرحباً {$empName}،\n"
+                    . "📌 إشعار {$actionLabel} من الراتب\n"
+                    . "تم {$actionLabel} مبلغ {$amountFormatted} ر.س بتاريخ {$dateObj->format('Y-m-d')}.\n"
+                    . (!empty($validated['reason']) ? "السبب: {$validated['reason']}\n" : '')
+                    . "💰 المتبقي من راتب شهر {$dateObj->month}/{$dateObj->year}: {$remainingSalary} ر.س";
+
+                $waRes = \App\Services\MessagingService::send($emp->phone, $waText);
+                $message .= !empty($waRes['success'])
+                    ? ' وتم إرسال إشعار واتساب للموظف.'
+                    : ' (تنبيه واتساب: ' . ($waRes['message'] ?? 'تعذر الإرسال') . ')';
+            }
+        }
+
+        return back()->with('success', $message);
     }
 
     /** DELETE /vouchers/{voucher} */
