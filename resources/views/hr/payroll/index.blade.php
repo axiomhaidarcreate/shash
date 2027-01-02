@@ -329,25 +329,14 @@
                                     @endif
                                 </td>
                                 <td style="text-align: center;">
-                                    @if($payroll->employee_signature_url && $payroll->is_face_id_verified)
-                                        {{-- الموظف وقّع وبصم — يمكن تأكيد الدفع --}}
-                                        <form action="{{ route('hr.payroll.confirmPayment', $payroll->id) }}" method="POST" style="display: inline;">
-                                            @csrf @method('PATCH')
-                                            <button type="submit"
-                                                onclick="return confirm('تأكيد صرف الراتب نهائياً؟ تم التحقق من توقيع الموظف وبصمة وجهه.')"
-                                                class="btn btn-success btn-sm" style="font-size: 0.8rem; padding: 0.35rem 0.85rem;">
-                                                <i class="fa-solid fa-check"></i> تأكيد الدفع
-                                            </button>
-                                        </form>
-                                    @else
-                                        {{-- الموظف لم يوقع — الزر معطل --}}
-                                        <button disabled
-                                            class="btn btn-ghost btn-sm"
-                                            style="font-size: 0.8rem; opacity: 0.45; cursor: not-allowed; border: 1px dashed var(--border-color);"
-                                            title="في انتظار توقيع الموظف وبصمة وجهه من التطبيق">
-                                            <i class="fa-solid fa-lock"></i> بانتظار التوقيع
+                                    <form action="{{ route('hr.payroll.markAsPaid', $payroll->id) }}" method="POST" style="display: inline;">
+                                        @csrf @method('PATCH')
+                                        <button type="submit"
+                                            onclick="return confirm('تأكيد صرف الراتب للموظف مباشرة؟')"
+                                            class="btn btn-success btn-sm" style="font-size: 0.8rem; padding: 0.35rem 0.85rem;">
+                                            <i class="fa-solid fa-hand-holding-dollar"></i> صرف الراتب
                                         </button>
-                                    @endif
+                                    </form>
                                 </td>
 
                             @else
@@ -375,8 +364,8 @@
                                         @csrf
                                         <input type="hidden" name="month" value="{{ $periodMonth }}">
                                         <input type="hidden" name="year" value="{{ $periodYear }}">
-                                        <button type="submit" class="btn btn-sm" style="font-size: 0.8rem; padding: 0.35rem 0.85rem;" onclick="return confirm('إرسال طلب توقيع الراتب للموظف؟ سيظهر له في تطبيقه ليوقع ويبصم وجهه.')">
-                                            <i class="fa-solid fa-paper-plane"></i> إرسال طلب توقيع
+                                        <button type="submit" class="btn btn-success btn-sm" style="font-size: 0.8rem; padding: 0.35rem 0.85rem;" onclick="return confirm('تأكيد صرف الراتب للموظف مباشرة؟')">
+                                            <i class="fa-solid fa-hand-holding-dollar"></i> صرف الراتب
                                         </button>
                                     </form>
                                 </td>

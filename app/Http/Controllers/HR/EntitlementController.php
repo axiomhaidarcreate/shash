@@ -37,7 +37,10 @@ class EntitlementController extends Controller
         $isUnified = false;
 
         $deductionTypesArray = json_decode(Setting::get('deduction_types'), true);
-        $deductionTypes = is_array($deductionTypesArray) && !empty($deductionTypesArray) ? $deductionTypesArray : ["غياب","تأخير","سلفة","سحب","أخرى"];
+        $deductionTypes = is_array($deductionTypesArray) && !empty($deductionTypesArray) ? $deductionTypesArray : ["غياب","تأخير","سلفة","سحب","خصم تأديبي","أخرى"];
+        if (!in_array('خصم تأديبي', $deductionTypes, true)) {
+            $deductionTypes[] = 'خصم تأديبي';
+        }
 
         $incentiveTypesArray = json_decode(Setting::get('incentive_types'), true);
         $incentiveTypes = is_array($incentiveTypesArray) && !empty($incentiveTypesArray) ? $incentiveTypesArray : ["مكافأة أداء","عمل إضافي","بدل","أخرى"];
@@ -89,6 +92,7 @@ class EntitlementController extends Controller
 
             $allEntitlements = Entitlement::where('employee_id', $empId)
                 ->where('type', 'deduction')
+                ->where(fn($q) => $q->where('is_refunded', false)->orWhereNull('is_refunded'))
                 ->get();
 
             $entitlementLoans = $allEntitlements->filter(function ($e) {
@@ -160,7 +164,10 @@ class EntitlementController extends Controller
                     'id' => $e->id,
                     'original_model' => $e,
                     'employee' => $e->employee,
-                    'type_badge' => $e->type == 'incentive' ? 'حافز مباشر' : 'خصم مباشر',
+                    'type_badge' => $e->type == 'incentive' ? 'حافز مباشر' : ($e->is_disciplinary ? 'خصم تأديبي' : 'خصم مباشر'),
+                    'is_disciplinary' => (bool) $e->is_disciplinary,
+                    'is_refunded' => (bool) $e->is_refunded,
+                    'refunded_at' => $e->refunded_at,
                     'title' => $e->title,
                     'reason' => $e->reason,
                     'date' => $e->date,
@@ -297,15 +304,20 @@ class EntitlementController extends Controller
             $time = now()->format('H:i');
         }
 
+        $isDisciplinary = $request->type === 'deduction' && (
+            $request->boolean('is_disciplinary') || str_contains((string) $request->title, 'تأديب')
+        );
+
         $data = [
-            'employee_id'    => $request->employee_id,
-            'type'           => $request->type,
-            'title'          => $request->title,
-            'reason'         => $request->reason,
-            'date'           => $request->date,
-            'time'           => $time,
-            'amount'         => $request->amount,
-            'receipt_number' => $request->receipt_number,
+            'employee_id'     => $request->employee_id,
+            'type'            => $request->type,
+            'is_disciplinary' => $isDisciplinary,
+            'title'           => $request->title,
+            'reason'          => $request->reason,
+            'date'            => $request->date,
+            'time'            => $time,
+            'amount'          => $request->amount,
+            'receipt_number'  => $request->receipt_number,
         ];
 
         if ($request->hasFile('attachment')) {
@@ -326,8 +338,9 @@ class EntitlementController extends Controller
                 $amountFormatted = number_format((float) $request->amount, 2);
 
                 if ($request->type == 'deduction') {
+                    $deductionTitle = $isDisciplinary ? 'إشعار خصم تأديبي من الراتب' : 'إشعار خصم من الراتب';
                     $waText = "مرحباً {$empName}،\n"
-                        . "📌 إشعار خصم من الراتب\n"
+                        . "📌 {$deductionTitle}\n"
                         . "تم خصم مبلغ {$amountFormatted} ر.س ({$request->title}) بتاريخ {$request->date}.\n"
                         . ($request->reason ? "السبب: {$request->reason}\n" : '')
                         . "💰 المتبقي من راتب شهر {$dateObj->month}/{$dateObj->year}: {$remainingSalary} ر.س";
@@ -372,6 +385,45 @@ class EntitlementController extends Controller
         $entitlement->update($data);
 
         return back()->with('success', 'تم التعديل بنجاح.');
+    }
+
+    public function refund(Entitlement $entitlement)
+    {
+        if ($entitlement->type !== 'deduction') {
+            return back()->with('error', 'الاسترجاع متاح للخصومات فقط.');
+        }
+
+        if ($entitlement->is_refunded) {
+            return back()->with('error', 'تم استرجاع هذا الخصم مسبقاً.');
+        }
+
+        $entitlement->update([
+            'is_refunded' => true,
+            'refunded_at' => now(),
+        ]);
+
+        $message = 'تم استرجاع مبلغ الخصم وإضافته إلى راتب الموظف بنجاح.';
+        $emp = Employee::find($entitlement->employee_id);
+
+        if ($emp && !empty($emp->phone)) {
+            $empName = $emp->full_name_ar ?: $emp->full_name;
+            $dateObj = $entitlement->date ? \Carbon\Carbon::parse($entitlement->date) : now();
+            $expected = PayrollController::calculateExpectedSalary($emp, $dateObj->month, $dateObj->year);
+            $remainingSalary = number_format((float) ($expected['net'] ?? 0), 2);
+            $amountFormatted = number_format((float) $entitlement->amount, 2);
+
+            $waText = "مرحباً {$empName}،\n"
+                . "✅ إشعار استرجاع مبلغ الخصم\n"
+                . "تم استرجاع مبلغ {$amountFormatted} ر.س ({$entitlement->title}) وإضافته إلى راتبك.\n"
+                . "💰 المتبقي من راتب شهر {$dateObj->month}/{$dateObj->year}: {$remainingSalary} ر.س";
+
+            $waRes = \App\Services\MessagingService::send($emp->phone, $waText);
+            $message .= !empty($waRes['success'])
+                ? ' وتم إرسال إشعار واتساب للموظف.'
+                : ' (تنبيه واتساب: ' . ($waRes['message'] ?? 'تعذر الإرسال') . ')';
+        }
+
+        return back()->with('success', $message);
     }
 
     public function destroy(Entitlement $entitlement)

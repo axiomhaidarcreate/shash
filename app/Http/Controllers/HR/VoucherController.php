@@ -51,10 +51,10 @@ class VoucherController extends Controller
         $message = 'تم إضافة السند بنجاح';
 
         if (in_array($validated['type'] ?? '', ['deduction', 'loan'], true)) {
-            $emp = \App\Models\HR\Employee::find($validated['employee_id']);
+            $emp = \App\Models\Employee::find($validated['employee_id']);
             if ($emp && !empty($emp->phone)) {
                 $empName = $emp->full_name_ar ?: $emp->full_name;
-                $dateObj = \Carbon\Carbon::parse($validated['voucher_date'] ?? now());
+                $dateObj = \Carbon\Carbon::parse($validated['date'] ?? now());
                 $expected = PayrollController::calculateExpectedSalary($emp, $dateObj->month, $dateObj->year);
                 $remainingSalary = number_format((float) ($expected['net'] ?? 0), 2);
                 $amountFormatted = number_format((float) $validated['amount'], 2);

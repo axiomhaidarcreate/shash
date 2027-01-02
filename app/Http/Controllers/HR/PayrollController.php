@@ -170,10 +170,10 @@ class PayrollController extends Controller
         $totalWithdrawalAmount = $legacyWithdrawals + $voucherDeductions;
 
         if ($employee->relationLoaded('entitlements')) {
-            $entitlementDeductions = $employee->entitlements->where('type', 'deduction')->sum('amount');
+            $entitlementDeductions = $employee->entitlements->where('type', 'deduction')->filter(fn($e) => empty($e->is_refunded))->sum('amount');
             $entitlementIncentives = $employee->entitlements->where('type', 'incentive')->sum('amount');
         } else {
-            $entitlementDeductions = \App\Models\Entitlement::where('employee_id', $employee->id)->where('type', 'deduction')->sum('amount');
+            $entitlementDeductions = \App\Models\Entitlement::where('employee_id', $employee->id)->where('type', 'deduction')->where(fn($q) => $q->where('is_refunded', false)->orWhereNull('is_refunded'))->sum('amount');
             $entitlementIncentives = \App\Models\Entitlement::where('employee_id', $employee->id)->where('type', 'incentive')->sum('amount');
         }
 
@@ -198,20 +198,7 @@ class PayrollController extends Controller
         $periodMonth = $request->input('month', now()->month);
         $periodYear  = $request->input('year', now()->year);
 
-        // ── التحقق: هل إجمالي الخصومات يساوي أو يتجاوز الراتب الأساسي؟ ──
-        $baseSalary = (float) $employee->base_salary;
         $expected = self::calculateExpectedSalary($employee, $periodMonth, $periodYear);
-        $totalDeductions = ($expected['absent_deduction'] ?? 0)
-                         + ($expected['loan_deduction'] ?? 0)
-                         + ($expected['withdrawal_deduction'] ?? 0)
-                         + ($expected['entitlement_deductions'] ?? 0);
-
-        if ($totalDeductions < $baseSalary) {
-            $remaining = number_format($baseSalary - $totalDeductions, 2);
-            return redirect()->route('hr.payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
-                ->with('error', "لا يمكن إرسال التوقيع! إجمالي الخصومات ({$totalDeductions}) أقل من الراتب الأساسي ({$baseSalary}). المتبقي: {$remaining} ر.س. يجب أن تتساوى الخصومات مع الراتب الأساسي أولاً.");
-        }
-        // ────────────────────────────────────────────────────────────────
 
         $payroll = Payroll::where('employee_id', $employee->id)
             ->where('pay_period_month', $periodMonth)
@@ -236,26 +223,30 @@ class PayrollController extends Controller
                 'net_salary'          => $expected['net'],
                 'working_days'        => 30,
                 'absent_days'         => $expected['absent_days'],
-                'status'              => 'approved',
+                'status'              => 'paid',
                 'approved_at'         => now(),
                 'approved_by'         => auth()->id(),
+                'paid_at'             => now(),
+                'manager_receipt_approved_at' => now(),
             ]);
 
             self::syncPayrollToFirebase($payroll);
-        } elseif ($payroll->status === 'draft') {
+        } elseif ($payroll->status !== 'paid') {
             $payroll->update([
-                'status'      => 'approved',
-                'approved_at' => now(),
-                'approved_by' => auth()->id(),
+                'status'                      => 'paid',
+                'approved_at'                 => $payroll->approved_at ?? now(),
+                'approved_by'                 => $payroll->approved_by ?? auth()->id(),
+                'paid_at'                     => now(),
+                'manager_receipt_approved_at' => now(),
             ]);
             self::syncPayrollToFirebase($payroll);
         }
 
-        // إشعار الموظف عبر Firebase RTDB
-        self::notifyEmployeeForSignature($employee, $payroll, $periodMonth, $periodYear);
+        self::zeroOutDeductions($employee->id);
+        $waRes = self::sendPayrollWhatsApp($payroll);
 
         return redirect()->route('hr.payroll.index', ['month' => $periodMonth, 'year' => $periodYear])
-            ->with('success', 'تم اعتماد الراتب وإرسال إشعار للموظف للتوقيع وبصمة الوجه. ⏳');
+            ->with('success', '✅ تم صرف الراتب بنجاح مباشرة دون انتظار توقيع الموظف.' . ($waRes ?? ''));
     }
 
     /**
@@ -316,16 +307,20 @@ class PayrollController extends Controller
                 'net_salary'           => $expected['net'],
                 'working_days'         => 30,
                 'absent_days'          => $expected['absent_days'],
-                'status'               => 'approved',
+                'status'               => 'paid',
                 'approved_at'          => now(),
                 'approved_by'          => auth()->id(),
+                'paid_at'              => now(),
+                'manager_receipt_approved_at' => now(),
             ]);
 
             self::syncPayrollToFirebase($payroll);
+            self::zeroOutDeductions($employee->id);
+            self::sendPayrollWhatsApp($payroll);
             $processed++;
         }
 
-        return redirect()->back()->with('success', "تم اعتماد رواتب $processed موظف بنجاح. بانتظار توقيع الموظفين وبصمة الوجه.");
+        return redirect()->back()->with('success', "✅ تم صرف رواتب $processed موظف بنجاح مباشرة.");
     }
 
     public function processCustom(Request $request)
@@ -361,14 +356,6 @@ class PayrollController extends Controller
 
     public function confirmPayment(Payroll $payroll)
     {
-        if (empty($payroll->employee_signature_url)) {
-            return redirect()->back()->with('error', 'لا يمكن تأكيد الدفع: الموظف لم يوقع بعد على عقد الاستلام.');
-        }
-
-        if (!$payroll->is_face_id_verified) {
-            return redirect()->back()->with('error', 'لا يمكن تأكيد الدفع: لم يتم التحقق من بصمة وجه الموظف بعد.');
-        }
-
         $payroll->update([
             'status'                      => 'paid',
             'paid_at'                     => now(),
@@ -378,7 +365,7 @@ class PayrollController extends Controller
         self::syncPayrollToFirebase($payroll);
         self::zeroOutDeductions($payroll->employee_id);
 
-        $msg = '✅ تم تأكيد صرف الراتب بنجاح بعد التحقق من التوقيع وبصمة الوجه.';
+        $msg = '✅ تم صرف الراتب بنجاح.';
         $waRes = self::sendPayrollWhatsApp($payroll);
         if ($waRes) {
             $msg .= $waRes;

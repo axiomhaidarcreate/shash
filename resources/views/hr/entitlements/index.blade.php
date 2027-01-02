@@ -130,6 +130,7 @@
                         <th style="width: 25%;">السبب</th>
                         <th>التاريخ والوقت</th>
                         <th>المبلغ</th>
+                        <th class="text-center">الخصم التأديبي / الاسترجاع</th>
                         <th class="text-center">الإجراءات</th>
                     </tr>
                 </thead>
@@ -156,8 +157,31 @@
                             <div dir="ltr" style="font-weight:bold;">{{ \Carbon\Carbon::parse($ent->date)->format('Y-m-d') }}</div>
                             <div style="font-size:0.8rem;" dir="ltr">{{ $ent->time ? \Carbon\Carbon::parse($ent->time)->format('H:i') : '' }}</div>
                         </td>
-                        <td dir="ltr" style="font-weight:900; font-size:1.1rem; {{ (isset($isUnified) && $isUnified) ? ($ent->type_badge == 'حافز مباشر' ? 'color:#4CAF50;' : 'color:#F44336;') : ($ent->type == 'incentive' ? 'color:#4CAF50;' : 'color:#F44336;') }}">
+                        @php
+                            $entModel = (isset($isUnified) && $isUnified) ? ($ent->original_model ?? null) : $ent;
+                            $isDisciplinary = $entModel && ($entModel->is_disciplinary || ($entModel->type === 'deduction' && str_contains((string) $entModel->title, 'تأديب')));
+                            $isRefunded = $entModel && (bool) $entModel->is_refunded;
+                        @endphp
+                        <td dir="ltr" style="font-weight:900; font-size:1.1rem; {{ $isRefunded ? 'text-decoration: line-through; color: var(--text-secondary);' : ((isset($isUnified) && $isUnified) ? ($ent->type_badge == 'حافز مباشر' ? 'color:#4CAF50;' : 'color:#F44336;') : ($ent->type == 'incentive' ? 'color:#4CAF50;' : 'color:#F44336;')) }}">
                             {{ number_format($ent->amount, 2) }}
+                        </td>
+                        <td class="text-center">
+                            @if($isDisciplinary && (!isset($isUnified) || !$isUnified || $ent->is_editable))
+                                @if($isRefunded)
+                                    <span class="badge" style="background: rgba(76,175,80,0.15); color: #4CAF50; border: 1px solid rgba(76,175,80,0.3);">
+                                        <i class="fa-solid fa-rotate-left me-1"></i> تم الاسترجاع للراتب
+                                    </span>
+                                @else
+                                    <form action="{{ route('hr.entitlements.refund', $entModel->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من استرجاع هذا الخصم التأديبي وإضافته إلى راتب الموظف؟')" style="display:inline-block; margin:0;">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm" style="background: rgba(33,150,243,0.15); color: #2196F3; border: 1px solid rgba(33,150,243,0.4); font-weight: 700;">
+                                            <i class="fa-solid fa-rotate-left me-1"></i> استرجاع
+                                        </button>
+                                    </form>
+                                @endif
+                            @else
+                                <span style="color: var(--text-secondary);">—</span>
+                            @endif
                         </td>
                         <td class="text-center">
                             @if(isset($isUnified) && $isUnified && !$ent->is_editable)
@@ -184,7 +208,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4" style="color: var(--text-secondary);">لا توجد بيانات ليتم عرضها</td>
+                        <td colspan="8" class="text-center py-4" style="color: var(--text-secondary);">لا توجد بيانات ليتم عرضها</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -192,16 +216,16 @@
                 @php
                     if (isset($isUnified) && $isUnified) {
                         $totalIncentives = $entitlements->where('type_badge', 'حافز مباشر')->sum('amount');
-                        $totalDeductions = $entitlements->where('type_badge', '!=', 'حافز مباشر')->sum('amount');
+                        $totalDeductions = $entitlements->where('type_badge', '!=', 'حافز مباشر')->filter(fn($item) => empty($item->is_refunded))->sum('amount');
                     } else {
                         $totalIncentives = $entitlements->where('type', 'incentive')->sum('amount');
-                        $totalDeductions = $entitlements->where('type', 'deduction')->sum('amount');
+                        $totalDeductions = $entitlements->where('type', 'deduction')->where('is_refunded', false)->sum('amount');
                     }
                     $net = $totalIncentives - $totalDeductions;
                 @endphp
                 <tfoot>
                     <tr style="background: rgba(255,255,255,0.05); border-top: 2px solid var(--border-color);">
-                        <td colspan="5" style="font-weight:bold; color: #9C27B0;">المجموع الكلي</td>
+                        <td colspan="6" style="font-weight:bold; color: #9C27B0;">المجموع الكلي</td>
                         <td colspan="2">
                             <div style="display:flex; flex-direction:column; gap:5px; font-size:0.9rem;">
                                 <div style="display:flex; justify-content:space-between;">
@@ -347,12 +371,18 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">نوع الخصم <span class="text-danger">*</span></label>
-                        <select name="title" required class="form-control">
+                        <select name="title" id="deductionTitleSelect" required class="form-control" onchange="var cb=document.getElementById('isDisciplinaryCheckbox'); if(cb && this.value.includes('تأديب')){cb.checked=true;}">
                             <option value="">اختر النوع...</option>
                             @foreach($deductionTypes as $type)
                                 <option value="{{ $type }}">{{ $type }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div class="mb-3" style="background: rgba(255,152,0,0.08); border: 1px dashed rgba(255,152,0,0.4); border-radius: 10px; padding: 10px 12px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 700; color: #FF9800;">
+                            <input type="checkbox" name="is_disciplinary" id="isDisciplinaryCheckbox" value="1" style="width: 18px; height: 18px; accent-color: #FF9800;">
+                            <i class="fa-solid fa-gavel"></i> خصم تأديبي (يتيح زر الاسترجاع للراتب)
+                        </label>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">المبلغ <span class="text-danger">*</span></label>

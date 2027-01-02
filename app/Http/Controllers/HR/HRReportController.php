@@ -126,20 +126,31 @@ class HRReportController extends Controller
         $year  = $request->get('year', now()->year);
 
         // Payrolls
-        $payrollQuery = Payroll::where('employee_id', $employee->id)->whereYear('created_at', $year);
+        $payrollQuery = Payroll::where('employee_id', $employee->id)->where('pay_period_year', $year);
         if ($month !== 'all') {
             $payrollQuery->where('pay_period_month', $month);
         }
         $payrolls = $payrollQuery->orderBy('pay_period_year','desc')->orderBy('pay_period_month','desc')->get();
         
         // All Requests (loans & withdrawals)
-        $allRequests = LeaveRequest::where('employee_id', $employee->id)->orderBy('created_at','desc')->get();
+        $requestsQuery = LeaveRequest::where('employee_id', $employee->id)->whereYear('created_at', $year);
+        if ($month !== 'all') {
+            $requestsQuery->whereMonth('created_at', $month);
+        }
+        $allRequests = $requestsQuery->orderBy('created_at','desc')->get();
         
         $isLoan = fn($r) => in_array(strtolower($r->leave_type ?? ''), ['advance', 'loan', 'قرض']) || str_contains(strtolower($r->leave_type ?? ''), 'قرض');
         $isWithdrawal = fn($r) => in_array(strtolower($r->leave_type ?? ''), ['withdrawal', 'سحب']) || str_contains(strtolower($r->leave_type ?? ''), 'سحب');
         
         $loans = $allRequests->filter($isLoan)->values();
         $withdrawals = $allRequests->filter($isWithdrawal)->values();
+
+        // Vouchers (سندات مالية: خصومات، سلف، مكافآت)
+        $voucherQuery = \App\Models\Voucher::where('employee_id', $employee->id)->whereYear('date', $year);
+        if ($month !== 'all') {
+            $voucherQuery->whereMonth('date', $month);
+        }
+        $vouchers = $voucherQuery->orderBy('date', 'desc')->orderBy('created_at', 'desc')->get();
 
         // Attendance
         $attendanceQuery = Attendance::where('employee_id', $employee->id)->whereYear('work_date', $year);
@@ -155,8 +166,20 @@ class HRReportController extends Controller
             'total'   => $attendances->count(),
         ];
 
-        // Entitlements (استحقاقات)
-        $entitlements = \App\Models\Entitlement::where('employee_id', $employee->id)->orderBy('date','desc')->get();
+        // Entitlements (استحقاقات وخصومات)
+        $entitlementQuery = \App\Models\Entitlement::where('employee_id', $employee->id)->whereYear('date', $year);
+        if ($month !== 'all') {
+            $entitlementQuery->whereMonth('date', $month);
+        }
+        $entitlements = $entitlementQuery->orderBy('date','desc')->orderBy('time','desc')->get();
+
+        $financialSummary = [
+            'paid_salaries'   => (float) $payrolls->where('status', 'paid')->sum('net_salary'),
+            'incentives'      => (float) $entitlements->where('type', 'incentive')->sum('amount') + (float) $vouchers->where('type', 'reward')->whereIn('status', ['approved', 'paid'])->sum('amount'),
+            'deductions'      => (float) $entitlements->where('type', 'deduction')->filter(fn($e) => empty($e->is_refunded))->sum('amount') + (float) $vouchers->where('type', 'deduction')->whereIn('status', ['approved', 'paid'])->sum('amount'),
+            'refunded'        => (float) $entitlements->where('type', 'deduction')->filter(fn($e) => !empty($e->is_refunded))->sum('amount'),
+            'withdrawals'     => (float) $withdrawals->whereIn('status', ['approved', 'paid'])->sum('amount') + (float) $loans->whereIn('status', ['approved', 'paid'])->sum('amount') + (float) $vouchers->where('type', 'loan')->whereIn('status', ['approved', 'paid'])->sum('amount'),
+        ];
 
         // Tasks (المهام)
         $tasks = \App\Models\Task::where('employee_id', $employee->id)->orderBy('created_at','desc')->get();
@@ -181,8 +204,8 @@ class HRReportController extends Controller
         }
 
         return view('hr.reports.employee_full', compact(
-            'employee','payrolls','loans','withdrawals','attendances','attendanceSummary',
-            'entitlements','tasks','docs','month','year'
+            'employee','payrolls','loans','withdrawals','vouchers','attendances','attendanceSummary',
+            'entitlements','financialSummary','tasks','docs','month','year'
         ));
     }
 

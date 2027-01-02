@@ -201,6 +201,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [\App\Http\Controllers\HR\EntitlementController::class, 'index'])->name('index');
             Route::post('/', [\App\Http\Controllers\HR\EntitlementController::class, 'store'])->name('store');
             Route::put('/{entitlement}', [\App\Http\Controllers\HR\EntitlementController::class, 'update'])->name('update');
+            Route::post('/{entitlement}/refund', [\App\Http\Controllers\HR\EntitlementController::class, 'refund'])->name('refund');
             Route::delete('/{entitlement}', [\App\Http\Controllers\HR\EntitlementController::class, 'destroy'])->name('destroy');
         });
 

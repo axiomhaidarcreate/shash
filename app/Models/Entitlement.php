@@ -15,6 +15,9 @@ class Entitlement extends Model
     protected $fillable = [
         'employee_id',
         'type',
+        'is_disciplinary',
+        'is_refunded',
+        'refunded_at',
         'title',
         'reason',
         'date',
@@ -28,6 +31,9 @@ class Entitlement extends Model
         'date' => 'date',
         'time' => 'datetime:H:i',
         'amount' => 'decimal:2',
+        'is_disciplinary' => 'boolean',
+        'is_refunded' => 'boolean',
+        'refunded_at' => 'datetime',
     ];
 
     public function employee(): BelongsTo
